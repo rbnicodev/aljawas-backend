@@ -126,21 +126,21 @@ Endpoints para gestión de menús:
 
 #### 6. Módulo PAGOS
 Endpoints para gestión de pagos:
-- [ ] `GET /api/payments` - Listar pagos (historial)
+- [x] `GET /api/payments` - Listar pagos (historial) ✅ COMPLETADO
   - Response: `[{ id, userId, amount, date, method, status, description }, ...]`
   - Parámetros: userId (admin/god solo), dateFrom, dateTo (filtros)
   - Autenticación: @RequiresRole({TESORERO, ADMINISTRADOR, GOD})
   
-- [ ] `POST /api/payments` - Registrar pago
+- [x] `POST /api/payments` - Registrar pago ✅ COMPLETADO
   - Request: `{ userId, amount, method, description?, reference? }`
   - Response: `{ id, userId, amount, date, status: "completed" }`
   - Autenticación: @RequiresRole({TESORERO, ADMINISTRADOR, GOD})
   
-- [ ] `GET /api/payments/balance` - Balance total usuario
+- [x] `GET /api/payments/balance` - Balance total usuario ✅ COMPLETADO
   - Response: `{ userId, totalPaid, totalOwed, net }`
   - Autenticación: @RequiresRole({TESORERO, ADMINISTRADOR, GOD})
   
-- [ ] `GET /api/users/{id}/balance-history` - Historial de balance
+- [x] `GET /api/users/{id}/balance-history` - Historial de balance ✅ COMPLETADO
   - Response: `[{ date, amount, type: "payment"/"charge", description }, ...]`
   - Autenticación: @RequiresRole({TESORERO, ADMINISTRADOR, GOD})
 
