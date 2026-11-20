@@ -16,8 +16,10 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <maven.compiler.release>25</maven.compiler.release>
         <quarkus.platform.version>3.31.2</quarkus.platform.version>
+        <quarkus.flyway.version>3.31.2</quarkus.flyway.version>
         <surefire-plugin.version>3.5.2</surefire-plugin.version>
         <failsafe-plugin.version>3.5.2</failsafe-plugin.version>
+        <postgresql.version>42.7.3</postgresql.version>
     </properties>
 
     <modules>
@@ -74,6 +76,16 @@
                 <groupId>com.aljawas.backend</groupId>
                 <artifactId>payments</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.quarkus</groupId>
+                <artifactId>quarkus-flyway</artifactId>
+                <version>${quarkus.flyway.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.postgresql</groupId>
+                <artifactId>postgresql</artifactId>
+                <version>${postgresql.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
