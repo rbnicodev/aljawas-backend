@@ -1,0 +1,17 @@
+{
+  "recommendations": [
+    "redhat.java",
+    "redhat.vscode-xml",
+    "redhat.vscode-apache-camel",
+    "esbenp.prettier-vscode",
+    "sonarsource.sonarlint-vscode",
+    "GitHub.copilot",
+    "ms-azuretools.vscode-docker",
+    "ms-vscode.makefile-tools",
+    "eamodio.gitlens",
+    "ms-azuretools.vscode-docker",
+    "ms-vscode.remote-repositories",
+    "gitpod.gitpod-browser-lite",
+    "GitHub.remotehub"
+  ]
+}

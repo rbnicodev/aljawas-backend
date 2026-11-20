@@ -1,0 +1,61 @@
+<type>(<scope>): <subject>
+
+<body>
+
+<footer>
+
+# <type> debe ser uno de:
+# feat:      Nueva característica
+# fix:       Corrección de bug
+# docs:      Cambios en documentación
+# style:     Cambios de formato/estilo (sin cambios funcionales)
+# refactor:  Refactorización (sin cambios funcionales)
+# perf:      Mejoras de rendimiento
+# test:      Cambios en tests
+# chore:     Cambios en build, dependencias, etc
+# ci:        Cambios en CI/CD
+
+# <scope> es el módulo afectado (opcional):
+# auth, users, menus, reservations, news, payments, shared, app
+
+# <subject> es una breve descripción (máximo 50 caracteres):
+# - Usar modo imperativo ("agregar" no "agregado")
+# - No capitalizar la primera letra
+# - No terminar con punto
+
+# <body> explica qué y por qué, no cómo (máximo 72 caracteres por línea):
+# - Separar de <subject> con una línea en blanco
+# - Puede ser multilinea
+# - Explicar motivación del cambio
+# - Contrastar con comportamiento anterior
+
+# <footer> para referencias (máximo 72 caracteres por línea):
+# - Referencia a issues: Closes #123, Fixes #456
+# - Breaking change: BREAKING CHANGE: descripción
+# - Reviewed-by, Acked-by, etc
+
+# Ejemplos:
+#
+# feat(auth): agregar autenticación con OIDC
+#
+# Implementar soporte para autenticación mediante OIDC
+# permitiendo que los usuarios se autentiquen con sus
+# proveedores de identidad corporativos.
+#
+# Closes #42
+#
+# ---
+#
+# fix(users): corregir validación de email
+#
+# El validador de email rechazaba direcciones válidas
+# con caracteres especiales permitidos por RFC 5322.
+#
+# Fixes #89
+#
+# ---
+#
+# docs: actualizar instrucciones de instalación
+#
+# Agregar pasos para configurar PostgreSQL y crear
+# la base de datos inicial.

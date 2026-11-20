@@ -1,0 +1,69 @@
+{
+  "java.server.launchMode": "Standard",
+  "java.import.gradle.enabled": false,
+  "java.import.maven.enabled": true,
+  
+  "[java]": {
+    "editor.defaultFormatter": "redhat.java",
+    "editor.formatOnSave": true,
+    "editor.formatOnPaste": true,
+    "editor.rulers": [120],
+    "editor.tabSize": 4
+  },
+
+  "[xml]": {
+    "editor.formatOnSave": true,
+    "editor.defaultFormatter": "redhat.vscode-xml",
+    "editor.tabSize": 2
+  },
+
+  "[json]": {
+    "editor.formatOnSave": true,
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.tabSize": 2
+  },
+
+  "[markdown]": {
+    "editor.formatOnSave": true,
+    "editor.rulers": [80],
+    "editor.wordWrap": "on"
+  },
+
+  "editor.formatOnSave": true,
+  "editor.formatOnPaste": true,
+  "editor.codeActionsOnSave": {
+    "source.fixAll": "explicit"
+  },
+
+  "files.exclude": {
+    "**/.classpath": true,
+    "**/.project": true,
+    "**/.settings": true,
+    "**/.factorypath": true,
+    "**/target": true,
+    "**/.quarkus": true
+  },
+
+  "search.exclude": {
+    "**/target": true,
+    "**/.quarkus": true,
+    "**/node_modules": true
+  },
+
+  "maven.executable.path": "mvn",
+  "maven.view": "flat",
+  "maven.showTestOutput": true,
+
+  "redhat.telemetry.enabled": false,
+
+  "extensions.recommendations": [
+    "redhat.java",
+    "redhat.vscode-xml",
+    "redhat.vscode-apache-camel",
+    "esbenp.prettier-vscode",
+    "sonarsource.sonarlint-vscode",
+    "GitHub.copilot",
+    "ms-azuretools.vscode-docker",
+    "ms-vscode.makefile-tools"
+  ]
+}
