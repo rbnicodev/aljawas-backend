@@ -35,9 +35,9 @@ La aplicación necesita Docker y docker-compose para ejecutar la base de datos P
 sudo usermod -aG docker "$USER"
 newgrp docker
 
-# 2. Resetear la base de datos (si es necesario)
+# 2. IMPORTANTE: Limpiar base de datos si es primera vez o si hay errores de migración
 cd /home/rmunoz/repos/aljawas-backend
-./dev-reset.sh
+./db-clean.sh
 
 # 3. Iniciar dev mode
 ./dev-start.sh
@@ -48,13 +48,15 @@ cd /home/rmunoz/repos/aljawas-backend
 ```bash
 # Terminal con acceso Docker:
 cd /home/rmunoz/repos/aljawas-backend
-./dev-start.sh
+./db-clean.sh      # Limpia BD y prepara para migraciones
+./dev-start.sh     # Inicia Quarkus dev mode
 ```
 
 La aplicación estará disponible en:
 - API: http://localhost:8080
 - Swagger UI: http://localhost:8080/swagger-ui
 - OpenAPI JSON: http://localhost:8080/openapi.json
+- pgAdmin: http://localhost:5050 (admin@aljawas.local / admin)
 
 ## Configuración de OAuth
 
@@ -123,13 +125,35 @@ newgrp docker
 
 ### Error: duplicate key value violates unique constraint "uk_roles_nombre"
 ```bash
-# Resetear la base de datos
-./dev-reset.sh
+# La base de datos tiene datos viejos/inconsistentes
+# Limpiar completamente la BD:
+./db-clean.sh
+
+# Luego iniciar la aplicación
+./dev-start.sh
 ```
 
-## Próximos Pasos
+### Error: port 5432 or 5050 already in use
+```bash
+# Detener containers existentes
+docker-compose down
 
-1. Resetear base de datos y verificar que arranca sin errores
-2. Verificar endpoints en Swagger UI
-3. Implementar autenticación completa
-4. Agregar tests
+# O especificar otros puertos en docker-compose.yml
+# ports:
+#   - "5433:5432"  # Cambiar puerto de PostgreSQL
+#   - "5051:80"    # Cambiar puerto de pgAdmin
+```
+
+### Ver logs de la base de datos
+```bash
+docker-compose logs -f aljawas-db
+```
+
+### Acceder a la consola de PostgreSQL
+```bash
+docker-compose exec aljawas-db psql -U postgres -d aljawas_dev
+# En la consola psql:
+# \dt                    - Ver tablas
+# SELECT * FROM roles;   - Ver roles
+# \q                     - Salir
+```
