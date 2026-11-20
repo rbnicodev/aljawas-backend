@@ -128,60 +128,246 @@ mkdir -p my-module/src/test/java/com/aljawas/backend/mymodule
 
 ---
 
-## 🌳 Estrategia de Ramas
+## 🌳 Git Flow Workflow (⚠️ OBLIGATORIO)
 
-### Rama Principal
-- **main**: Producción (releases estables, tags anotados)
-- **develop**: Desarrollo (integración de features)
+**Este proyecto usa Git Flow. NUNCA commits directos a master o develop.**
 
-### Ramas de Feature
+### Ramas Principales
+
+```
+master/     ← PRODUCCIÓN (releases solamente)
+  ↑ merge con --no-ff desde release branches
+  
+develop/    ← INTEGRACIÓN (desarrollo principal)
+  ↑ merge con --no-ff desde release branches
+  ↑ merge con --no-ff desde feature branches
+
+feature/*   ← Nuevas features (branch from develop)
+bugfix/*    ← Bug fixes no urgentes (branch from develop)
+release/*   ← Release prep (branch from develop, merge a master + develop)
+hotfix/*    ← Bugs urgentes en prod (branch from master, merge a master + develop)
+```
+
+### Flujo Correcto Git Flow
+
+#### 1. Crear Feature Branch (Para nuevas features)
+
 ```bash
-# Crear feature branch
+# Desde develop (nunca desde master)
 git checkout develop
 git pull origin develop
 git checkout -b feature/nombre-descriptivo
 
-# Trabajar en la rama...
-git commit -m "type: descripción
+# Trabajar en la rama
+git add .
+git commit -m "type(scope): descripción
 
-Cambios específicos
+Detalles de los cambios
 - Punto 1
-- Punto 2"
+- Punto 2
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 
 # Pushear
 git push origin feature/nombre-descriptivo
 
-# Crear PR contra develop
-# (en GitHub, GitLab, etc)
-
-# Después de merge, eliminar rama
+# Crear Pull Request contra develop (en GitHub)
+# Código review + merge (con --no-ff)
+# Eliminar rama
 git branch -d feature/nombre-descriptivo
 git push origin --delete feature/nombre-descriptivo
 ```
 
+#### 2. Crear Release Branch (Para publicar MVP/release)
+
+```bash
+# Desde develop cuando listo para release
+git checkout develop
+git pull origin develop
+git checkout -b release/0.1.0
+
+# Cambios de release (version bumps, release notes, etc)
+git commit -m "chore: bump version to 0.1.0"
+
+# Mergear a master CON --no-ff (IMPORTANTE)
+git checkout master
+git pull origin master
+git merge --no-ff release/0.1.0 -m "Merge release/0.1.0 into master"
+
+# Crear TAG anotado
+git tag -a v0.1.0 -m "Release v0.1.0 description"
+
+# Mergear BACK a develop
+git checkout develop
+git merge --no-ff release/0.1.0
+
+# Eliminar release branch
+git branch -d release/0.1.0
+git push origin master develop --tags
+git push origin --delete release/0.1.0
+```
+
+#### 3. Crear Hotfix Branch (Para bugs urgentes en producción)
+
+```bash
+# Desde master (no de develop)
+git checkout master
+git pull origin master
+git checkout -b hotfix/bug-name
+
+# Arreglar bug
+git commit -m "fix: descripción del hotfix"
+
+# Mergear a master CON --no-ff
+git checkout master
+git merge --no-ff hotfix/bug-name
+
+# Tag para hotfix
+git tag -a v0.1.1 -m "Hotfix v0.1.1"
+
+# Mergear BACK a develop
+git checkout develop
+git merge --no-ff hotfix/bug-name
+
+# Eliminar hotfix branch
+git branch -d hotfix/bug-name
+git push origin master develop --tags
+git push origin --delete hotfix/bug-name
+```
+
+### ⚠️ REGLAS ESTRICTAS
+
+```
+❌ NUNCA:
+  - Commits directos a master
+  - Commits directos a develop
+  - Merge sin --no-ff
+  - Olvidar crear PR para code review
+  - Eliminar rama sin mergear
+
+✅ SIEMPRE:
+  - Crear feature/bugfix desde develop
+  - Crear PR y pedir code review
+  - Mergear con --no-ff (preserva historia)
+  - Crear tags anotados para releases
+  - Eliminar rama después de merge
+```
+
+### Ejemplo Completo: Implementar Feature
+
+```bash
+# 1. Crear feature branch desde develop
+git checkout develop && git pull origin develop
+git checkout -b feature/rbac-implementation
+
+# 2. Implementar feature (múltiples commits)
+git add auth/src/main/java/com/aljawas/backend/auth/enums/UserRole.java
+git commit -m "feat(auth): create UserRole enum
+
+- Define 6 roles: USUARIO, TESORERO, NOTICIAS, MENUS, ADMINISTRADOR, GOD
+- Each role with description and permissions
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
+
+git add auth/src/main/java/com/aljawas/backend/auth/annotation/RequiresRole.java
+git commit -m "feat(auth): create @RequiresRole annotation
+
+- Annotation for protecting endpoints
+- Supports role validation
+- GOD user bypass support
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
+
+# 3. Pushear feature branch
+git push origin feature/rbac-implementation
+
+# 4. Crear PR en GitHub
+# GitHub → New Pull Request
+# Base: develop ← Compare: feature/rbac-implementation
+# Pedir code review
+
+# 5. Después de aprobación, mergear con --no-ff
+git checkout develop && git pull origin develop
+git merge --no-ff feature/rbac-implementation -m "Merge feature/rbac-implementation: implement RBAC
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
+
+# 6. Eliminar feature branch
+git branch -d feature/rbac-implementation
+git push origin --delete feature/rbac-implementation
+
+# 7. Pushear develop
+git push origin develop
+```
+
+### Visualizar Git Flow
+
+```bash
+# Ver todas las ramas
+git branch -a
+
+# Ver historia con ramas
+git log --graph --oneline --all
+
+# Ver tags
+git tag -l
+```
+
 ### Convención de Commits
+
+**Formato obligatorio:**
 
 ```
 type(scope): subject
 
-body (opcional, detalles)
+body (opcional, detalles específicos)
 
 Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 ```
 
-**Types**: `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`
+**Types disponibles:**
+- `feat`: Nueva feature
+- `fix`: Arreglo de bug
+- `docs`: Cambios en documentación
+- `test`: Tests o mejoras en test suite
+- `refactor`: Cambio de código sin cambiar funcionalidad
+- `chore`: Cambios en config, dependencias, scripts
+- `style`: Cambios en formato/linting (sin cambiar lógica)
+- `perf`: Mejoras de performance
 
-**Ejemplos**:
+**Scope:** Módulo o área afectada (auth, reservations, payments, db, etc)
+
+**Ejemplos correctos:**
+
 ```
-feat(payments): implement balance calculation endpoint
-fix(auth): handle expired token properly
-docs(api): add endpoint specifications
-test(reservations): add conflict detection tests
+feat(auth): implement @RequiresRole annotation for endpoint protection
+
+- Create @RequiresRole annotation accepting role array
+- Implement role validation in JwtFilter
+- Support GOD user bypass
+- Add 5 test cases
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+```
+
+```
+fix(reservations): handle concurrent booking conflicts
+
+- Add pessimistic locking in ReservaDayService
+- Prevent race conditions in reservation creation
+- Add test case for concurrent requests
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+```
+
+```
+docs(readme): update quick start instructions
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 ```
 
 ---
 
-## 🗄️ Database (Flyway)
 
 ### Versionamiento Automático
 

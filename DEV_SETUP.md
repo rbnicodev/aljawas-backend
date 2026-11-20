@@ -141,7 +141,64 @@ mvn -f app/pom.xml -Pdev quarkus:dev
 
 ---
 
-## 🚨 Troubleshooting
+## 🌳 Git Flow (Desarrollo de Features)
+
+**IMPORTANTE: Este proyecto usa Git Flow. Lee [AGENTS.md](./AGENTS.md) para detalles.**
+
+### Iniciar Nueva Feature
+
+```bash
+# 1. Asegúrate que estás en develop con cambios sincronizados
+git checkout develop
+git pull origin develop
+
+# 2. Crear feature branch
+git checkout -b feature/nombre-descriptivo
+
+# 3. Implementar feature con commits descriptivos
+git add .
+git commit -m "feat(scope): descripción
+
+Detalles de los cambios
+- Cambio 1
+- Cambio 2
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
+
+# 4. Pushear feature branch
+git push origin feature/nombre-descriptivo
+
+# 5. Crear Pull Request en GitHub (base: develop)
+# 6. Esperar aprobación del code review
+# 7. Mergear en GitHub (con --no-ff)
+# 8. Eliminar rama
+git branch -d feature/nombre-descriptivo
+git push origin --delete feature/nombre-descriptivo
+```
+
+### Mergear Cambios de Develop Localmente
+
+```bash
+# Si otro desarrollador mergeó cambios a develop:
+git checkout feature/tu-rama
+git fetch origin
+git rebase origin/develop
+
+# O si prefieres merge en lugar de rebase:
+git merge origin/develop
+```
+
+### Reglas Estrictas
+
+```
+❌ NUNCA commits directos a master o develop
+❌ NUNCA push sin crear feature branch
+✅ SIEMPRE crea PR para code review
+✅ SIEMPRE mergea con --no-ff
+```
+
+---
+
 
 ### "Cannot connect to Docker daemon"
 ```bash

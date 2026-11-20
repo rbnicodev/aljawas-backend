@@ -10,9 +10,20 @@ Backend moderno para gestión de locales de ocio (reservas, noticias, menús, pa
 ## 📚 Documentación
 
 ### 🎯 Para Nuevos Desarrolladores
-- **[AGENTS.md](./AGENTS.md)** ⭐ **LEER PRIMERO** - Setup, workflow, convenciones
+- **[AGENTS.md](./AGENTS.md)** ⭐ **LEER PRIMERO** - Setup, **Git Flow**, workflow, convenciones
 - **[docs/REQUIRES_ROLE_SPECIFICATION.md](./docs/REQUIRES_ROLE_SPECIFICATION.md)** - RBAC & @RequiresRole
 - **[docs/TODOS.md](./docs/TODOS.md)** - Feature tracking y próximas fases
+
+### ⚠️ GIT FLOW OBLIGATORIO
+Este proyecto usa **Git Flow**. Nunca commits directos a `master` o `develop`.
+
+**Resumen rápido:**
+- Nuevas features → `git checkout -b feature/nombre` desde `develop`
+- Crear Pull Request contra `develop`
+- Mergear con `--no-ff` después de aprobación
+- Para releases → crear `release/X.Y.Z`, mergear a `master` + `develop`, crear tag
+
+**Lee [AGENTS.md - Git Flow](./AGENTS.md#-git-flow-workflow-obligatorio) para detalles completos.**
 
 ### 🔗 Para Integración
 - **[docs/FRONTEND_ANALYSIS.md](./docs/FRONTEND_ANALYSIS.md)** - Requisitos del frontend
