@@ -13,18 +13,29 @@ if [[ ! $REPLY =~ ^[Ss]$ ]]; then
 fi
 
 echo ""
+
+# Determinar el comando docker-compose correcto
+if command -v docker-compose &> /dev/null; then
+    DOCKER_COMPOSE="docker-compose"
+elif docker compose version &> /dev/null; then
+    DOCKER_COMPOSE="docker compose"
+else
+    echo "❌ docker-compose no está disponible"
+    exit 1
+fi
+
 echo "🗑️  Eliminando contenedores y volúmenes..."
-docker-compose down -v
+$DOCKER_COMPOSE down -v
 
 echo "✅ Limpieza completada"
 echo ""
 
 echo "🗄️  Levantando BD desde cero..."
-docker-compose up -d
+$DOCKER_COMPOSE up -d
 
 echo "⏳ Esperando a que PostgreSQL esté listo..."
 for i in {1..30}; do
-    if docker-compose exec -T aljawas-db pg_isready -U postgres &> /dev/null; then
+    if $DOCKER_COMPOSE exec -T aljawas-db pg_isready -U postgres &> /dev/null; then
         echo "✅ PostgreSQL está listo"
         break
     fi

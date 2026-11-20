@@ -6,13 +6,23 @@ set -e
 echo "⏹️  Deteniendo Aljawas Backend..."
 echo ""
 
+# Determinar el comando docker-compose correcto
+if command -v docker-compose &> /dev/null; then
+    DOCKER_COMPOSE="docker-compose"
+elif docker compose version &> /dev/null; then
+    DOCKER_COMPOSE="docker compose"
+else
+    echo "❌ docker-compose no está disponible"
+    exit 1
+fi
+
 echo "🛑 Deteniendo Docker Compose..."
-docker-compose down
+$DOCKER_COMPOSE down
 
 echo ""
 echo "✅ Todo detenido correctamente"
 echo "   Datos de BD preservados"
 echo ""
 echo "Para reanudar desarrollo:"
-echo "   docker-compose up -d"
+echo "   $DOCKER_COMPOSE up -d"
 echo "   mvn -f app/pom.xml quarkus:dev"

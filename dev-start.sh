@@ -21,14 +21,27 @@ fi
 echo "✅ Docker está corriendo"
 echo ""
 
-# 2. Levantar docker-compose
-echo "🗄️  Levantando base de datos..."
-docker-compose up -d
+# 2. Determinar el comando docker-compose correcto
+if command -v docker-compose &> /dev/null; then
+    DOCKER_COMPOSE="docker-compose"
+elif docker compose version &> /dev/null; then
+    DOCKER_COMPOSE="docker compose"
+else
+    echo "❌ docker-compose no está instalado. Por favor instala Docker Compose."
+    exit 1
+fi
 
-# 3. Esperar a que PostgreSQL esté listo
+echo "✅ Usando: $DOCKER_COMPOSE"
+echo ""
+
+# 3. Levantar docker-compose
+echo "🗄️  Levantando base de datos..."
+$DOCKER_COMPOSE up -d
+
+# 4. Esperar a que PostgreSQL esté listo
 echo "⏳ Esperando a que PostgreSQL esté listo..."
 for i in {1..30}; do
-    if docker-compose exec -T aljawas-db pg_isready -U postgres &> /dev/null; then
+    if $DOCKER_COMPOSE exec -T aljawas-db pg_isready -U postgres &> /dev/null; then
         echo "✅ PostgreSQL está listo"
         break
     fi
@@ -41,7 +54,7 @@ done
 
 echo ""
 
-# 4. Verificar que el proyecto está en la ubicación correcta
+# 5. Verificar que el proyecto está en la ubicación correcta
 if [ ! -f "app/pom.xml" ]; then
     echo "❌ No se encontró app/pom.xml. Ejecuta este script desde la raíz del proyecto."
     exit 1
@@ -50,7 +63,7 @@ fi
 echo "✅ Proyecto encontrado"
 echo ""
 
-# 5. Compilar
+# 6. Compilar
 echo "🔨 Compilando proyecto..."
 mvn clean compile -q -DskipTests
 
@@ -69,5 +82,6 @@ echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
 
-# 6. Ejecutar Quarkus en dev mode
+# 7. Ejecutar Quarkus en dev mode
 mvn -f app/pom.xml quarkus:dev
+
