@@ -42,14 +42,23 @@ Una vez que la app está corriendo:
 
 ## 🚀 Quick Start (3 pasos)
 
-### 1️⃣ Levantar Base de Datos
+### ⭐ Opción Recomendada (Todo automático)
 ```bash
-docker-compose up -d
+./dev-start.sh
+```
+Los scripts están corregidos para funcionar con `docker compose` y `docker-compose` indistintamente.
+
+### 1️⃣ Levantar Base de Datos (Manual)
+```bash
+# Funciona con ambos:
+docker compose up -d    # Docker Desktop (versión nueva)
+# O
+docker-compose up -d    # Docker Compose standalone (versión antigua)
 ```
 
 Verifica que esté lista:
 ```bash
-docker-compose ps
+docker compose ps
 # aljawas-db should be "healthy" ✅
 ```
 
