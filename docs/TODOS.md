@@ -105,23 +105,23 @@ Endpoints para reservar y ver mesas:
 
 #### 5. Módulo MENÚS
 Endpoints para gestión de menús:
-- [ ] `GET /api/menus` - Listar menús
+- [x] `GET /api/menus` - Listar menús ✅ COMPLETADO
   - Response: `[{ id, name, description, items: [...], available, localId }, ...]`
   - Parámetros: localId, available (bool)
   - Autenticación: @RequiresRole({USUARIO, ...})
   
-- [ ] `GET /api/menus/{id}` - Obtener detalles menú
+- [x] `GET /api/menus/{id}` - Obtener detalles menú ✅ COMPLETADO
   - Response: `{ id, name, description, items: [{ id, name, price, description }], ... }`
   - Autenticación: @RequiresRole({USUARIO, ...})
   
-- [ ] `POST /api/menus` - Crear menú (admin)
+- [x] `POST /api/menus` - Crear menú (admin) ✅ COMPLETADO
   - Request: `{ name, description, items: [...], available? }`
   - Autenticación: @RequiresRole({MENUS, ADMINISTRADOR, GOD})
   
-- [ ] `PUT /api/menus/{id}` - Actualizar menú
+- [x] `PUT /api/menus/{id}` - Actualizar menú ✅ COMPLETADO
   - Autenticación: @RequiresRole({MENUS, ADMINISTRADOR, GOD})
   
-- [ ] `DELETE /api/menus/{id}` - Eliminar menú
+- [x] `DELETE /api/menus/{id}` - Eliminar menú ✅ COMPLETADO
   - Autenticación: @RequiresRole({MENUS, ADMINISTRADOR, GOD})
 
 #### 6. Módulo PAGOS
