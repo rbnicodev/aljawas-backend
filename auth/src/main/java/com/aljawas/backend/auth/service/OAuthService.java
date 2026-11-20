@@ -5,6 +5,7 @@ import com.aljawas.backend.auth.model.OAuthToken;
 import com.aljawas.backend.auth.model.RefreshToken;
 import com.aljawas.backend.auth.model.SesionActiva;
 import com.aljawas.backend.auth.oauth.*;
+import com.aljawas.backend.auth.util.JwtParser;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
@@ -14,6 +15,7 @@ import org.slf4j.LoggerFactory;
 
 import java.time.LocalDateTime;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -284,9 +286,27 @@ public class OAuthService {
      * Parsea el id_token (JWT) de Apple para extraer info del usuario
      */
     private AppleUserInfo parseAppleIdToken(String idToken) {
-        // TODO: Implementar parsing de JWT
-        // Por ahora es un skeleton
-        throw new UnsupportedOperationException("JWT parsing not yet implemented");
+        try {
+            Map<String, Object> claims = JwtParser.parseJwtClaims(idToken);
+            
+            AppleUserInfo userInfo = new AppleUserInfo();
+            userInfo.sub = (String) claims.get("sub");
+            userInfo.email = (String) claims.get("email");
+            userInfo.emailVerified = (Boolean) claims.getOrDefault("email_verified", false);
+            userInfo.audience = (String) claims.get("aud");
+            userInfo.issuer = (String) claims.get("iss");
+            
+            Long iat = ((Number) claims.get("iat")).longValue();
+            Long exp = ((Number) claims.get("exp")).longValue();
+            userInfo.issuedAt = iat;
+            userInfo.expiresAt = exp;
+            
+            log.debug("Successfully parsed Apple id_token");
+            return userInfo;
+        } catch (Exception e) {
+            log.error("Error parsing Apple id_token", e);
+            throw new RuntimeException("Failed to parse Apple id_token: " + e.getMessage(), e);
+        }
     }
     
     /**
