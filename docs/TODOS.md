@@ -25,55 +25,55 @@
 
 #### 1. Módulo USUARIOS
 Endpoints para gestión de usuarios:
-- [ ] `GET /api/users` - Listar usuarios
+- [x] `GET /api/users` - Listar usuarios ✅ COMPLETADO
   - Response: `[{ id, name, email, photo?, localId }, ...]`
   - Parámetros: localId (opcional - solo admin/god ven todos)
   - Autenticación: @RequiresRole({USUARIO, ...}) (cualquiera)
   
-- [ ] `GET /api/users/{id}` - Obtener detalles usuario
+- [x] `GET /api/users/{id}` - Obtener detalles usuario ✅ COMPLETADO
   - Response: `{ id, name, email, photo?, localId, roles, perfil }`
   - Autenticación: @RequiresRole({USUARIO}) + validar acceso local
   
-- [ ] `GET /api/users/{id}/balance` - Obtener saldo usuario (pagos)
+- [x] `GET /api/users/{id}/balance` - Obtener saldo usuario (pagos) ✅ COMPLETADO (stub)
   - Response: `{ userId, balance, currency, lastUpdated }`
   - Autenticación: @RequiresRole({TESORERO, ADMINISTRADOR, GOD})
 
 #### 2. Módulo RESERVAS DE DÍAS
 Endpoints para reservar disponibilidad de días:
-- [ ] `GET /api/reservations` - Listar reservas
+- [x] `GET /api/reservations/day` - Listar reservas ✅ COMPLETADO
   - Response: `[{ id, date, time, userId, userName, localId, status }, ...]`
   - Parámetros: date, localId, userId (filtros)
   - Autenticación: @RequiresRole({USUARIO, ...})
   
-- [ ] `POST /api/reservations` - Crear reserva
+- [x] `POST /api/reservations/day` - Crear reserva ✅ COMPLETADO
   - Request: `{ date, time, userId, description? }`
   - Response: `{ id, date, time, userId, status: "pending" }`
   - Autenticación: @RequiresRole({USUARIO, ADMINISTRADOR, GOD})
   
-- [ ] `PUT /api/reservations/{id}` - Actualizar reserva
+- [x] `PUT /api/reservations/day/{id}` - Actualizar reserva ✅ COMPLETADO
   - Request: `{ date?, time?, status? }`
   - Autenticación: @RequiresRole({ADMINISTRADOR, GOD})
   
-- [ ] `DELETE /api/reservations/{id}` - Cancelar reserva
+- [x] `DELETE /api/reservations/day/{id}` - Cancelar reserva ✅ COMPLETADO
   - Autenticación: @RequiresRole({USUARIO, ADMINISTRADOR, GOD}) + validar propiedad
 
 #### 3. Módulo TABLÓN (News/Bulletin Board)
 Endpoints para noticias y anuncios:
-- [ ] `GET /api/news` - Listar noticias
+- [x] `GET /api/news` - Listar noticias ✅ COMPLETADO
   - Response: `[{ id, title, content, createdAt, updatedAt, author }, ...]`
   - Parámetros: localId (auto-filtrar por local del usuario)
   - Autenticación: @RequiresRole({USUARIO, ...})
   
-- [ ] `POST /api/news` - Crear noticia (solo admin)
+- [x] `POST /api/news` - Crear noticia (solo admin) ✅ COMPLETADO
   - Request: `{ title, content, priority? }`
   - Response: `{ id, title, content, createdAt, author }`
   - Autenticación: @RequiresRole({NOTICIAS, ADMINISTRADOR, GOD})
   
-- [ ] `PUT /api/news/{id}` - Actualizar noticia
+- [x] `PUT /api/news/{id}` - Actualizar noticia ✅ COMPLETADO
   - Request: `{ title?, content?, priority? }`
   - Autenticación: @RequiresRole({NOTICIAS, ADMINISTRADOR, GOD})
   
-- [ ] `DELETE /api/news/{id}` - Eliminar noticia
+- [x] `DELETE /api/news/{id}` - Eliminar noticia ✅ COMPLETADO
   - Autenticación: @RequiresRole({NOTICIAS, ADMINISTRADOR, GOD})
 
 #### 4. Módulo MESAS M&C
