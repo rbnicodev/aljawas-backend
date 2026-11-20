@@ -1,0 +1,132 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  aljawas-db:
+    image: postgres:15-alpine
+    container_name: aljawas-db
+    environment:
+      POSTGRES_DB: aljawas_dev
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=en_US.UTF-8"
+    ports:
+      - "5432:5432"
+    volumes:
+      # Persist data between container restarts
+      - aljawas-db-data:/var/lib/postgresql/data
+      # Optional: Initialize with SQL scripts
+      # - ./docker-entrypoint-initdb.d/:/docker-entrypoint-initdb.d/
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d aljawas_dev"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - aljawas-network
+    restart: unless-stopped
+
+  # pgAdmin for Database Management (Optional)
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: aljawas-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@aljawas.local
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+    ports:
+      - "5050:80"
+    depends_on:
+      - aljawas-db
+    volumes:
+      - aljawas-pgadmin-data:/var/lib/pgadmin
+    networks:
+      - aljawas-network
+    restart: unless-stopped
+
+volumes:
+  aljawas-db-data:
+    driver: local
+  aljawas-pgadmin-data:
+    driver: local
+
+networks:
+  aljawas-network:
+    driver: bridge
+
+# ==========================================
+# HOW TO USE:
+# ==========================================
+#
+# 1. Start services:
+#    docker-compose up -d
+#
+# 2. Check status:
+#    docker-compose ps
+#
+# 3. View logs:
+#    docker-compose logs -f aljawas-db
+#
+# 4. Connect to database:
+#    - Host: localhost
+#    - Port: 5432
+#    - Database: aljawas_dev
+#    - User: postgres
+#    - Password: postgres
+#
+# 5. Access pgAdmin (web interface):
+#    - URL: http://localhost:5050
+#    - Email: admin@aljawas.local
+#    - Password: admin
+#    - Add Server: hostname = aljawas-db, user = postgres, password = postgres
+#
+# 6. Run backend application:
+#    mvn -f app/pom.xml quarkus:dev
+#    - Flyway will auto-run migrations on startup
+#    - Swagger UI: http://localhost:8080/swagger-ui
+#    - OpenAPI JSON: http://localhost:8080/openapi.json
+#
+# 7. Stop services:
+#    docker-compose down
+#
+# 8. Stop and remove data:
+#    docker-compose down -v
+#
+# ==========================================
+# ENVIRONMENT VARIABLES:
+# ==========================================
+#
+# To override defaults, create a .env file or use:
+#   docker-compose -e DATABASE_USER=custom up
+#
+# Default values (in this file):
+#   - Database: aljawas_dev
+#   - User: postgres
+#   - Password: postgres
+#   - Port: 5432
+#
+# ==========================================
+# TROUBLESHOOTING:
+# ==========================================
+#
+# If database won't start:
+#   docker-compose down -v
+#   docker-compose up --build
+#
+# To reset database completely:
+#   docker volume rm aljawas-db-data
+#   docker-compose up -d
+#
+# To check database logs:
+#   docker-compose logs aljawas-db
+#
+# To access database container:
+#   docker exec -it aljawas-db psql -U postgres -d aljawas_dev
+#
+# To view all tables:
+#   \dt
+#
+# To exit psql:
+#   \q
+#

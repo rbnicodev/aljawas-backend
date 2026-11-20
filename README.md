@@ -1,212 +1,497 @@
-# Aljawas Backend
+# 🏠 Aljawas Backend API
 
-Backend para la aplicación Aljawas - Plataforma de Gestión de Restaurantes
+Backend moderno para gestión de locales de ocio (reservas, noticias, menús, pagos). Construido con **Quarkus**, **PostgreSQL**, **Flyway**, **OAuth2**, y **JWT**.
 
-## 📋 Descripción
-
-Aljawas es una plataforma moderna construida con **Quarkus** y **Java 25** que proporciona una arquitectura de microservicios para la gestión integral de restaurantes.
-
-### Características Principales
-
-- 🔐 **Autenticación**: Módulo de autenticación con OIDC
-- 👥 **Gestión de Usuarios**: Administración de usuarios y roles
-- 📋 **Menús**: Sistema de gestión de menús y platos
-- 📅 **Reservas**: Gestión de reservas
-- 📰 **Noticias**: Sistema de noticias y eventos
-- 💳 **Pagos**: Integración de pagos
-- 📦 **Código Compartido**: Utilidades y modelos reutilizables
-
-## 🏗️ Arquitectura
-
-```
-aljawas-backend/
-├── shared/              # Código compartido entre módulos
-├── auth/                # Autenticación y autorización
-├── users/               # Gestión de usuarios
-├── menus/               # Gestión de menús
-├── reservations/        # Gestión de reservas
-├── news/                # Gestión de noticias
-├── payments/            # Gestión de pagos
-└── app/                 # Aplicación principal (orquestador)
-```
-
-## 🛠️ Tecnologías
-
-- **Framework**: Quarkus 3.31.2
-- **Lenguaje**: Java 25
-- **Build**: Apache Maven 3.9+
-- **Base de Datos**: PostgreSQL 15+
-- **Logging**: JBoss LogManager
-- **Testing**: JUnit 5
-- **API**: Jakarta REST / JAX-RS
-
-## 🚀 Requisitos Previos
-
-- Java 25 (via SDKMAN o instalación manual)
-- Maven 3.9+
-- PostgreSQL 15+ (para base de datos)
-- Git
-
-## 📦 Instalación y Desarrollo
-
-### 1. Clonar el Repositorio
-
-```bash
-git clone https://github.com/[usuario]/aljawas-backend.git
-cd aljawas-backend
-```
-
-### 2. Compilar el Proyecto
-
-```bash
-mvn clean install -DskipTests
-```
-
-### 3. Ejecutar en Desarrollo
-
-```bash
-cd app
-mvn quarkus:dev
-```
-
-La aplicación estará disponible en `http://localhost:8080`
-
-### 4. Configurar Base de Datos
-
-Crear base de datos PostgreSQL:
-
-```bash
-createdb aljawas
-```
-
-Actualizar credenciales en `app/src/main/resources/application.properties`:
-
-```properties
-quarkus.datasource.jdbc.url=jdbc:postgresql://localhost:5432/aljawas
-quarkus.datasource.username=tu_usuario
-quarkus.datasource.password=tu_contraseña
-```
-
-## 📝 Configuración
-
-### application.properties
-
-Archivo principal de configuración: `app/src/main/resources/application.properties`
-
-**Variables de entorno importantes:**
-
-```bash
-# Base de Datos
-QUARKUS_DATASOURCE_JDBC_URL=jdbc:postgresql://localhost:5432/aljawas
-QUARKUS_DATASOURCE_USERNAME=postgres
-QUARKUS_DATASOURCE_PASSWORD=postgres
-
-# OIDC (Autenticación)
-QUARKUS_OIDC_AUTH_SERVER_URL=https://tu-auth-server.com
-QUARKUS_OIDC_CLIENT_ID=tu-client-id
-QUARKUS_OIDC_CLIENT_SECRET=tu-client-secret
-
-# Puerto
-QUARKUS_HTTP_PORT=8080
-```
-
-## 🧪 Testing
-
-Ejecutar tests unitarios:
-
-```bash
-mvn test
-```
-
-Ejecutar tests de integración:
-
-```bash
-mvn verify
-```
-
-## 📚 Endpoints
-
-### Endpoints de Salud
-
-- `GET /health` - Health check de Quarkus
-- `GET /q/health/ready` - Readiness probe
-- `GET /q/health/live` - Liveness probe
-
-### Endpoints por Módulo
-
-- **Auth**: `GET /auth/health`
-- **Users**: `GET /users/health`
-- **Menus**: `GET /menus/health`
-- **Reservations**: `GET /reservations/health`
-- **News**: `GET /news/health`
-- **Payments**: `GET /payments/health`
-
-## 🔧 Desarrollo
-
-### Estructura de Ramas
-
-```
-main/           ← Producción
-  ├── develop/  ← Integración
-  │   ├── feature/feature-name
-  │   ├── bugfix/bug-name
-  │   └── hotfix/hotfix-name
-  └── staging/  ← Pre-producción
-```
-
-### Convenciones de Commits
-
-Usamos [Conventional Commits](https://www.conventionalcommits.org/):
-
-```
-feat: descripción de la nueva característica
-fix: descripción de la corrección
-docs: cambios en documentación
-style: cambios sin afectar lógica (formato, etc)
-refactor: cambios en código sin añadir features
-perf: mejoras de rendimiento
-test: añadir o actualizar tests
-chore: cambios en build, deps, etc
-```
-
-Ejemplo:
-
-```bash
-git commit -m "feat(auth): agregar login con OIDC"
-git commit -m "fix(users): corregir validación de email"
-```
-
-## 📋 Checklist de Desarrollo
-
-- [ ] Fork del repositorio
-- [ ] Crear rama `develop` a partir de `main`
-- [ ] Crear rama de feature a partir de `develop`
-- [ ] Implementar cambios
-- [ ] Escribir tests unitarios
-- [ ] Ejecutar `mvn clean verify`
-- [ ] Crear Pull Request a `develop`
-- [ ] Code review
-- [ ] Merge a `develop`
-- [ ] PR de `develop` a `main`
-
-## 🤝 Contribuir
-
-Ver [CONTRIBUTING.md](CONTRIBUTING.md) para más información.
-
-## 📄 Licencia
-
-Proyecto privado de Aljawas. Todos los derechos reservados.
-
-## 📧 Contacto
-
-Para preguntas o sugerencias, contactar al equipo de desarrollo.
-
-## 🔗 Enlaces Útiles
-
-- [Documentación de Quarkus](https://quarkus.io/guides/)
-- [Jakarta REST Specification](https://jakarta.ee/specifications/rest/)
-- [PostgreSQL Documentation](https://www.postgresql.org/docs/)
+**Version**: 0.1.0-MVP  
+**Status**: ✅ APIs Core Implementadas
 
 ---
 
-**Última actualización:** Noviembre 2026
+## 📚 Documentación
+
+### 🎯 Para Nuevos Desarrolladores
+- **[AGENTS.md](./AGENTS.md)** ⭐ **LEER PRIMERO** - Setup, workflow, convenciones
+- **[docs/REQUIRES_ROLE_SPECIFICATION.md](./docs/REQUIRES_ROLE_SPECIFICATION.md)** - RBAC & @RequiresRole
+- **[docs/TODOS.md](./docs/TODOS.md)** - Feature tracking y próximas fases
+
+### 🔗 Para Integración
+- **[docs/FRONTEND_ANALYSIS.md](./docs/FRONTEND_ANALYSIS.md)** - Requisitos del frontend
+- **[docs/API_CONTRACTS.md](./docs/API_CONTRACTS.md)** - Especificación de endpoints
+
+---
+
+## 📡 Swagger/OpenAPI (Interfaz Interactiva)
+
+Una vez que la app está corriendo:
+
+- **Swagger UI**: http://localhost:8080/swagger-ui ← **Prueba endpoints desde aquí**
+- **OpenAPI JSON**: http://localhost:8080/openapi.json
+
+---
+
+## 🚀 Quick Start (3 pasos)
+
+### 1️⃣ Levantar Base de Datos
+```bash
+docker-compose up -d
+```
+
+Verifica que esté lista:
+```bash
+docker-compose ps
+# aljawas-db should be "healthy" ✅
+```
+
+### 2️⃣ Compilar y Ejecutar Backend
+```bash
+mvn clean compile
+mvn -f app/pom.xml quarkus:dev
+```
+
+Espera a ver: `Listening on: http://0.0.0.0:8080`
+
+### 3️⃣ Abre Swagger UI
+Visita: **http://localhost:8080/swagger-ui**
+
+¡Listo! Prueba todos los endpoints desde allí.
+
+---
+
+## 📋 Requisitos Previos
+
+- **Java 17+** (verificar: `java -version`)
+- **Maven 3.8+** (verificar: `mvn -v`)
+- **Docker & Docker Compose** (verificar: `docker -v`)
+- **Git**
+
+### Instalación Rápida
+
+#### macOS (Homebrew)
+```bash
+brew install java17 maven docker
+```
+
+#### Ubuntu/Debian
+```bash
+sudo apt-get update
+sudo apt-get install openjdk-17-jdk maven docker.io docker-compose
+sudo usermod -aG docker $USER  # Para usar docker sin sudo
+```
+
+#### Windows
+Descargar e instalar:
+- [JDK 17](https://www.oracle.com/java/technologies/downloads/)
+- [Maven](https://maven.apache.org/download.cgi)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop)
+
+---
+
+## 🏗️ Estructura del Proyecto
+
+```
+aljawas-backend/
+├── pom.xml                      # Parent POM (versiones, dependencias)
+├── docker-compose.yml           # PostgreSQL + pgAdmin
+├── AGENTS.md                    # Workflow de desarrollo ⭐
+├── README.md                    # Este archivo
+├── app/                         # Módulo raíz Quarkus (orquestador)
+│   ├── pom.xml
+│   └── src/main/resources/
+│       ├── application.properties
+│       └── db/migration/        # Flyway V1-V7
+├── auth/                        # OAuth2 & JWT
+├── users/                       # Users API
+├── reservations/                # Day Reservations API
+├── news/                        # News/Bulletin Board API
+├── menus/                       # Menus API
+├── payments/                    # Payments API
+├── shared/                      # Código compartido (DTOs, models)
+└── docs/
+    ├── TODOS.md
+    ├── FRONTEND_ANALYSIS.md
+    ├── API_CONTRACTS.md
+    └── REQUIRES_ROLE_SPECIFICATION.md
+```
+
+---
+
+## 🛠️ Tecnologías
+
+| Componente | Versión |
+|-----------|---------|
+| **Framework** | Quarkus 3.x |
+| **Lenguaje** | Java 17+ |
+| **Build** | Maven 3.8+ |
+| **BD** | PostgreSQL 15 |
+| **Migraciones** | Flyway |
+| **Autenticación** | OAuth2 / OIDC |
+| **JWT** | SmallRye JWT |
+| **API Docs** | OpenAPI / Swagger UI |
+| **Testing** | JUnit 5 |
+
+---
+
+## 🔄 Flujo de Trabajo Local
+
+### Desarrollo con Hot Reload
+
+```bash
+# Terminal 1: Base de datos
+docker-compose up -d
+
+# Terminal 2: Backend (recarga automática)
+mvn -f app/pom.xml quarkus:dev
+
+# Terminal 3: Tests (opcional)
+mvn test
+```
+
+La app estará disponible en: **http://localhost:8080**
+
+### Hot Reload Automático
+
+En modo dev, Quarkus **recompila automáticamente**:
+1. Modifica archivo `.java`
+2. Guarda
+3. ¡Recarga automática en la app!
+
+No necesitas detener/reiniciar.
+
+---
+
+## 📡 Endpoints Disponibles
+
+### 🌐 Health Check
+```
+GET /q/health              # Health check Quarkus
+GET /q/health/ready        # Readiness probe
+GET /q/health/live         # Liveness probe
+```
+
+### 👥 Users API
+```
+GET  /api/users            # Listar usuarios
+GET  /api/users/{id}       # Obtener usuario
+```
+
+### 📅 Day Reservations API
+```
+GET    /api/reservations/day        # Listar reservas
+POST   /api/reservations/day        # Crear reserva
+PUT    /api/reservations/day/{id}   # Actualizar
+DELETE /api/reservations/day/{id}   # Cancelar
+```
+
+### 📰 News/Bulletin Board API
+```
+GET    /api/news               # Listar noticias publicadas
+POST   /api/news               # Crear noticia
+PUT    /api/news/{id}          # Editar
+DELETE /api/news/{id}          # Eliminar
+POST   /api/news/{id}/publish  # Publicar
+```
+
+### 🍽️ Menus API
+```
+GET    /api/menus              # Listar menús
+POST   /api/menus              # Crear menú
+PUT    /api/menus/{id}         # Editar
+DELETE /api/menus/{id}         # Eliminar
+```
+
+### 💳 Payments API
+```
+GET  /api/payments               # Listar pagos
+POST /api/payments               # Registrar pago
+GET  /api/payments/balance       # Balance del usuario
+```
+
+**Nota**: Todos requieren JWT válido en header `Authorization: Bearer {token}`
+
+**Ver todos los endpoints**: Visita **Swagger UI** en http://localhost:8080/swagger-ui
+
+---
+
+## 🔐 Autenticación
+
+### OAuth2 / OIDC
+
+Soportamos:
+- **Google OAuth**
+- **Facebook OAuth**
+- **Apple Sign In**
+
+### Flujo de Autenticación
+
+1. Frontend redirige a provider (Google/Facebook/Apple)
+2. User inicia sesión con provider
+3. Provider redirige a `/callback?code=...`
+4. Backend intercambia code por ID token
+5. Backend genera JWT interno
+6. Frontend almacena JWT en localStorage
+7. Requests posteriores llevan JWT: `Authorization: Bearer {token}`
+
+### JWT Claims
+
+```json
+{
+  "sub": "usuario_id",
+  "email": "user@example.com",
+  "local_id": "local_id",
+  "roles": ["USUARIO", "TESORERO"],
+  "is_god": false,
+  "exp": 1234567890,
+  "iat": 1234567800
+}
+```
+
+---
+
+## 🗄️ Database Management
+
+### pgAdmin (Interfaz Web)
+
+Acceso: **http://localhost:5050**
+- Email: `admin@aljawas.local`
+- Contraseña: `admin`
+
+**Agregar servidor**:
+1. Right-click "Servers" → Register → Server
+2. General tab: nombre = "aljawas-db"
+3. Connection tab:
+   - Hostname: `aljawas-db`
+   - User: `postgres`
+   - Password: `postgres`
+
+### Línea de Comandos
+
+```bash
+# Conectar a BD
+docker exec -it aljawas-db psql -U postgres -d aljawas_dev
+
+# Ver tablas
+\dt
+
+# Ver migraciones ejecutadas
+SELECT * FROM flyway_schema_history;
+
+# Ver estructura de tabla
+\d usuarios
+
+# Salir
+\q
+```
+
+### Backup & Restore
+
+```bash
+# Backup
+docker exec aljawas-db pg_dump -U postgres aljawas_dev > backup.sql
+
+# Restore
+docker exec -i aljawas-db psql -U postgres aljawas_dev < backup.sql
+
+# Reset completo
+docker-compose down -v
+docker-compose up -d
+```
+
+---
+
+## 🧪 Testing
+
+### Ejecutar Tests
+
+```bash
+# Todos los tests
+mvn test
+
+# Tests de módulo específico
+mvn -f users/pom.xml test
+mvn -f payments/pom.xml test
+
+# Con cobertura
+mvn test jacoco:report
+```
+
+### Escribir Nuevos Tests
+
+```java
+@QuarkusTest
+class UsuarioResourceTest {
+    
+    @Test
+    void testListUsers() {
+        given()
+            .when().get("/api/users")
+            .then().statusCode(200);
+    }
+}
+```
+
+---
+
+## 🗂️ Database Migrations (Flyway)
+
+### Ubicación
+
+```
+app/src/main/resources/db/migration/
+├── V1__init.sql
+├── V2__add_oauth.sql
+├── V3__usuario_fields.sql
+├── V4__add_reservas_day.sql
+├── V5__add_noticias.sql
+├── V6__add_menus.sql
+└── V7__add_pagos.sql
+```
+
+### Crear Nueva Migración
+
+```bash
+# 1. Crear archivo
+touch app/src/main/resources/db/migration/V8__my_changes.sql
+
+# 2. Escribir SQL
+-- Archivo: V8__my_changes.sql
+CREATE TABLE new_table (
+    id SERIAL PRIMARY KEY,
+    nombre VARCHAR(255) NOT NULL
+);
+
+CREATE INDEX idx_new_table_nombre ON new_table(nombre);
+
+# 3. Ejecutar app (Flyway corre automáticamente)
+mvn -f app/pom.xml quarkus:dev
+```
+
+**⚠️ IMPORTANTE**: Nunca edites archivos migrados ya ejecutados. Flyway es inmutable.
+
+---
+
+## 🐛 Troubleshooting
+
+### Compilación falla: "Cannot find symbol"
+```bash
+# Limpiar y reconstruir
+mvn clean compile
+```
+
+### Base de datos no conecta
+```bash
+# Verificar que Docker está corriendo
+docker-compose ps
+
+# Si no está, levantarla
+docker-compose up -d
+
+# Ver logs
+docker-compose logs aljawas-db
+
+# Reset completo
+docker-compose down -v
+docker-compose up -d
+```
+
+### Hot reload no funciona
+```bash
+# Detener y reiniciar dev mode
+Ctrl+C
+mvn -f app/pom.xml quarkus:dev
+```
+
+### Puerto 5432 en uso
+```bash
+# Reset
+docker-compose down
+docker system prune -a
+docker-compose up -d
+```
+
+### Migraciones no ejecutan
+```bash
+# Verificar que archivos están en:
+ls -la app/src/main/resources/db/migration/
+
+# Flyway ejecuta al startup automáticamente
+# Si error persiste, check logs y reset BD
+docker-compose down -v
+docker-compose up -d
+```
+
+---
+
+## 📦 Build para Producción
+
+### JAR Nativo (Recomendado)
+
+```bash
+mvn clean package -Pnative
+# Output: app/target/app-0.1.0-SNAPSHOT-runner
+```
+
+### Docker Image
+
+```bash
+mvn clean package -Dquarkus.container-image.build=true
+```
+
+---
+
+## 🔗 Recursos Útiles
+
+### Documentación
+- [Quarkus Docs](https://quarkus.io/guides/)
+- [Flyway Docs](https://flywaydb.org/)
+- [PostgreSQL Docs](https://www.postgresql.org/docs/)
+- [OAuth2 OIDC](https://quarkus.io/guides/security-oidc)
+- [JWT](https://quarkus.io/guides/security-jwt)
+- [OpenAPI/Swagger](https://quarkus.io/guides/openapi-swaggerui)
+
+### Herramientas
+- [Postman](https://www.postman.com/) - Testing de APIs
+- [IntelliJ IDEA](https://www.jetbrains.com/idea/) - IDE
+- [DBeaver](https://dbeaver.io/) - Database GUI
+- [VS Code REST Client](https://marketplace.visualstudio.com/items?itemName=humao.rest-client)
+
+---
+
+## 🤝 Contribución
+
+1. Lee [AGENTS.md](./AGENTS.md) para entender el workflow
+2. Crea branch: `git checkout -b feature/tu-feature`
+3. Implementa cambios + tests
+4. Commit: `git commit -m "type: descripción"`
+5. Push: `git push origin feature/tu-feature`
+6. Crea Pull Request contra `develop`
+
+---
+
+## 📄 License
+
+MIT License - Ver LICENSE file
+
+---
+
+## 📞 Contacto
+
+- **Backend Repo**: https://github.com/rbnicodev/aljawas-backend
+- **Frontend**: https://aljawas-a3504.web.app
+- **Frontend Repo**: https://github.com/rbnicodev/reserva-app
+
+---
+
+**Última actualización**: 2026-11-20  
+**Versión**: 0.1.0-MVP  
+**Status**: ✅ Listo para desarrollo
+
+---
+
+## ✨ Próximos Pasos
+
+Ver [docs/TODOS.md](./docs/TODOS.md) para:
+- ✅ Fase 1.5 MVP (completado)
+- 🔄 Fase 2: RBAC (en progreso)
+- 📋 Fase 3-6: Planificadas
+
+**Comienza con**: `docker-compose up -d` y `mvn -f app/pom.xml quarkus:dev`

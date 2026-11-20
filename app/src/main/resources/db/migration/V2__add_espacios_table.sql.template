@@ -1,0 +1,128 @@
+-- ========================================
+-- TEMPLATE: Segunda Migración - Tablas de Espacios
+-- Version: 2.0
+-- Description: Crear tablas para espacios/áreas del local
+-- Date: 2026-11-20
+-- ========================================
+-- 
+-- INSTRUCCIONES:
+-- 1. Renombrar este archivo a: V2__add_espacios_table.sql
+-- 2. Descomenta el código SQL
+-- 3. Ejecuta: make dev
+-- 4. Testea: make test
+-- 5. Commit: git commit -m "db: agregar tabla de espacios"
+
+/*
+
+-- ========== ESPACIOS ==========
+CREATE TABLE espacios (
+    id SERIAL PRIMARY KEY,
+    local_id INTEGER NOT NULL REFERENCES locales(id) ON DELETE CASCADE,
+    
+    nombre VARCHAR(100) NOT NULL,
+    descripcion TEXT,
+    
+    -- Tipo de espacio
+    tipo VARCHAR(50) NOT NULL,  -- Sala Interior, Terraza, Pista Baile, Zona VIP, etc.
+    
+    -- Capacidades
+    capacidad_minima INTEGER DEFAULT 1,
+    capacidad_maxima INTEGER NOT NULL,
+    capacidad_recomendada INTEGER,
+    
+    -- Propiedades especiales
+    es_reservable BOOLEAN DEFAULT true,
+    requiere_minimo BOOLEAN DEFAULT false,  -- Requiere grupo mínimo
+    
+    -- Configuración especial
+    duracion_minima_minutos INTEGER DEFAULT 60,
+    duracion_maxima_minutos INTEGER DEFAULT 480,  -- 8 horas
+    precio_base DECIMAL(10, 2),
+    
+    -- Estado
+    activo BOOLEAN DEFAULT true,
+    mantenimiento BOOLEAN DEFAULT false,
+    
+    -- Auditoría
+    creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    actualizado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    
+    CONSTRAINT uk_espacios_local_nombre UNIQUE(local_id, nombre),
+    CONSTRAINT chk_capacidad CHECK(capacidad_minima <= capacidad_maxima)
+);
+
+CREATE INDEX idx_espacios_local_id ON espacios(local_id);
+CREATE INDEX idx_espacios_tipo ON espacios(tipo);
+CREATE INDEX idx_espacios_es_reservable ON espacios(es_reservable);
+CREATE INDEX idx_espacios_activo ON espacios(activo);
+
+COMMENT ON TABLE espacios IS 'Espacios/áreas disponibles en el local (salas, terrazas, pistas de baile, etc.)';
+
+
+-- ========== CONFIGURACIÓN ESPECIAL DE ESPACIOS ==========
+CREATE TABLE configuracion_espacios (
+    id SERIAL PRIMARY KEY,
+    espacio_id INTEGER NOT NULL REFERENCES espacios(id) ON DELETE CASCADE,
+    
+    clave VARCHAR(100) NOT NULL,
+    valor TEXT NOT NULL,
+    tipo VARCHAR(50) DEFAULT 'string',  -- string, integer, boolean, decimal, json
+    
+    creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    actualizado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    
+    CONSTRAINT uk_config_espacios UNIQUE(espacio_id, clave)
+);
+
+CREATE INDEX idx_config_espacios_espacio_id ON configuracion_espacios(espacio_id);
+
+COMMENT ON TABLE configuracion_espacios IS 'Configuración específica y personalizada para cada espacio';
+
+
+-- ========== INSERTAR ESPACIOS DE DEMOSTRACIÓN ==========
+INSERT INTO espacios (local_id, nombre, descripcion, tipo, capacidad_minima, capacidad_maxima, capacidad_recomendada, duracion_minima_minutos, duracion_maxima_minutos, precio_base, activo)
+SELECT 
+    l.id,
+    'Sala Principal',
+    'Sala principal del local con capacidad para grandes grupos',
+    'Sala Interior',
+    10,
+    100,
+    75,
+    60,
+    480,
+    150.00,
+    true
+FROM locales l WHERE l.codigo = 'LOCAL_DEMO';
+
+INSERT INTO espacios (local_id, nombre, descripcion, tipo, capacidad_minima, capacidad_maxima, capacidad_recomendada, duracion_minima_minutos, duracion_maxima_minutos, precio_base, activo)
+SELECT 
+    l.id,
+    'Terraza',
+    'Terraza exterior con vistas',
+    'Terraza',
+    4,
+    50,
+    30,
+    120,
+    360,
+    100.00,
+    true
+FROM locales l WHERE l.codigo = 'LOCAL_DEMO';
+
+INSERT INTO espacios (local_id, nombre, descripcion, tipo, capacidad_minima, capacidad_maxima, capacidad_recomendada, duracion_minima_minutos, duracion_maxima_minutos, precio_base, activo)
+SELECT 
+    l.id,
+    'Zona VIP',
+    'Zona VIP con servicio premium',
+    'Zona VIP',
+    6,
+    30,
+    20,
+    120,
+    360,
+    250.00,
+    true
+FROM locales l WHERE l.codigo = 'LOCAL_DEMO';
+
+*/
