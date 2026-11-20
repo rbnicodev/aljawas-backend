@@ -59,15 +59,14 @@ CREATE TABLE roles (
     
     -- Auditoría
     creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    actualizado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    
-    CONSTRAINT uk_roles_nombre UNIQUE(nombre)  -- Los nombres de roles son únicos globalmente
+    actualizado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX idx_roles_local_id ON roles(local_id);
 CREATE INDEX idx_roles_es_sistema ON roles(es_sistema);
 CREATE INDEX idx_roles_es_god ON roles(es_god);
 CREATE INDEX idx_roles_activo ON roles(activo);
+CREATE UNIQUE INDEX idx_uk_roles_nombre_per_local ON roles(local_id, nombre) WHERE local_id IS NOT NULL;
 
 COMMENT ON TABLE roles IS 'Roles: Administrador, Tesorero, Noticias, Menús, Usuario. Los roles globales tienen local_id=NULL. Los roles de god tienen es_god=true.';
 
