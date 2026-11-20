@@ -16,7 +16,195 @@
 
 ---
 
+## Fase 1.5: APIs Requeridas por el Frontend - INMEDIATA
+
+**Estado**: Análisis completado - Frontend requiere estas APIs para funcionar
+**URL Frontend**: https://aljawas-a3504.web.app
+
+### TODOs Críticos (Alto Impacto - Bloquean el Frontend)
+
+#### 1. Módulo USUARIOS
+Endpoints para gestión de usuarios:
+- [ ] `GET /api/users` - Listar usuarios
+  - Response: `[{ id, name, email, photo?, localId }, ...]`
+  - Parámetros: localId (opcional - solo admin/god ven todos)
+  - Autenticación: @RequiresRole({USUARIO, ...}) (cualquiera)
+  
+- [ ] `GET /api/users/{id}` - Obtener detalles usuario
+  - Response: `{ id, name, email, photo?, localId, roles, perfil }`
+  - Autenticación: @RequiresRole({USUARIO}) + validar acceso local
+  
+- [ ] `GET /api/users/{id}/balance` - Obtener saldo usuario (pagos)
+  - Response: `{ userId, balance, currency, lastUpdated }`
+  - Autenticación: @RequiresRole({TESORERO, ADMINISTRADOR, GOD})
+
+#### 2. Módulo RESERVAS DE DÍAS
+Endpoints para reservar disponibilidad de días:
+- [ ] `GET /api/reservations` - Listar reservas
+  - Response: `[{ id, date, time, userId, userName, localId, status }, ...]`
+  - Parámetros: date, localId, userId (filtros)
+  - Autenticación: @RequiresRole({USUARIO, ...})
+  
+- [ ] `POST /api/reservations` - Crear reserva
+  - Request: `{ date, time, userId, description? }`
+  - Response: `{ id, date, time, userId, status: "pending" }`
+  - Autenticación: @RequiresRole({USUARIO, ADMINISTRADOR, GOD})
+  
+- [ ] `PUT /api/reservations/{id}` - Actualizar reserva
+  - Request: `{ date?, time?, status? }`
+  - Autenticación: @RequiresRole({ADMINISTRADOR, GOD})
+  
+- [ ] `DELETE /api/reservations/{id}` - Cancelar reserva
+  - Autenticación: @RequiresRole({USUARIO, ADMINISTRADOR, GOD}) + validar propiedad
+
+#### 3. Módulo TABLÓN (News/Bulletin Board)
+Endpoints para noticias y anuncios:
+- [ ] `GET /api/news` - Listar noticias
+  - Response: `[{ id, title, content, createdAt, updatedAt, author }, ...]`
+  - Parámetros: localId (auto-filtrar por local del usuario)
+  - Autenticación: @RequiresRole({USUARIO, ...})
+  
+- [ ] `POST /api/news` - Crear noticia (solo admin)
+  - Request: `{ title, content, priority? }`
+  - Response: `{ id, title, content, createdAt, author }`
+  - Autenticación: @RequiresRole({NOTICIAS, ADMINISTRADOR, GOD})
+  
+- [ ] `PUT /api/news/{id}` - Actualizar noticia
+  - Request: `{ title?, content?, priority? }`
+  - Autenticación: @RequiresRole({NOTICIAS, ADMINISTRADOR, GOD})
+  
+- [ ] `DELETE /api/news/{id}` - Eliminar noticia
+  - Autenticación: @RequiresRole({NOTICIAS, ADMINISTRADOR, GOD})
+
+#### 4. Módulo MESAS M&C
+Endpoints para reservar y ver mesas:
+- [ ] `GET /api/tables` - Listar mesas
+  - Response: `[{ id, name, capacity, location, status }, ...]`
+  - Parámetros: localId, status (available/reserved)
+  - Autenticación: @RequiresRole({USUARIO, ...})
+  
+- [ ] `GET /api/table-reservations` - Listar reservas de mesas
+  - Response: `[{ id, tableId, date, time, userId, partySize, status }, ...]`
+  - Parámetros: date, localId, tableId (filtros)
+  - Autenticación: @RequiresRole({USUARIO, ...})
+  
+- [ ] `POST /api/table-reservations` - Crear reserva de mesa
+  - Request: `{ tableId, date, time, partySize, notes? }`
+  - Response: `{ id, tableId, date, time, status: "pending" }`
+  - Autenticación: @RequiresRole({USUARIO, ADMINISTRADOR, GOD})
+  
+- [ ] `PUT /api/table-reservations/{id}` - Actualizar reserva
+  - Autenticación: @RequiresRole({ADMINISTRADOR, GOD})
+  
+- [ ] `DELETE /api/table-reservations/{id}` - Cancelar reserva
+  - Autenticación: @RequiresRole({USUARIO, ADMINISTRADOR, GOD})
+  
+- [ ] `GET /api/tables/summary` - Resumen de mesas (dashboard)
+  - Response: `{ totalTables, available, reserved, today: [...] }`
+  - Autenticación: @RequiresRole({ADMINISTRADOR, GOD})
+
+#### 5. Módulo MENÚS
+Endpoints para gestión de menús:
+- [ ] `GET /api/menus` - Listar menús
+  - Response: `[{ id, name, description, items: [...], available, localId }, ...]`
+  - Parámetros: localId, available (bool)
+  - Autenticación: @RequiresRole({USUARIO, ...})
+  
+- [ ] `GET /api/menus/{id}` - Obtener detalles menú
+  - Response: `{ id, name, description, items: [{ id, name, price, description }], ... }`
+  - Autenticación: @RequiresRole({USUARIO, ...})
+  
+- [ ] `POST /api/menus` - Crear menú (admin)
+  - Request: `{ name, description, items: [...], available? }`
+  - Autenticación: @RequiresRole({MENUS, ADMINISTRADOR, GOD})
+  
+- [ ] `PUT /api/menus/{id}` - Actualizar menú
+  - Autenticación: @RequiresRole({MENUS, ADMINISTRADOR, GOD})
+  
+- [ ] `DELETE /api/menus/{id}` - Eliminar menú
+  - Autenticación: @RequiresRole({MENUS, ADMINISTRADOR, GOD})
+
+#### 6. Módulo PAGOS
+Endpoints para gestión de pagos:
+- [ ] `GET /api/payments` - Listar pagos (historial)
+  - Response: `[{ id, userId, amount, date, method, status, description }, ...]`
+  - Parámetros: userId (admin/god solo), dateFrom, dateTo (filtros)
+  - Autenticación: @RequiresRole({TESORERO, ADMINISTRADOR, GOD})
+  
+- [ ] `POST /api/payments` - Registrar pago
+  - Request: `{ userId, amount, method, description?, reference? }`
+  - Response: `{ id, userId, amount, date, status: "completed" }`
+  - Autenticación: @RequiresRole({TESORERO, ADMINISTRADOR, GOD})
+  
+- [ ] `GET /api/payments/balance` - Balance total usuario
+  - Response: `{ userId, totalPaid, totalOwed, net }`
+  - Autenticación: @RequiresRole({TESORERO, ADMINISTRADOR, GOD})
+  
+- [ ] `GET /api/users/{id}/balance-history` - Historial de balance
+  - Response: `[{ date, amount, type: "payment"/"charge", description }, ...]`
+  - Autenticación: @RequiresRole({TESORERO, ADMINISTRADOR, GOD})
+
+### Estructura de Respuesta Estándar
+
+Todas las APIs deben seguir este patrón:
+
+**Success Response** (200, 201):
+```json
+{
+  "success": true,
+  "data": { /* contenido */ },
+  "message": "Operación exitosa"
+}
+```
+
+**List Response** (200):
+```json
+{
+  "success": true,
+  "data": [
+    { /* items */ }
+  ],
+  "pagination": {
+    "total": 100,
+    "page": 1,
+    "pageSize": 20,
+    "hasMore": true
+  }
+}
+```
+
+**Error Response** (400, 401, 403, 500):
+```json
+{
+  "success": false,
+  "error": "ErrorCode",
+  "message": "Descripción del error",
+  "details": { /* info adicional */ }
+}
+```
+
+### Validaciones Críticas
+
+✅ **Todas las APIs DEBEN validar**:
+1. Autenticación JWT (Bearer token)
+2. Roles del usuario (@RequiresRole)
+3. Acceso local (usuario no-god solo ve datos de su local)
+4. Parámetros requeridos
+5. Formato de datos
+
+✅ **Respuestas de Error Estándar**:
+- 401: "No autenticado. Por favor inicia sesión"
+- 403: "No tienes permisos para acceder a este recurso"
+- 400: "Parámetros inválidos. Verifica [campo]"
+- 404: "Recurso no encontrado"
+- 500: "Error del servidor. Por favor intenta más tarde"
+
+---
+
 ## Fase 2: Control de Acceso Basado en Roles (RBAC) - PRÓXIMA
+
+**Estado**: Especificación completa lista
+**Dependencias**: Fase 1.5 en progreso
 
 ### TODOs Críticos (Alto Impacto)
 
