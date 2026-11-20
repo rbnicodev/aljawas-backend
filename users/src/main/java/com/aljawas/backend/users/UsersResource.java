@@ -4,6 +4,7 @@ import com.aljawas.backend.users.service.UsuarioService;
 import com.aljawas.backend.users.dto.UsuarioResponseDto;
 import com.aljawas.backend.users.dto.ApiResponse;
 import com.aljawas.backend.users.model.Usuario;
+import com.aljawas.backend.auth.annotation.Secure;
 import com.aljawas.backend.auth.filter.JwtFilter;
 import com.aljawas.backend.auth.dto.JwtPayload;
 import jakarta.inject.Inject;
@@ -52,15 +53,9 @@ public class UsersResource {
     @GET
     @Path("/{id}")
     @Produces(MediaType.APPLICATION_JSON)
+    @Secure
     public Response obtenerUsuario(@PathParam("id") Integer id) {
         try {
-            // Validar que el usuario está autenticado
-            if (securityContext.getUserPrincipal() == null) {
-                return Response.status(Response.Status.UNAUTHORIZED)
-                    .entity(ApiResponse.error("UNAUTHORIZED", "No autenticado. Por favor inicia sesión"))
-                    .build();
-            }
-            
             Usuario usuario = usuarioService.obtenerPorId(id).orElse(null);
             if (usuario == null || !usuario.getActivo()) {
                 return Response.status(Response.Status.NOT_FOUND)
@@ -85,15 +80,9 @@ public class UsersResource {
     @GET
     @Path("/{id}/balance")
     @Produces(MediaType.APPLICATION_JSON)
+    @Secure(roles = {"TESORERO", "ADMINISTRADOR"}, godOnly = false)
     public Response obtenerBalance(@PathParam("id") Integer id) {
         try {
-            // Validar que el usuario está autenticado
-            if (securityContext.getUserPrincipal() == null) {
-                return Response.status(Response.Status.UNAUTHORIZED)
-                    .entity(ApiResponse.error("UNAUTHORIZED", "No autenticado. Por favor inicia sesión"))
-                    .build();
-            }
-            
             Usuario usuario = usuarioService.obtenerPorId(id).orElse(null);
             if (usuario == null) {
                 return Response.status(Response.Status.NOT_FOUND)
