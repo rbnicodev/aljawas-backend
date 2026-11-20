@@ -11,6 +11,21 @@ import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 public interface FacebookOAuthClient {
     
     /**
+     * Intercambiar código de autorización por access token
+     * POST https://graph.instagram.com/oauth/access_token
+     */
+    @POST
+    @Path("/oauth/access_token")
+    @Produces(MediaType.APPLICATION_JSON)
+    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+    FacebookTokenResponse exchangeCodeForToken(
+            @FormParam("client_id") String clientId,
+            @FormParam("client_secret") String clientSecret,
+            @FormParam("redirect_uri") String redirectUri,
+            @FormParam("code") String code
+    );
+    
+    /**
      * Obtener información del usuario
      * GET https://graph.instagram.com/me?fields=id,name,email,picture
      */

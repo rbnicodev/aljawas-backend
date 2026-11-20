@@ -152,11 +152,93 @@ public class OAuthService {
         try {
             log.info("Processing Facebook OAuth callback for device: {}", dispositivoId);
             
-            // Para Facebook, necesitamos hacer el intercambio de code en backend
-            // Este es más complejo porque Facebook requiere client_secret
-            // Por ahora es un skeleton
+            // 1. Intercambiar code por token
+            String redirectUri = baseUrl + "/api/auth/oauth/facebook/callback";
+            FacebookTokenResponse tokenResponse = facebookOAuthClient.exchangeCodeForToken(
+                    facebookClientId,
+                    facebookClientSecret,
+                    redirectUri,
+                    code
+            );
             
-            throw new UnsupportedOperationException("Facebook integration requires additional HTTP client setup");
+            if (tokenResponse == null || tokenResponse.accessToken == null) {
+                throw new RuntimeException("No access token received from Facebook");
+            }
+            
+            log.debug("Successfully obtained Facebook access token");
+            
+            // 2. Obtener información del usuario
+            FacebookUserInfo userInfo = facebookOAuthClient.getUserInfo(
+                    tokenResponse.accessToken,
+                    "id,name,email,picture"
+            );
+            
+            if (userInfo == null || userInfo.id == null) {
+                throw new RuntimeException("No user info received from Facebook");
+            }
+            
+            log.info("Retrieved Facebook user info: email={}, id={}", userInfo.email, userInfo.id);
+            
+            // 3. Crear/actualizar usuario
+            Integer usuarioId = crearOActualizarUsuario(
+                    "facebook",
+                    userInfo.id,
+                    userInfo.email,
+                    userInfo.name,
+                    userInfo.picture != null && userInfo.picture.data != null ? 
+                        userInfo.picture.data.url : null
+            );
+            
+            // 4. Guardar OAuth token en BD
+            OAuthToken oauthToken = new OAuthToken();
+            oauthToken.usuarioId = usuarioId;
+            oauthToken.proveedor = "facebook";
+            oauthToken.proveedorUsuarioId = userInfo.id;
+            oauthToken.accessToken = tokenResponse.accessToken;
+            oauthToken.refreshToken = null;  // Facebook no devuelve refresh token
+            oauthToken.tokenType = tokenResponse.tokenType;
+            oauthToken.expiresIn = tokenResponse.expiresIn;
+            oauthToken.emailProveedor = userInfo.email;
+            oauthToken.nombreProveedor = userInfo.name;
+            if (userInfo.picture != null && userInfo.picture.data != null) {
+                oauthToken.fotoUrl = userInfo.picture.data.url;
+            }
+            oauthToken.creadoEn = LocalDateTime.now();
+            if (tokenResponse.expiresIn != null) {
+                oauthToken.expiraEn = LocalDateTime.now().plusSeconds(tokenResponse.expiresIn);
+            }
+            oauthToken.persist();
+            
+            // 5. Generar JWT y refresh token interno
+            RefreshToken refreshToken = jwtService.generarRefreshToken(
+                    usuarioId,
+                    dispositivoId,
+                    userAgent,
+                    ipAddress
+            );
+            
+            String jwt = jwtService.generarJwt(
+                    usuarioId,
+                    userInfo.email,
+                    1,  // local_id default
+                    false,  // es_god = false
+                    new HashSet<>(),  // roles vacío
+                    dispositivoId
+            );
+            
+            jwtService.crearSesion(usuarioId, dispositivoId, userAgent, ipAddress, jwt);
+            
+            log.info("Successfully authenticated Facebook user: usuarioId={}", usuarioId);
+            
+            return new LoginResponse(
+                    jwt,
+                    refreshToken.token,
+                    usuarioId,
+                    userInfo.email,
+                    userInfo.name,
+                    1,  // local_id default
+                    false  // es_god
+            );
             
         } catch (Exception e) {
             log.error("Error processing Facebook OAuth callback", e);
