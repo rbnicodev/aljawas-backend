@@ -1,5 +1,7 @@
 #!/bin/bash
-# dev-start.sh - Inicia todo para desarrollo (BD + Backend)
+# dev-start.sh - Inicia Quarkus en modo desarrollo
+# Prerequisito: Docker y PostgreSQL container ya corriendo
+# Si no está corriendo, este script lo inicia automáticamente
 
 set -e
 
@@ -34,27 +36,33 @@ fi
 echo "✅ Usando: $DOCKER_COMPOSE"
 echo ""
 
-# 3. Levantar docker-compose
-echo "🗄️  Levantando base de datos..."
-$DOCKER_COMPOSE up -d
+# 3. Verificar si el contenedor ya está corriendo
+CONTAINER_STATUS=$($DOCKER_COMPOSE ps aljawas-db -q 2>/dev/null || echo "")
 
-# 4. Esperar a que PostgreSQL esté listo
-echo "⏳ Esperando a que PostgreSQL esté listo..."
-for i in {1..30}; do
-    if $DOCKER_COMPOSE exec -T aljawas-db pg_isready -U postgres &> /dev/null; then
-        echo "✅ PostgreSQL está listo"
-        break
-    fi
-    if [ $i -eq 30 ]; then
-        echo "❌ PostgreSQL no respondió en 30 segundos"
-        exit 1
-    fi
-    sleep 1
-done
+if [ -z "$CONTAINER_STATUS" ]; then
+    echo "🗄️  Base de datos no está corriendo. Levantando..."
+    $DOCKER_COMPOSE up -d
+    
+    # Esperar a que PostgreSQL esté listo
+    echo "⏳ Esperando a que PostgreSQL esté listo..."
+    for i in {1..30}; do
+        if $DOCKER_COMPOSE exec -T aljawas-db pg_isready -U postgres &> /dev/null; then
+            echo "✅ PostgreSQL está listo"
+            break
+        fi
+        if [ $i -eq 30 ]; then
+            echo "❌ PostgreSQL no respondió en 30 segundos"
+            exit 1
+        fi
+        sleep 1
+    done
+else
+    echo "✅ Base de datos ya está corriendo"
+fi
 
 echo ""
 
-# 5. Verificar que el proyecto está en la ubicación correcta
+# 4. Verificar que el proyecto está en la ubicación correcta
 if [ ! -f "app/pom.xml" ]; then
     echo "❌ No se encontró app/pom.xml. Ejecuta este script desde la raíz del proyecto."
     exit 1
@@ -63,25 +71,21 @@ fi
 echo "✅ Proyecto encontrado"
 echo ""
 
-# 6. Compilar
-echo "🔨 Compilando proyecto..."
-mvn clean compile -q -DskipTests
-
-echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
-echo "✨ ¡Todo listo! Backend iniciándose en modo dev..."
+echo "✨ Iniciando backend en modo dev..."
 echo ""
 echo "📡 Swagger UI:    http://localhost:8080/swagger-ui"
 echo "🗄️  pgAdmin:       http://localhost:5050"
 echo "   Email: admin@aljawas.local | Password: admin"
 echo ""
-echo "⏱️  El backend está compilando y aplicando migraciones Flyway..."
-echo "   Espera a ver: 'Listening on: http://0.0.0.0:8080'"
+echo "⏱️  Esperando a ver: 'Listening on: http://0.0.0.0:8080'"
+echo ""
+echo "💡 Tip: Próximos arranques solo necesitas: mvn -f app/pom.xml quarkus:dev"
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
 
-# 7. Ejecutar Quarkus en dev mode
+# 5. Ejecutar Quarkus en dev mode
 mvn -f app/pom.xml quarkus:dev
 

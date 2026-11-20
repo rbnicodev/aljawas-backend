@@ -39,17 +39,47 @@ newgrp docker
 cd /home/rmunoz/repos/aljawas-backend
 ./db-clean.sh
 
-# 3. Iniciar dev mode
+# 3. Iniciar dev mode (primera vez)
 ./dev-start.sh
+```
+
+### Siguientes arranques (mucho más rápido)
+
+Una vez que Docker y PostgreSQL están corriendo, simplemente usa:
+
+```bash
+cd /home/rmunoz/repos/aljawas-backend
+mvn -f app/pom.xml quarkus:dev
+```
+
+O si prefieres desde la raíz:
+
+```bash
+mvn quarkus:dev
+```
+
+### Parar la aplicación
+
+```bash
+# En la terminal de Quarkus: Ctrl+C
+# Si quieres parar Docker también:
+docker-compose down
 ```
 
 ### Si usas VS Code con Copilot
 
+**Primera vez**:
 ```bash
 # Terminal con acceso Docker:
 cd /home/rmunoz/repos/aljawas-backend
 ./db-clean.sh      # Limpia BD y prepara para migraciones
 ./dev-start.sh     # Inicia Quarkus dev mode
+```
+
+**Siguientes veces**:
+```bash
+# Terminal en el proyecto:
+mvn -f app/pom.xml quarkus:dev
 ```
 
 La aplicación estará disponible en:
