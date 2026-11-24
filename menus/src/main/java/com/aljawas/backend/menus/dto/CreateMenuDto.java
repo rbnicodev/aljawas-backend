@@ -3,6 +3,7 @@ package com.aljawas.backend.menus.dto;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
+import java.math.BigDecimal;
 
 public class CreateMenuDto {
     
@@ -16,7 +17,7 @@ public class CreateMenuDto {
     
     @NotNull(message = "precio es obligatorio")
     @Positive(message = "precio debe ser mayor a 0")
-    private Double precio;
+    private BigDecimal precio;
     
     private String imagenUrl;
     
@@ -24,7 +25,7 @@ public class CreateMenuDto {
     public CreateMenuDto() {}
     
     // Constructor con parámetros
-    public CreateMenuDto(Integer localId, String nombre, Double precio) {
+    public CreateMenuDto(Integer localId, String nombre, BigDecimal precio) {
         this.localId = localId;
         this.nombre = nombre;
         this.precio = precio;
@@ -40,8 +41,8 @@ public class CreateMenuDto {
     public String getDescripcion() { return descripcion; }
     public void setDescripcion(String descripcion) { this.descripcion = descripcion; }
     
-    public Double getPrecio() { return precio; }
-    public void setPrecio(Double precio) { this.precio = precio; }
+    public BigDecimal getPrecio() { return precio; }
+    public void setPrecio(BigDecimal precio) { this.precio = precio; }
     
     public String getImagenUrl() { return imagenUrl; }
     public void setImagenUrl(String imagenUrl) { this.imagenUrl = imagenUrl; }

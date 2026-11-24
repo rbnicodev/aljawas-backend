@@ -17,7 +17,7 @@ public class Usuario {
     @Column(name = "email", nullable = false, unique = true)
     private String email;
     
-    @Column(name = "foto_url")
+    @Column(name = "foto_url", length = 500)
     private String fotoUrl;
     
     @Column(name = "local_id", nullable = false)

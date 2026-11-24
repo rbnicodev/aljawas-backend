@@ -23,7 +23,7 @@ public class Noticia {
     @Column(name = "autor_id", nullable = false)
     private Integer autorId;
     
-    @Column(name = "imagen_url")
+    @Column(name = "imagen_url", length = 500)
     private String imagenUrl;
     
     @Column(name = "publicada", nullable = false)

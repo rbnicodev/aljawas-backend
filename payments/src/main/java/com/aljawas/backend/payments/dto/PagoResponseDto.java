@@ -1,5 +1,6 @@
 package com.aljawas.backend.payments.dto;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
@@ -9,7 +10,7 @@ public class PagoResponseDto {
     private Integer id;
     private Integer usuarioId;
     private Integer localId;
-    private Double monto;
+    private BigDecimal monto;
     private String descripcion;
     private String metodoPago;
     private String referencia;
@@ -21,7 +22,7 @@ public class PagoResponseDto {
     public PagoResponseDto() {}
     
     // Constructor completo
-    public PagoResponseDto(Integer id, Integer usuarioId, Integer localId, Double monto, 
+    public PagoResponseDto(Integer id, Integer usuarioId, Integer localId, BigDecimal monto, 
                            String descripcion, String metodoPago, String referencia, 
                            String estado, LocalDateTime fechaCreacion, LocalDateTime fechaActualizacion) {
         this.id = id;
@@ -46,8 +47,8 @@ public class PagoResponseDto {
     public Integer getLocalId() { return localId; }
     public void setLocalId(Integer localId) { this.localId = localId; }
     
-    public Double getMonto() { return monto; }
-    public void setMonto(Double monto) { this.monto = monto; }
+    public BigDecimal getMonto() { return monto; }
+    public void setMonto(BigDecimal monto) { this.monto = monto; }
     
     public String getDescripcion() { return descripcion; }
     public void setDescripcion(String descripcion) { this.descripcion = descripcion; }
