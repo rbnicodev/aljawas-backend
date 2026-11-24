@@ -7,7 +7,6 @@ import com.auth0.jwt.algorithms.Algorithm;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.jboss.logging.Logger;
 
 import java.nio.file.Files;
@@ -35,9 +34,6 @@ public class JwtService {
     
     @ConfigProperty(name = "smallrye.jwt.sign.key-location", defaultValue = "file:/home/rmunoz/repos/aljawas-backend/app/src/main/resources/META-INF/resources/private-key.pem")
     String privateKeyLocation;
-    
-    @Inject
-    JsonWebToken jwt;
     
     private PrivateKey loadPrivateKey() throws Exception {
         // Reads the private key from the file
