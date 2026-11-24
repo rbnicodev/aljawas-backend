@@ -77,31 +77,20 @@ Endpoints para noticias y anuncios:
   - Autenticación: @RequiresRole({NOTICIAS, ADMINISTRADOR, GOD})
 
 #### 4. Módulo MESAS M&C
-Endpoints para reservar y ver mesas:
-- [ ] `GET /api/tables` - Listar mesas
-  - Response: `[{ id, name, capacity, location, status }, ...]`
-  - Parámetros: localId, status (available/reserved)
-  - Autenticación: @RequiresRole({USUARIO, ...})
-  
-- [ ] `GET /api/table-reservations` - Listar reservas de mesas
-  - Response: `[{ id, tableId, date, time, userId, partySize, status }, ...]`
-  - Parámetros: date, localId, tableId (filtros)
-  - Autenticación: @RequiresRole({USUARIO, ...})
-  
-- [ ] `POST /api/table-reservations` - Crear reserva de mesa
-  - Request: `{ tableId, date, time, partySize, notes? }`
-  - Response: `{ id, tableId, date, time, status: "pending" }`
-  - Autenticación: @RequiresRole({USUARIO, ADMINISTRADOR, GOD})
-  
-- [ ] `PUT /api/table-reservations/{id}` - Actualizar reserva
-  - Autenticación: @RequiresRole({ADMINISTRADOR, GOD})
-  
-- [ ] `DELETE /api/table-reservations/{id}` - Cancelar reserva
-  - Autenticación: @RequiresRole({USUARIO, ADMINISTRADOR, GOD})
-  
-- [ ] `GET /api/tables/summary` - Resumen de mesas (dashboard)
-  - Response: `{ totalTables, available, reserved, today: [...] }`
-  - Autenticación: @RequiresRole({ADMINISTRADOR, GOD})
+Reservas de mesa para comer/cenar por turno (módulo `mesas`, migraciones V12, V13 y V14):
+- [x] `GET/PUT /api/mesas/parametros` - Parámetros por local (aforo adultos/niños, plazos de edición y borrado)
+- [x] `GET/POST /api/mesas/plantillas` - Plantillas de turno (jueves cena, viernes comida…)
+- [x] `GET/POST /api/mesas/programas` - Programas (fiestas) que generan sus turnos desde las plantillas
+- [x] `GET /api/mesas/programas/{id}/turnos` - Turnos de un programa
+- [x] `GET /api/mesas/turnos/{id}/menu` - Menú del turno (precios de adulto y niño + platos)
+- [x] `PUT /api/mesas/turnos/{id}/menu/precios` - Precio del menú de adulto y de niño (por menú, no por plato)
+- [x] `GET/POST /api/mesas/turnos/{id}/menu/platos` - Platos del menú (tipo entrante, principal o postre)
+- [x] `GET /api/mesas/turnos/{id}/disponibilidad` - Aforo ocupado y libre del turno
+- [x] `GET/POST /api/mesas/turnos/{id}/reservas` - Reservas del turno (gestión / crear)
+- [x] `GET /api/mesas/reservas/mias` - Mis reservas del local
+- [x] `PUT/DELETE /api/mesas/reservas/{id}` - Editar / cancelar reserva (dentro del plazo)
+
+Reglas: relación 1:1 menú–turno (`menus_mesa`) y los platos pertenecen a un menú (`platos_mesa`). Una reserva por usuario y turno, con N comensales adultos (plato principal obligatorio; entrante y postre opcionales) y niños sin platos. Precio = adultos × precio menú adulto + niños × precio menú niño (el niño es 0 € por defecto). Las reservas se agregan a un pago pendiente (`concepto = menus_mesa`) por usuario y local.
 
 #### 5. Módulo MENÚS
 Endpoints para gestión de menús:

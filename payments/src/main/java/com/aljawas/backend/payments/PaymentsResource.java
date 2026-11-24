@@ -13,6 +13,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.SecurityContext;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -104,11 +105,11 @@ public class PaymentsResource {
     @Secure(permissions = {PAYMENTS_LISTAR})
     public Response obtenerSaldoUsuario(@PathParam("usuarioId") Integer usuarioId) {
         try {
-            Double saldo = pagoService.obtenerSaldoUsuario(usuarioId);
+            BigDecimal saldo = pagoService.obtenerSaldoUsuario(usuarioId);
             
             var balanceData = new Object() {
                 public Integer userId = usuarioId;
-                public Double balance = saldo;
+                public BigDecimal balance = saldo;
                 public String currency = "EUR";
                 public LocalDateTime lastUpdated = LocalDateTime.now();
             };
@@ -158,7 +159,7 @@ public class PaymentsResource {
                     .build();
             }
             
-            if (dto.getMonto() <= 0) {
+            if (dto.getMonto().signum() <= 0) {
                 return Response.status(Response.Status.BAD_REQUEST)
                     .entity(ApiResponse.error("INVALID_AMOUNT", "El monto debe ser mayor a 0"))
                     .build();

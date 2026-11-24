@@ -1,5 +1,6 @@
 package com.aljawas.backend.menus.dto;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
@@ -10,7 +11,7 @@ public class MenuResponseDto {
     private Integer localId;
     private String nombre;
     private String descripcion;
-    private Double precio;
+    private BigDecimal precio;
     private Boolean disponible;
     private String imagenUrl;
     private LocalDateTime fechaCreacion;
@@ -21,7 +22,7 @@ public class MenuResponseDto {
     
     // Constructor completo
     public MenuResponseDto(Integer id, Integer localId, String nombre, String descripcion, 
-                           Double precio, Boolean disponible, String imagenUrl, 
+                           BigDecimal precio, Boolean disponible, String imagenUrl, 
                            LocalDateTime fechaCreacion, LocalDateTime fechaActualizacion) {
         this.id = id;
         this.localId = localId;
@@ -47,8 +48,8 @@ public class MenuResponseDto {
     public String getDescripcion() { return descripcion; }
     public void setDescripcion(String descripcion) { this.descripcion = descripcion; }
     
-    public Double getPrecio() { return precio; }
-    public void setPrecio(Double precio) { this.precio = precio; }
+    public BigDecimal getPrecio() { return precio; }
+    public void setPrecio(BigDecimal precio) { this.precio = precio; }
     
     public Boolean getDisponible() { return disponible; }
     public void setDisponible(Boolean disponible) { this.disponible = disponible; }
