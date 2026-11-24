@@ -2,6 +2,7 @@ package com.aljawas.backend.payments.dto;
 
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import java.math.BigDecimal;
 
 public class CreatePagoDto {
     
@@ -13,7 +14,7 @@ public class CreatePagoDto {
     
     @NotNull(message = "monto es obligatorio")
     @Positive(message = "monto debe ser mayor a 0")
-    private Double monto;
+    private BigDecimal monto;
     
     private String descripcion;
     private String metodoPago;
@@ -23,7 +24,7 @@ public class CreatePagoDto {
     public CreatePagoDto() {}
     
     // Constructor con parámetros
-    public CreatePagoDto(Integer usuarioId, Integer localId, Double monto) {
+    public CreatePagoDto(Integer usuarioId, Integer localId, BigDecimal monto) {
         this.usuarioId = usuarioId;
         this.localId = localId;
         this.monto = monto;
@@ -36,8 +37,8 @@ public class CreatePagoDto {
     public Integer getLocalId() { return localId; }
     public void setLocalId(Integer localId) { this.localId = localId; }
     
-    public Double getMonto() { return monto; }
-    public void setMonto(Double monto) { this.monto = monto; }
+    public BigDecimal getMonto() { return monto; }
+    public void setMonto(BigDecimal monto) { this.monto = monto; }
     
     public String getDescripcion() { return descripcion; }
     public void setDescripcion(String descripcion) { this.descripcion = descripcion; }

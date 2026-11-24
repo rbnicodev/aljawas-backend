@@ -86,6 +86,17 @@ echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
 
-# 5. Ejecutar Quarkus en dev mode
+# 5. Claves JWT (fuera del repo). Se generan solo si no existen.
+JWT_DIR="$HOME/.config/aljawas/jwt"
+if [ ! -f "$JWT_DIR/private-key.pem" ] || [ ! -f "$JWT_DIR/public-key.pem" ]; then
+    echo "🔑 Generando claves JWT en $JWT_DIR ..."
+    mkdir -p "$JWT_DIR"
+    chmod 700 "$JWT_DIR"
+    openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$JWT_DIR/private-key.pem"
+    openssl pkey -in "$JWT_DIR/private-key.pem" -pubout -out "$JWT_DIR/public-key.pem"
+    chmod 600 "$JWT_DIR/private-key.pem"
+fi
+
+# 6. Ejecutar Quarkus en dev mode
 mvn -f app/pom.xml quarkus:dev
 

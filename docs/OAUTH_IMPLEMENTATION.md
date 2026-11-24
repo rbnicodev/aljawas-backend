@@ -323,8 +323,8 @@ quarkus.oidc.apple.client-id=${APPLE_CLIENT_ID}
 quarkus.oidc.apple.credentials.secret=${APPLE_CLIENT_SECRET}
 
 # JWT Internal
-aljawas.jwt.private-key-location=classpath:META-INF/resources/private-key.pem
-aljawas.jwt.public-key-location=classpath:META-INF/resources/public-key.pem
+aljawas.jwt.private-key-location=${ALJAWAS_JWT_PRIVATE_KEY_LOCATION:file:${user.home}/.config/aljawas/jwt/private-key.pem}
+aljawas.jwt.public-key-location=${ALJAWAS_JWT_PUBLIC_KEY_LOCATION:file:${user.home}/.config/aljawas/jwt/public-key.pem}
 aljawas.jwt.issuer=aljawas-backend
 aljawas.jwt.audience=aljawas-backend
 ```

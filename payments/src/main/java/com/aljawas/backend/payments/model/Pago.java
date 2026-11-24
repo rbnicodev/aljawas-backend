@@ -1,6 +1,7 @@
 package com.aljawas.backend.payments.model;
 
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
@@ -17,10 +18,10 @@ public class Pago {
     @Column(name = "local_id", nullable = false)
     private Integer localId;
     
-    @Column(name = "monto", nullable = false)
-    private Double monto;
+    @Column(name = "monto", nullable = false, precision = 10, scale = 2)
+    private BigDecimal monto;
     
-    @Column(name = "descripcion")
+    @Column(name = "descripcion", columnDefinition = "TEXT")
     private String descripcion;
     
     @Column(name = "metodo_pago")
@@ -29,7 +30,7 @@ public class Pago {
     @Column(name = "referencia")
     private String referencia;
     
-    @Column(name = "estado", nullable = false)
+    @Column(name = "estado", nullable = false, length = 50)
     private String estado = "completado";
     
     @Column(name = "fecha_creacion", nullable = false, updatable = false)
@@ -52,7 +53,7 @@ public class Pago {
     // Constructors
     public Pago() {}
     
-    public Pago(Integer usuarioId, Integer localId, Double monto) {
+    public Pago(Integer usuarioId, Integer localId, BigDecimal monto) {
         this.usuarioId = usuarioId;
         this.localId = localId;
         this.monto = monto;
@@ -84,11 +85,11 @@ public class Pago {
         this.localId = localId;
     }
     
-    public Double getMonto() {
+    public BigDecimal getMonto() {
         return monto;
     }
     
-    public void setMonto(Double monto) {
+    public void setMonto(BigDecimal monto) {
         this.monto = monto;
     }
     

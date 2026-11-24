@@ -102,7 +102,7 @@ public class MenusResource {
                     .build();
             }
             
-            if (dto.getPrecio() <= 0) {
+            if (dto.getPrecio().signum() <= 0) {
                 return Response.status(Response.Status.BAD_REQUEST)
                     .entity(ApiResponse.error("INVALID_PRICE", "El precio debe ser mayor a 0"))
                     .build();

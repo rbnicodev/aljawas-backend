@@ -6,6 +6,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -18,7 +19,7 @@ public class PagoService {
     private EntityManager em;
     
     @Transactional
-    public Pago crearPago(Integer usuarioId, Integer localId, Double monto, 
+    public Pago crearPago(Integer usuarioId, Integer localId, BigDecimal monto, 
                          String descripcion, String metodoPago, String referencia) {
         Pago pago = new Pago(usuarioId, localId, monto);
         if (descripcion != null && !descripcion.trim().isEmpty()) {
@@ -81,16 +82,16 @@ public class PagoService {
         }
     }
     
-    public Double obtenerSaldoUsuario(Integer usuarioId) {
+    public BigDecimal obtenerSaldoUsuario(Integer usuarioId) {
         try {
-            Double total = em.createQuery(
+            BigDecimal total = em.createQuery(
                 "SELECT COALESCE(SUM(p.monto), 0) FROM Pago p WHERE p.usuarioId = :usuarioId",
-                Double.class
+                BigDecimal.class
             ).setParameter("usuarioId", usuarioId)
             .getSingleResult();
-            return total != null ? total : 0.0;
+            return total != null ? total : BigDecimal.ZERO;
         } catch (Exception e) {
-            return 0.0;
+            return BigDecimal.ZERO;
         }
     }
     

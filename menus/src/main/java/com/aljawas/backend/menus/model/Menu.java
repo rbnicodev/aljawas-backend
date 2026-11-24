@@ -1,8 +1,7 @@
 package com.aljawas.backend.menus.model;
 
 import jakarta.persistence.*;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
@@ -19,17 +18,16 @@ public class Menu {
     @Column(name = "nombre", nullable = false)
     private String nombre;
     
-    @Column(name = "descripcion")
+    @Column(name = "descripcion", columnDefinition = "TEXT")
     private String descripcion;
     
-    @Column(name = "precio", nullable = false)
-    @JdbcTypeCode(SqlTypes.NUMERIC)
-    private Double precio;
+    @Column(name = "precio", nullable = false, precision = 10, scale = 2)
+    private BigDecimal precio;
     
     @Column(name = "disponible", nullable = false)
     private Boolean disponible = true;
     
-    @Column(name = "imagen_url")
+    @Column(name = "imagen_url", length = 500)
     private String imagenUrl;
     
     @Column(name = "fecha_creacion", nullable = false, updatable = false)
@@ -52,7 +50,7 @@ public class Menu {
     // Constructors
     public Menu() {}
     
-    public Menu(Integer localId, String nombre, Double precio) {
+    public Menu(Integer localId, String nombre, BigDecimal precio) {
         this.localId = localId;
         this.nombre = nombre;
         this.precio = precio;
@@ -92,11 +90,11 @@ public class Menu {
         this.descripcion = descripcion;
     }
     
-    public Double getPrecio() {
+    public BigDecimal getPrecio() {
         return precio;
     }
     
-    public void setPrecio(Double precio) {
+    public void setPrecio(BigDecimal precio) {
         this.precio = precio;
     }
     

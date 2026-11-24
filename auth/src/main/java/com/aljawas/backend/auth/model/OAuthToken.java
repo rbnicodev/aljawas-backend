@@ -15,7 +15,7 @@ public class OAuthToken extends PanacheEntityBase {
     @Column(name = "usuario_id", nullable = false)
     public Integer usuarioId;
     
-    @Column(name = "proveedor", nullable = false)
+    @Column(name = "proveedor", nullable = false, length = 50)
     public String proveedor;  // google, facebook, apple
     
     @Column(name = "proveedor_usuario_id", nullable = false)
@@ -30,13 +30,13 @@ public class OAuthToken extends PanacheEntityBase {
     @Column(name = "id_token", columnDefinition = "TEXT")
     public String idToken;
     
-    @Column(name = "token_type")
+    @Column(name = "token_type", length = 50)
     public String tokenType = "Bearer";
     
     @Column(name = "expires_in")
     public Integer expiresIn;
     
-    @Column(name = "scope")
+    @Column(name = "scope", length = 500)
     public String scope;
     
     @Column(name = "email_proveedor")
@@ -45,7 +45,7 @@ public class OAuthToken extends PanacheEntityBase {
     @Column(name = "nombre_proveedor")
     public String nombreProveedor;
     
-    @Column(name = "foto_url")
+    @Column(name = "foto_url", length = 500)
     public String fotoUrl;
     
     @Column(name = "creado_en", nullable = false)

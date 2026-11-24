@@ -6,6 +6,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
@@ -16,7 +17,7 @@ public class MenuService {
     private EntityManager em;
     
     @Transactional
-    public Menu crearMenu(Integer localId, String nombre, Double precio, String descripcion, String imagenUrl) {
+    public Menu crearMenu(Integer localId, String nombre, BigDecimal precio, String descripcion, String imagenUrl) {
         Menu menu = new Menu(localId, nombre, precio);
         if (descripcion != null && !descripcion.trim().isEmpty()) {
             menu.setDescripcion(descripcion);
@@ -29,7 +30,7 @@ public class MenuService {
     }
     
     @Transactional
-    public Menu actualizarMenu(Integer id, String nombre, Double precio, String descripcion, String imagenUrl, Boolean disponible) {
+    public Menu actualizarMenu(Integer id, String nombre, BigDecimal precio, String descripcion, String imagenUrl, Boolean disponible) {
         Menu menu = em.find(Menu.class, id);
         if (menu == null) {
             return null;
