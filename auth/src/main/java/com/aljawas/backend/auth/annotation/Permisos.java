@@ -27,6 +27,8 @@ public final class Permisos {
     public static final String PAYMENTS_LISTAR = "payments.listar";
     public static final String PAYMENTS_PROCESAR = "payments.procesar";
 
+    public static final String ADMIN_USUARIOS = "admin.usuarios";
+
     private Permisos() {
     }
 }

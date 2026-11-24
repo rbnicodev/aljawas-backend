@@ -7,6 +7,7 @@ import com.aljawas.backend.users.model.Usuario;
 import com.aljawas.backend.auth.annotation.Secure;
 import static com.aljawas.backend.auth.annotation.Permisos.*;
 import com.aljawas.backend.auth.filter.JwtFilter;
+import com.aljawas.backend.auth.filter.JwtSecurityContext;
 import com.aljawas.backend.auth.dto.JwtPayload;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
@@ -27,15 +28,17 @@ public class UsersResource {
     private SecurityContext securityContext;
     
     /**
-     * GET /api/users - Listar todos los usuarios (para el selector de usuarios)
-     * Frontend lo usa para llenar el selector de usuarios
+     * GET /api/users - Listar usuarios visibles para el llamante (ver UsuarioService.obtenerVisiblesPara)
      */
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {USERS_LISTAR})
     public Response listarUsuarios() {
         try {
-            List<Usuario> usuarios = usuarioService.obtenerTodos();
+            JwtSecurityContext.JwtPrincipal solicitante = solicitante();
+            List<Usuario> usuarios = usuarioService.obtenerVisiblesPara(
+                solicitante.getUserId(), solicitante.getLocalId(),
+                Boolean.TRUE.equals(solicitante.isGod()), gestionaUsuarios());
             List<UsuarioResponseDto> dtos = usuarios.stream()
                 .map(usuarioService::convertirADto)
                 .collect(Collectors.toList());
@@ -49,8 +52,8 @@ public class UsersResource {
     }
     
     /**
-     * GET /api/users/{id} - Obtener detalles de un usuario específico
-     * Requiere autenticación JWT
+     * GET /api/users/{id} - Obtener detalles de un usuario visible para el llamante.
+     * Si no es visible se responde 404 para no revelar su existencia.
      */
     @GET
     @Path("/{id}")
@@ -58,8 +61,11 @@ public class UsersResource {
     @Secure(permissions = {USERS_LISTAR})
     public Response obtenerUsuario(@PathParam("id") Integer id) {
         try {
+            JwtSecurityContext.JwtPrincipal solicitante = solicitante();
             Usuario usuario = usuarioService.obtenerPorId(id).orElse(null);
-            if (usuario == null || !usuario.getActivo()) {
+            if (usuario == null || !usuario.getActivo()
+                || !usuarioService.esVisiblePara(usuario, solicitante.getUserId(), solicitante.getLocalId(),
+                    Boolean.TRUE.equals(solicitante.isGod()), gestionaUsuarios())) {
                 return Response.status(Response.Status.NOT_FOUND)
                     .entity(ApiResponse.error("NOT_FOUND", "Usuario no encontrado"))
                     .build();
@@ -73,6 +79,14 @@ public class UsersResource {
                 .entity(ApiResponse.error("INTERNAL_ERROR", "Error al obtener usuario: " + e.getMessage()))
                 .build();
         }
+    }
+
+    private JwtSecurityContext.JwtPrincipal solicitante() {
+        return (JwtSecurityContext.JwtPrincipal) securityContext.getUserPrincipal();
+    }
+
+    private boolean gestionaUsuarios() {
+        return securityContext.isUserInRole(ADMIN_USUARIOS);
     }
     
     /**

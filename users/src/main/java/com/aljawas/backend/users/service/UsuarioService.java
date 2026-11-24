@@ -93,6 +93,35 @@ public class UsuarioService {
         }
     }
     
+    /**
+     * Usuarios que el solicitante puede ver: god ve todos, quien gestiona usuarios ve los de su local,
+     * el resto solo se ve a sí mismo.
+     */
+    public List<Usuario> obtenerVisiblesPara(Integer solicitanteId, Integer solicitanteLocalId,
+                                             boolean esGod, boolean gestionaUsuarios) {
+        if (esGod) {
+            return obtenerTodos();
+        }
+        if (gestionaUsuarios) {
+            return solicitanteLocalId == null ? List.of() : obtenerPorLocal(solicitanteLocalId);
+        }
+        return obtenerPorId(solicitanteId)
+            .filter(Usuario::getActivo)
+            .map(List::of)
+            .orElse(List.of());
+    }
+
+    public boolean esVisiblePara(Usuario usuario, Integer solicitanteId, Integer solicitanteLocalId,
+                                 boolean esGod, boolean gestionaUsuarios) {
+        if (esGod) {
+            return true;
+        }
+        if (gestionaUsuarios) {
+            return solicitanteLocalId != null && solicitanteLocalId.equals(usuario.getLocalId());
+        }
+        return usuario.getId().equals(solicitanteId);
+    }
+
     public UsuarioResponseDto convertirADto(Usuario usuario) {
         if (usuario == null) {
             return null;
