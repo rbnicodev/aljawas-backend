@@ -1,0 +1,36 @@
+package com.aljawas.backend.mesas.logic;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDateTime;
+
+/**
+ * Reglas de negocio de las reservas de mesa. Sin dependencias de BBDD para poder testearlas en aislamiento.
+ */
+public final class ReglasMesa {
+
+    private ReglasMesa() {}
+
+    /**
+     * Precio de una reserva: cada comensal adulto paga el menú de adulto y cada niño el menú infantil del turno.
+     */
+    public static BigDecimal precioReserva(int adultos, int ninos, BigDecimal precioMenuAdulto, BigDecimal precioMenuNino) {
+        BigDecimal total = precioMenuAdulto.multiply(BigDecimal.valueOf(adultos))
+            .add(precioMenuNino.multiply(BigDecimal.valueOf(ninos)));
+        return total.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Comprueba si caben {@code nuevos} en el aforo. Aforo 0 significa sin límite.
+     */
+    public static boolean cabeEnAforo(int ocupados, int nuevos, int aforo) {
+        return aforo == 0 || ocupados + nuevos <= aforo;
+    }
+
+    /**
+     * Una acción sobre la reserva (editar o borrar) solo es posible hasta {@code horasLimite} antes del inicio del turno.
+     */
+    public static boolean dentroDePlazo(LocalDateTime ahora, LocalDateTime inicioTurno, int horasLimite) {
+        return ahora.isBefore(inicioTurno.minusHours(horasLimite));
+    }
+}

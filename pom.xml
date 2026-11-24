@@ -30,6 +30,7 @@
         <module>menus</module>
         <module>news</module>
         <module>payments</module>
+        <module>mesas</module>
         <module>app</module>
     </modules>
 
@@ -75,6 +76,11 @@
             <dependency>
                 <groupId>com.aljawas.backend</groupId>
                 <artifactId>payments</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.aljawas.backend</groupId>
+                <artifactId>mesas</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

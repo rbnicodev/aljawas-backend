@@ -124,14 +124,16 @@ Main menu with 7 primary action buttons:
 **Purpose**: Make table reservations at M&C
 
 **Components**:
-- User selection (same as Module 1)
-- Table/time picker
-- Party size selector
+- Turno picker (jueves cena, viernes comida… del programa activo)
+- Selector de comensales adultos, niños y plato principal por comensal (entrante/postre opcionales)
+- Resumen del precio (calculado por el backend)
 
 **Required APIs**:
-- `GET /api/tables` - List available tables
-- `GET /api/table-reservations` - Get existing reservations
-- `POST /api/table-reservations` - Create reservation
+- `GET /api/mesas/programas/{id}/turnos` - Turnos disponibles
+- `GET /api/mesas/turnos/{id}/menu` - Menú del turno (precios y oferta de platos por tipo)
+- `GET /api/mesas/turnos/{id}/disponibilidad` - Aforo libre
+- `POST /api/mesas/turnos/{id}/reservas` - Crear reserva
+- `PUT /api/mesas/reservas/{id}` / `DELETE /api/mesas/reservas/{id}` - Editar / cancelar
 
 ### Module 5: Resumen Mesas M&C (Table Summary)
 
@@ -140,14 +142,12 @@ Main menu with 7 primary action buttons:
 **Purpose**: Dashboard showing table status and reservations
 
 **Features** (presumed):
-- Table status grid/list
-- Today's reservations
-- Available seats count
-- Quick view of bookings
+- Aforo por turno (adultos y niños)
+- Reservas de un turno
 
 **Required API**:
-- `GET /api/tables/summary` - Get dashboard data
-- `GET /api/table-reservations` - Get current reservations
+- `GET /api/mesas/turnos/{id}/disponibilidad` - Aforo del turno
+- `GET /api/mesas/turnos/{id}/reservas` - Reservas del turno (gestores)
 
 ### Module 6: Menús de M&C (Menus)
 
