@@ -14,7 +14,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.LocalDateTime;
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -29,6 +28,9 @@ public class OAuthService {
     
     @Inject
     JwtService jwtService;
+
+    @Inject
+    RolesUsuarioService rolesUsuarioService;
     
     @RestClient
     GoogleOAuthClient googleOAuthClient;
@@ -120,7 +122,7 @@ public class OAuthService {
                     userInfo.email,
                     1,  // local_id default (ver requisito de multilocal)
                     false,  // es_god = false (default)
-                    new HashSet<>(),  // roles vacío por ahora
+                    rolesUsuarioService.rolesDe(usuarioId),
                     dispositivoId
             );
             
@@ -222,7 +224,7 @@ public class OAuthService {
                     userInfo.email,
                     1,  // local_id default
                     false,  // es_god = false
-                    new HashSet<>(),  // roles vacío
+                    rolesUsuarioService.rolesDe(usuarioId),
                     dispositivoId
             );
             
@@ -317,7 +319,7 @@ public class OAuthService {
                     userInfo.email,
                     1,  // local_id default
                     false,  // es_god = false
-                    new HashSet<>(),  // roles vacío
+                    rolesUsuarioService.rolesDe(usuarioId),
                     dispositivoId
             );
             

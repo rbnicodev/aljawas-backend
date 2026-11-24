@@ -5,6 +5,7 @@ import com.aljawas.backend.users.dto.UsuarioResponseDto;
 import com.aljawas.backend.users.dto.ApiResponse;
 import com.aljawas.backend.users.model.Usuario;
 import com.aljawas.backend.auth.annotation.Secure;
+import static com.aljawas.backend.auth.annotation.Roles.*;
 import com.aljawas.backend.auth.filter.JwtFilter;
 import com.aljawas.backend.auth.dto.JwtPayload;
 import jakarta.inject.Inject;
@@ -26,11 +27,12 @@ public class UsersResource {
     private SecurityContext securityContext;
     
     /**
-     * GET /api/users - Listar todos los usuarios (accesible públicamente para dropdown)
+     * GET /api/users - Listar todos los usuarios (para el selector de usuarios)
      * Frontend lo usa para llenar el selector de usuarios
      */
     @GET
     @Produces(MediaType.APPLICATION_JSON)
+    @Secure(roles = {USUARIO, TESORERO, NOTICIAS, MENUS, ADMINISTRADOR})
     public Response listarUsuarios() {
         try {
             List<Usuario> usuarios = usuarioService.obtenerTodos();
@@ -53,7 +55,7 @@ public class UsersResource {
     @GET
     @Path("/{id}")
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure
+    @Secure(roles = {USUARIO, TESORERO, NOTICIAS, MENUS, ADMINISTRADOR})
     public Response obtenerUsuario(@PathParam("id") Integer id) {
         try {
             Usuario usuario = usuarioService.obtenerPorId(id).orElse(null);
@@ -80,7 +82,7 @@ public class UsersResource {
     @GET
     @Path("/{id}/balance")
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(roles = {"TESORERO", "ADMINISTRADOR"}, godOnly = false)
+    @Secure(roles = {TESORERO, ADMINISTRADOR})
     public Response obtenerBalance(@PathParam("id") Integer id) {
         try {
             Usuario usuario = usuarioService.obtenerPorId(id).orElse(null);

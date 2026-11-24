@@ -7,6 +7,7 @@ import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
@@ -21,6 +22,9 @@ public class JwtService {
     private static final long JWT_EXPIRY_MINUTES = 60;  // 1 hora
     private static final long REFRESH_TOKEN_EXPIRY_DAYS = 7;
     
+    @Inject
+    RolesUsuarioService rolesUsuarioService;
+
     @ConfigProperty(name = "aljawas.jwt.key-id", defaultValue = "aljawas-key-1")
     String keyId;
     
@@ -92,7 +96,7 @@ public class JwtService {
      */
     public String refrescarJwt(String refreshTokenStr, String dispositivoId, String userAgent, 
                                String ipAddress, Integer usuarioId, String email, Integer localId, 
-                               Boolean esGod, Set<String> roles) {
+                               Boolean esGod) {
         RefreshToken refreshToken = RefreshToken.findByToken(refreshTokenStr);
         
         if (refreshToken == null) {
@@ -113,7 +117,7 @@ public class JwtService {
         refreshToken.persist();
         
         // Generar nuevo JWT
-        return generarJwt(usuarioId, email, localId, esGod, roles, dispositivoId);
+        return generarJwt(usuarioId, email, localId, esGod, rolesUsuarioService.rolesDe(usuarioId), dispositivoId);
     }
     
     /**

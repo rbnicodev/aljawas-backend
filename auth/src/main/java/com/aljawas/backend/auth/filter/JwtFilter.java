@@ -6,13 +6,19 @@ import com.aljawas.backend.auth.util.JwtValidator;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
+import jakarta.ws.rs.container.ResourceInfo;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.Provider;
 import org.jboss.logging.Logger;
 
+import java.util.Arrays;
+
 /**
  * Filtro que valida JWT en cada request a endpoints protegidos con @Secure
- * Solo se aplica a métodos/clases anotadas con @Secure
+ * Solo se aplica a métodos/clases anotadas con @Secure.
+ * Además de validar el token, aplica {@code godOnly} y {@code roles}: godOnly exige ser god;
+ * roles exige tener al menos uno de los roles indicados. El usuario god pasa cualquier {@code roles}.
  */
 @Provider
 @Secure
@@ -24,6 +30,9 @@ public class JwtFilter implements ContainerRequestFilter {
     
     @Inject
     JwtValidator jwtValidator;
+
+    @Context
+    ResourceInfo resourceInfo;
     
     @Override
     public void filter(ContainerRequestContext requestContext) {
@@ -61,6 +70,15 @@ public class JwtFilter implements ContainerRequestFilter {
             
             // Crear security context con la información del JWT
             requestContext.setSecurityContext(new JwtSecurityContext(payload));
+
+            if (!autorizado(anotacionSecure(), payload)) {
+                log.debug("Acceso denegado por rol para user: " + payload.sub);
+                requestContext.abortWith(
+                        Response.status(Response.Status.FORBIDDEN)
+                        .entity("Rol insuficiente para este recurso")
+                        .build()
+                );
+            }
             
         } catch (Exception e) {
             log.error("Error validating JWT", e);
@@ -70,5 +88,34 @@ public class JwtFilter implements ContainerRequestFilter {
                     .build()
             );
         }
+    }
+
+    private Secure anotacionSecure() {
+        if (resourceInfo == null) {
+            return null;
+        }
+        Secure secure = null;
+        if (resourceInfo.getResourceMethod() != null) {
+            secure = resourceInfo.getResourceMethod().getAnnotation(Secure.class);
+        }
+        if (secure == null && resourceInfo.getResourceClass() != null) {
+            secure = resourceInfo.getResourceClass().getAnnotation(Secure.class);
+        }
+        return secure;
+    }
+
+    private static boolean autorizado(Secure secure, JwtPayload payload) {
+        if (secure == null) {
+            return true;
+        }
+        boolean esGod = Boolean.TRUE.equals(payload.es_god);
+        if (secure.godOnly()) {
+            return esGod;
+        }
+        if (esGod || secure.roles().length == 0) {
+            return true;
+        }
+        return payload.roles != null
+                && Arrays.stream(secure.roles()).anyMatch(payload.roles::contains);
     }
 }
