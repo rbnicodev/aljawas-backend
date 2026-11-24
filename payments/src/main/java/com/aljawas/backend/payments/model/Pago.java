@@ -32,6 +32,9 @@ public class Pago {
     
     @Column(name = "estado", nullable = false, length = 50)
     private String estado = "completado";
+
+    @Column(name = "concepto", nullable = false)
+    private String concepto = "general";
     
     @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private LocalDateTime fechaCreacion;
@@ -109,6 +112,14 @@ public class Pago {
         this.metodoPago = metodoPago;
     }
     
+    public String getConcepto() {
+        return concepto;
+    }
+
+    public void setConcepto(String concepto) {
+        this.concepto = concepto;
+    }
+
     public String getReferencia() {
         return referencia;
     }
