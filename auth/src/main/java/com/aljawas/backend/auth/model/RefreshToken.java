@@ -1,32 +1,42 @@
 package com.aljawas.backend.auth.model;
 
-import io.quarkus.hibernate.orm.panache.PanacheEntity;
+import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "refresh_tokens")
-public class RefreshToken extends PanacheEntity {
-    
-    @Column(nullable = false)
+public class RefreshToken extends PanacheEntityBase {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    public Integer id;
+
+    @Column(name = "usuario_id", nullable = false)
     public Integer usuarioId;
     
-    @Column(nullable = false, unique = true, columnDefinition = "TEXT")
+    @Column(name = "token", nullable = false, unique = true, columnDefinition = "TEXT")
     public String token;
     
-    @Column(nullable = false)
+    @Column(name = "dispositivo_id", nullable = false)
     public String dispositivoId;  // unique identifier for device/browser
     
+    @Column(name = "user_agent")
     public String userAgent;
+
+    @Column(name = "ip_address")
     public String ipAddress;
     
-    @Column(nullable = false)
+    @Column(name = "creado_en", nullable = false)
     public LocalDateTime creadoEn = LocalDateTime.now();
     
-    @Column(nullable = false)
+    @Column(name = "expira_en", nullable = false)
     public LocalDateTime expiraEn;
-    
+
+    @Column(name = "ultimo_uso_en")
     public LocalDateTime ultimoUsoEn;
+
+    @Column(name = "est_activo")
     public Boolean estActivo = true;
     
     public static RefreshToken findByToken(String token) {

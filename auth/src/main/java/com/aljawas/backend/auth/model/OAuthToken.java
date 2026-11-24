@@ -1,43 +1,60 @@
 package com.aljawas.backend.auth.model;
 
-import io.quarkus.hibernate.orm.panache.PanacheEntity;
+import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "oauth_tokens")
-public class OAuthToken extends PanacheEntity {
+public class OAuthToken extends PanacheEntityBase {
     
-    @Column(nullable = false)
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    public Integer id;
+    
+    @Column(name = "usuario_id", nullable = false)
     public Integer usuarioId;
     
-    @Column(nullable = false)
+    @Column(name = "proveedor", nullable = false)
     public String proveedor;  // google, facebook, apple
     
-    @Column(nullable = false, unique = true)
+    @Column(name = "proveedor_usuario_id", nullable = false)
     public String proveedorUsuarioId;  // ID del usuario en el proveedor
     
-    @Column(nullable = false, columnDefinition = "TEXT")
+    @Column(name = "access_token", nullable = false, columnDefinition = "TEXT")
     public String accessToken;
     
-    @Column(columnDefinition = "TEXT")
+    @Column(name = "refresh_token", columnDefinition = "TEXT")
     public String refreshToken;
     
-    @Column(columnDefinition = "TEXT")
+    @Column(name = "id_token", columnDefinition = "TEXT")
     public String idToken;
     
+    @Column(name = "token_type")
     public String tokenType = "Bearer";
+    
+    @Column(name = "expires_in")
     public Integer expiresIn;
+    
+    @Column(name = "scope")
     public String scope;
     
+    @Column(name = "email_proveedor")
     public String emailProveedor;
+    
+    @Column(name = "nombre_proveedor")
     public String nombreProveedor;
+    
+    @Column(name = "foto_url")
     public String fotoUrl;
     
-    @Column(nullable = false)
+    @Column(name = "creado_en", nullable = false)
     public LocalDateTime creadoEn = LocalDateTime.now();
     
+    @Column(name = "actualizado_en")
     public LocalDateTime actualizadoEn = LocalDateTime.now();
+    
+    @Column(name = "expira_en")
     public LocalDateTime expiraEn;
     
     public static OAuthToken findByUsuarioAndProveedor(Integer usuarioId, String proveedor) {

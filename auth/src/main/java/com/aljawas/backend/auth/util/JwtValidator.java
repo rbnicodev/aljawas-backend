@@ -1,102 +1,104 @@
 package com.aljawas.backend.auth.util;
 
+import com.auth0.jwt.JWT;
+import com.auth0.jwt.JWTVerifier;
+import com.auth0.jwt.algorithms.Algorithm;
+import com.auth0.jwt.exceptions.JWTVerificationException;
+import com.auth0.jwt.interfaces.DecodedJWT;
 import com.aljawas.backend.auth.dto.JwtPayload;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.Base64;
+import java.security.interfaces.RSAPublicKey;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 
 /**
- * Bean para validar y parsear JWT en endpoints protegidos
+ * Bean para verificar la firma RS256 y los claims de los JWT internos
  */
 @ApplicationScoped
 public class JwtValidator {
     
     private static final Logger log = LoggerFactory.getLogger(JwtValidator.class);
-    private static final ObjectMapper mapper = new ObjectMapper();
-    
+
+    private JWTVerifier verifier;
+
+    @Inject
+    public JwtValidator(
+            @ConfigProperty(name = "aljawas.jwt.public-key-location",
+                    defaultValue = "classpath:META-INF/resources/public-key.pem") String publicKeyLocation,
+            @ConfigProperty(name = "aljawas.jwt.issuer", defaultValue = "aljawas-backend") String issuer,
+            @ConfigProperty(name = "aljawas.jwt.audience", defaultValue = "aljawas-backend") String audience) {
+        this(PemKeys.loadPublicKey(publicKeyLocation), issuer, audience);
+    }
+
+    JwtValidator(RSAPublicKey publicKey, String issuer, String audience) {
+        this.verifier = JWT.require(Algorithm.RSA256(publicKey, null))
+                .withIssuer(issuer)
+                .withAudience(audience)
+                .build();
+    }
+
     /**
-     * Parsea y valida un JWT, retornando un JwtPayload
+     * Verifica la firma, el emisor, la audiencia y la expiración, y retorna un JwtPayload
+     *
+     * @throws RuntimeException si el token no es válido
      */
     public JwtPayload parseAndValidate(String token) {
+        if (token == null || token.isBlank()) {
+            throw new IllegalArgumentException("Token cannot be null or empty");
+        }
+
         try {
-            if (token == null || token.isBlank()) {
-                throw new IllegalArgumentException("Token cannot be null or empty");
-            }
-            
-            Map<String, Object> claims = JwtParser.parseJwtClaims(token);
-            
-            // Validar expiración
-            Long expiration = null;
-            if (claims.containsKey("exp")) {
-                Object expObj = claims.get("exp");
-                if (expObj instanceof Number) {
-                    expiration = ((Number) expObj).longValue();
-                } else {
-                    expiration = Long.parseLong(expObj.toString());
-                }
-                
-                long currentTimeInSeconds = System.currentTimeMillis() / 1000;
-                if (expiration < currentTimeInSeconds) {
-                    log.error("JWT token has expired");
-                    throw new RuntimeException("Token has expired");
-                }
-            }
-            
-            // Mapear claims a JwtPayload
-            JwtPayload payload = new JwtPayload();
-            
-            if (claims.containsKey("sub")) {
-                Object subObj = claims.get("sub");
-                payload.sub = subObj instanceof Number ? 
-                    ((Number) subObj).intValue() : 
-                    Integer.parseInt(subObj.toString());
-            }
-            
-            payload.email = (String) claims.get("email");
-            
-            if (claims.containsKey("local_id")) {
-                Object localIdObj = claims.get("local_id");
-                payload.local_id = localIdObj instanceof Number ? 
-                    ((Number) localIdObj).intValue() : 
-                    Integer.parseInt(localIdObj.toString());
-            }
-            
-            if (claims.containsKey("es_god")) {
-                Object godObj = claims.get("es_god");
-                payload.es_god = godObj instanceof Boolean ? 
-                    (Boolean) godObj : 
-                    Boolean.parseBoolean(godObj.toString());
-            }
-            
-            if (claims.containsKey("roles")) {
-                @SuppressWarnings("unchecked")
-                java.util.Collection<String> rolesCollection = 
-                    (java.util.Collection<String>) claims.get("roles");
-                payload.roles = rolesCollection != null ? 
-                    new java.util.HashSet<>(rolesCollection) : 
-                    new java.util.HashSet<>();
-            }
-            
-            payload.dispositivo_id = (String) claims.get("dispositivo_id");
-            payload.exp = expiration;
-            
-            if (claims.containsKey("iat")) {
-                Object iatObj = claims.get("iat");
-                payload.iat = iatObj instanceof Number ? 
-                    ((Number) iatObj).longValue() : 
-                    Long.parseLong(iatObj.toString());
-            }
-            
-            log.debug("Successfully parsed and validated JWT for user: " + payload.sub);
-            return payload;
-            
-        } catch (Exception e) {
-            log.error("Error parsing and validating JWT", e);
+            DecodedJWT jwt = verifier.verify(token);
+
+            Map<String, Object> claims = new HashMap<>();
+            jwt.getClaims().forEach((name, claim) -> claims.put(name, claim.as(Object.class)));
+
+            return toPayload(claims);
+        } catch (JWTVerificationException e) {
+            log.warn("JWT rechazado: {}", e.getMessage());
             throw new RuntimeException("Failed to parse and validate JWT: " + e.getMessage(), e);
         }
+    }
+
+    private JwtPayload toPayload(Map<String, Object> claims) {
+        JwtPayload payload = new JwtPayload();
+
+        if (claims.get("sub") != null) {
+            payload.sub = Integer.parseInt(claims.get("sub").toString());
+        }
+
+        payload.email = (String) claims.get("email");
+
+        if (claims.get("local_id") != null) {
+            payload.local_id = ((Number) claims.get("local_id")).intValue();
+        }
+
+        if (claims.get("es_god") != null) {
+            payload.es_god = (Boolean) claims.get("es_god");
+        }
+
+        payload.roles = new HashSet<>();
+        if (claims.get("roles") instanceof Collection<?> rolesCollection) {
+            rolesCollection.forEach(rol -> payload.roles.add(rol.toString()));
+        }
+
+        payload.dispositivo_id = (String) claims.get("dispositivo_id");
+
+        if (claims.get("exp") != null) {
+            payload.exp = ((Number) claims.get("exp")).longValue();
+        }
+
+        if (claims.get("iat") != null) {
+            payload.iat = ((Number) claims.get("iat")).longValue();
+        }
+
+        return payload;
     }
 }

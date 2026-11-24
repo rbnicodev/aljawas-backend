@@ -2,13 +2,14 @@ package com.aljawas.backend.auth.service;
 
 import com.aljawas.backend.auth.model.RefreshToken;
 import com.aljawas.backend.auth.model.SesionActiva;
-import io.smallrye.jwt.build.Jwt;
+import com.aljawas.backend.auth.util.PemKeys;
+import com.auth0.jwt.JWT;
+import com.auth0.jwt.algorithms.Algorithm;
+import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.eclipse.microprofile.jwt.JsonWebToken;
+import org.jboss.logging.Logger;
 
-import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.*;
@@ -16,17 +17,28 @@ import java.util.*;
 @ApplicationScoped
 public class JwtService {
     
+    private static final Logger log = Logger.getLogger(JwtService.class);
     private static final long JWT_EXPIRY_MINUTES = 60;  // 1 hora
     private static final long REFRESH_TOKEN_EXPIRY_DAYS = 7;
     
-    @ConfigProperty(name = "quarkus.smallrye-jwt.sign.key-id", defaultValue = "aljawas-key-1")
+    @ConfigProperty(name = "aljawas.jwt.key-id", defaultValue = "aljawas-key-1")
     String keyId;
     
-    @ConfigProperty(name = "quarkus.oidc.token.audience", defaultValue = "aljawas-backend")
+    @ConfigProperty(name = "aljawas.jwt.issuer", defaultValue = "aljawas-backend")
+    String issuer;
+    
+    @ConfigProperty(name = "aljawas.jwt.audience", defaultValue = "aljawas-backend")
     String audience;
     
-    @Inject
-    JsonWebToken jwt;
+    @ConfigProperty(name = "aljawas.jwt.private-key-location", defaultValue = "classpath:META-INF/resources/private-key.pem")
+    String privateKeyLocation;
+    
+    private Algorithm signingAlgorithm;
+    
+    @PostConstruct
+    void init() {
+        signingAlgorithm = Algorithm.RSA256(null, PemKeys.loadPrivateKey(privateKeyLocation));
+    }
     
     /**
      * Genera un JWT interno para un usuario autenticado
@@ -36,21 +48,26 @@ public class JwtService {
         LocalDateTime ahora = LocalDateTime.now();
         LocalDateTime expiracion = ahora.plusMinutes(JWT_EXPIRY_MINUTES);
         
-        Instant instant = expiracion.atZone(ZoneId.systemDefault()).toInstant();
-        
-        return Jwt.issuer("aljawas-backend")
-                .subject(usuarioId.toString())
-                .upn(email)
-                .claim("usuario_id", usuarioId)
-                .claim("email", email)
-                .claim("local_id", localId)
-                .claim("es_god", esGod)
-                .claim("roles", roles)
-                .claim("dispositivo_id", dispositivoId)
-                .expiresAt(instant)
-                .issuedAt(Instant.now())
-                .audience(audience)
-                .sign();
+        try {
+            return JWT.create()
+                    .withIssuer(issuer)
+                    .withSubject(usuarioId.toString())
+                    .withClaim("usuario_id", usuarioId)
+                    .withClaim("email", email)
+                    .withClaim("local_id", localId)
+                    .withClaim("es_god", esGod)
+                    .withClaim("roles", new ArrayList<>(roles))
+                    .withClaim("dispositivo_id", dispositivoId)
+                    .withClaim("upn", email)
+                    .withAudience(audience)
+                    .withIssuedAt(new Date())
+                    .withExpiresAt(new Date(expiracion.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()))
+                    .withKeyId(keyId)
+                    .sign(signingAlgorithm);
+        } catch (Exception e) {
+            log.error("Error generando JWT", e);
+            throw new RuntimeException("Error generando JWT: " + e.getMessage(), e);
+        }
     }
     
     /**

@@ -13,6 +13,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 import java.util.UUID;
+import java.time.LocalDateTime;
 
 @Path("/api/auth")
 @Produces(MediaType.APPLICATION_JSON)
@@ -210,6 +211,37 @@ public class AuthResource {
                     .build();
         }
     }
+
+    /**
+     * GET /api/auth/test-token
+     * SOLO PARA DESARROLLO: Genera un JWT de prueba
+     * No requiere autenticación
+     */
+    @GET
+    @Path("/test-token")
+    public Response generateTestToken(
+            @QueryParam("usuario_id") @DefaultValue("1") Integer usuarioId,
+            @QueryParam("email") @DefaultValue("admin@aljawas.local") String email,
+            @QueryParam("local_id") @DefaultValue("1") Integer localId,
+            @QueryParam("es_god") @DefaultValue("true") Boolean esGod) {
+        try {
+            String jwt = jwtService.generarJwt(
+                usuarioId,
+                email,
+                localId,
+                esGod,
+                java.util.Set.of("ADMIN", "usuario"),
+                "swagger-test-device"
+            );
+            
+            return Response.ok(new TestTokenResponse(jwt)).build();
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger("AuthResource").log(java.util.logging.Level.SEVERE, "Error generando token", e);
+            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
+                    .entity(new ErrorResponse("Error generando token: " + e.getMessage() + " | Causa: " + (e.getCause() != null ? e.getCause().getMessage() : "desconocida")))
+                    .build();
+        }
+    }
     
     // Helper DTOs
     
@@ -222,6 +254,18 @@ public class AuthResource {
             this.state = state;
         }
     }
+
+    static class TestTokenResponse {
+        public String token;
+        public String type = "Bearer";
+        public long expires_in = 3600; // 1 hora en segundos
+        public String instructions;
+
+        public TestTokenResponse(String token) {
+            this.token = token;
+            this.instructions = "Copy this token and use it in Swagger: click 'Authorize' and paste: Bearer " + token;
+        }
+    }
     
     static class ErrorResponse {
         public String error;
@@ -229,7 +273,7 @@ public class AuthResource {
         
         public ErrorResponse(String error) {
             this.error = error;
-            this.timestamp = java.time.LocalDateTime.now().toString();
+            this.timestamp = LocalDateTime.now().toString();
         }
     }
 }

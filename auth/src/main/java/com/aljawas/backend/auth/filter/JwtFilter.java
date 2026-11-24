@@ -1,5 +1,6 @@
 package com.aljawas.backend.auth.filter;
 
+import com.aljawas.backend.auth.annotation.Secure;
 import com.aljawas.backend.auth.dto.JwtPayload;
 import com.aljawas.backend.auth.util.JwtValidator;
 import jakarta.inject.Inject;
@@ -10,9 +11,11 @@ import jakarta.ws.rs.ext.Provider;
 import org.jboss.logging.Logger;
 
 /**
- * Filtro que valida JWT en cada request a endpoints protegidos
+ * Filtro que valida JWT en cada request a endpoints protegidos con @Secure
+ * Solo se aplica a métodos/clases anotadas con @Secure
  */
 @Provider
+@Secure
 public class JwtFilter implements ContainerRequestFilter {
     
     private static final Logger log = Logger.getLogger(JwtFilter.class);
