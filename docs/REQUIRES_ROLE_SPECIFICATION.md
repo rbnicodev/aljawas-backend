@@ -1,5 +1,7 @@
 # @RequiresRole - Especificación de Anotación de Autorización
 
+> ⚠️ **Estado: superado.** La autorización ahora se expresa con `@Secure(permissions = {...})` (códigos de `permisos.codigo`, constantes en `auth/.../annotation/Permisos.java`). El JWT lleva el claim `permissions`, no `roles`. El modelo es Usuario N:1 Perfil, Perfil N:M Rol, Rol N:M Permiso. Lo que sigue describe el diseño anterior basado en roles y se conserva como referencia histórica.
+
 ## 📌 Propósito
 
 La anotación `@RequiresRole` es un decorador de métodos/clases que permite especificar qué roles tienen acceso a un endpoint REST. Funciona en conjunto con el `RoleValidationFilter` para validar permisos antes de ejecutar la lógica del endpoint.

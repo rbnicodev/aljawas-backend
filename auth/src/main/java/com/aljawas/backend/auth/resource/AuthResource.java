@@ -5,7 +5,7 @@ import com.aljawas.backend.auth.dto.OAuthCallbackRequest;
 import com.aljawas.backend.auth.dto.RefreshTokenRequest;
 import com.aljawas.backend.auth.service.JwtService;
 import com.aljawas.backend.auth.service.OAuthService;
-import com.aljawas.backend.auth.service.RolesUsuarioService;
+import com.aljawas.backend.auth.service.PermisosUsuarioService;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.Context;
@@ -14,7 +14,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 import com.aljawas.backend.auth.annotation.Secure;
-import static com.aljawas.backend.auth.annotation.Roles.*;
+import static com.aljawas.backend.auth.annotation.Permisos.*;
 
 import java.util.UUID;
 import java.time.LocalDateTime;
@@ -31,7 +31,7 @@ public class AuthResource {
     OAuthService oauthService;
 
     @Inject
-    RolesUsuarioService rolesUsuarioService;
+    PermisosUsuarioService permisosUsuarioService;
     
     /**
      * GET /api/auth/oauth/google/login
@@ -200,7 +200,7 @@ public class AuthResource {
     @POST
     @Path("/logout")
     @Consumes(MediaType.APPLICATION_JSON)
-    @Secure(roles = {USUARIO, TESORERO, NOTICIAS, MENUS, ADMINISTRADOR})
+    @Secure(permissions = {AUTH_LOGOUT})
     public Response logout(@HeaderParam("Authorization") String authHeader) {
         try {
             if (authHeader == null || !authHeader.startsWith("Bearer ")) {
@@ -238,7 +238,7 @@ public class AuthResource {
                 email,
                 localId,
                 esGod,
-                rolesUsuarioService.rolesDe(usuarioId),
+                permisosUsuarioService.permisosDe(usuarioId),
                 "swagger-test-device"
             );
             

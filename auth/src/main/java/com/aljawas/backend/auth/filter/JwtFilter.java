@@ -17,8 +17,8 @@ import java.util.Arrays;
 /**
  * Filtro que valida JWT en cada request a endpoints protegidos con @Secure
  * Solo se aplica a métodos/clases anotadas con @Secure.
- * Además de validar el token, aplica {@code godOnly} y {@code roles}: godOnly exige ser god;
- * roles exige tener al menos uno de los roles indicados. El usuario god pasa cualquier {@code roles}.
+ * Además de validar el token, aplica {@code godOnly} y {@code permissions}: godOnly exige ser god;
+ * permissions exige tener al menos uno de los permisos indicados. El usuario god pasa cualquier {@code permissions}.
  */
 @Provider
 @Secure
@@ -72,10 +72,10 @@ public class JwtFilter implements ContainerRequestFilter {
             requestContext.setSecurityContext(new JwtSecurityContext(payload));
 
             if (!autorizado(anotacionSecure(), payload)) {
-                log.debug("Acceso denegado por rol para user: " + payload.sub);
+                log.debug("Acceso denegado por permisos para user: " + payload.sub);
                 requestContext.abortWith(
                         Response.status(Response.Status.FORBIDDEN)
-                        .entity("Rol insuficiente para este recurso")
+                        .entity("Permisos insuficientes para este recurso")
                         .build()
                 );
             }
@@ -112,10 +112,10 @@ public class JwtFilter implements ContainerRequestFilter {
         if (secure.godOnly()) {
             return esGod;
         }
-        if (esGod || secure.roles().length == 0) {
+        if (esGod || secure.permissions().length == 0) {
             return true;
         }
-        return payload.roles != null
-                && Arrays.stream(secure.roles()).anyMatch(payload.roles::contains);
+        return payload.permissions != null
+                && Arrays.stream(secure.permissions()).anyMatch(payload.permissions::contains);
     }
 }

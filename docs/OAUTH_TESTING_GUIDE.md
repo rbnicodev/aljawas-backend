@@ -241,7 +241,7 @@ Copiar el `access_token` y pegarlo en https://jwt.io para ver los claims:
   "usuario_id": 1,
   "local_id": 1,
   "es_god": false,
-  "roles": [],
+  "permissions": [],
   "dispositivo_id": "device-chrome-windows-001",
   "exp": 1234567890,
   "iat": 1234567800

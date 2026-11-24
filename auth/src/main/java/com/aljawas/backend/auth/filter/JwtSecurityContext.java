@@ -23,8 +23,8 @@ public class JwtSecurityContext implements SecurityContext {
     }
     
     @Override
-    public boolean isUserInRole(String role) {
-        return payload.roles != null && payload.roles.contains(role);
+    public boolean isUserInRole(String permission) {
+        return payload.permissions != null && payload.permissions.contains(permission);
     }
     
     @Override

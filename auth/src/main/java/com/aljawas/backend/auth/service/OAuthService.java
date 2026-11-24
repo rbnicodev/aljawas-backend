@@ -30,7 +30,7 @@ public class OAuthService {
     JwtService jwtService;
 
     @Inject
-    RolesUsuarioService rolesUsuarioService;
+    PermisosUsuarioService permisosUsuarioService;
     
     @RestClient
     GoogleOAuthClient googleOAuthClient;
@@ -122,7 +122,7 @@ public class OAuthService {
                     userInfo.email,
                     1,  // local_id default (ver requisito de multilocal)
                     false,  // es_god = false (default)
-                    rolesUsuarioService.rolesDe(usuarioId),
+                    permisosUsuarioService.permisosDe(usuarioId),
                     dispositivoId
             );
             
@@ -224,7 +224,7 @@ public class OAuthService {
                     userInfo.email,
                     1,  // local_id default
                     false,  // es_god = false
-                    rolesUsuarioService.rolesDe(usuarioId),
+                    permisosUsuarioService.permisosDe(usuarioId),
                     dispositivoId
             );
             
@@ -319,7 +319,7 @@ public class OAuthService {
                     userInfo.email,
                     1,  // local_id default
                     false,  // es_god = false
-                    rolesUsuarioService.rolesDe(usuarioId),
+                    permisosUsuarioService.permisosDe(usuarioId),
                     dispositivoId
             );
             

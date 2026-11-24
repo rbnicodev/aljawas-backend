@@ -5,7 +5,7 @@ import com.aljawas.backend.users.dto.UsuarioResponseDto;
 import com.aljawas.backend.users.dto.ApiResponse;
 import com.aljawas.backend.users.model.Usuario;
 import com.aljawas.backend.auth.annotation.Secure;
-import static com.aljawas.backend.auth.annotation.Roles.*;
+import static com.aljawas.backend.auth.annotation.Permisos.*;
 import com.aljawas.backend.auth.filter.JwtFilter;
 import com.aljawas.backend.auth.dto.JwtPayload;
 import jakarta.inject.Inject;
@@ -32,7 +32,7 @@ public class UsersResource {
      */
     @GET
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(roles = {USUARIO, TESORERO, NOTICIAS, MENUS, ADMINISTRADOR})
+    @Secure(permissions = {USERS_LISTAR})
     public Response listarUsuarios() {
         try {
             List<Usuario> usuarios = usuarioService.obtenerTodos();
@@ -55,7 +55,7 @@ public class UsersResource {
     @GET
     @Path("/{id}")
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(roles = {USUARIO, TESORERO, NOTICIAS, MENUS, ADMINISTRADOR})
+    @Secure(permissions = {USERS_LISTAR})
     public Response obtenerUsuario(@PathParam("id") Integer id) {
         try {
             Usuario usuario = usuarioService.obtenerPorId(id).orElse(null);
@@ -82,7 +82,7 @@ public class UsersResource {
     @GET
     @Path("/{id}/balance")
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(roles = {TESORERO, ADMINISTRADOR})
+    @Secure(permissions = {PAYMENTS_LISTAR})
     public Response obtenerBalance(@PathParam("id") Integer id) {
         try {
             Usuario usuario = usuarioService.obtenerPorId(id).orElse(null);

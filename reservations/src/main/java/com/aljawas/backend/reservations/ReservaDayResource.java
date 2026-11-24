@@ -6,7 +6,7 @@ import com.aljawas.backend.reservations.dto.CreateReservaDayDto;
 import com.aljawas.backend.reservations.model.ReservaDay;
 import com.aljawas.backend.users.dto.ApiResponse;
 import com.aljawas.backend.auth.annotation.Secure;
-import static com.aljawas.backend.auth.annotation.Roles.*;
+import static com.aljawas.backend.auth.annotation.Permisos.*;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
@@ -31,7 +31,7 @@ public class ReservaDayResource {
      */
     @GET
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(roles = {USUARIO, TESORERO, NOTICIAS, MENUS, ADMINISTRADOR})
+    @Secure(permissions = {RESERVATIONS_LISTAR})
     public Response listarReservas() {
         try {
             List<ReservaDay> reservas = reservaDayService.obtenerTodas();
@@ -53,7 +53,7 @@ public class ReservaDayResource {
     @GET
     @Path("/{id}")
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(roles = {USUARIO, TESORERO, NOTICIAS, MENUS, ADMINISTRADOR})
+    @Secure(permissions = {RESERVATIONS_LISTAR})
     public Response obtenerReserva(@PathParam("id") Integer id) {
         try {
             ReservaDay reserva = reservaDayService.obtenerPorId(id).orElse(null);
@@ -78,7 +78,7 @@ public class ReservaDayResource {
     @GET
     @Path("/usuario/{usuarioId}")
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(roles = {USUARIO, TESORERO, NOTICIAS, MENUS, ADMINISTRADOR})
+    @Secure(permissions = {RESERVATIONS_LISTAR})
     public Response obtenerReservasUsuario(@PathParam("usuarioId") Integer usuarioId) {
         try {
             List<ReservaDay> reservas = reservaDayService.obtenerPorUsuario(usuarioId);
@@ -100,7 +100,7 @@ public class ReservaDayResource {
     @GET
     @Path("/local/{localId}")
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(roles = {USUARIO, TESORERO, NOTICIAS, MENUS, ADMINISTRADOR})
+    @Secure(permissions = {RESERVATIONS_LISTAR})
     public Response obtenerReservasLocal(@PathParam("localId") Integer localId) {
         try {
             List<ReservaDay> reservas = reservaDayService.obtenerPorLocal(localId);
@@ -122,7 +122,7 @@ public class ReservaDayResource {
     @GET
     @Path("/fecha/{fecha}")
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(roles = {USUARIO, TESORERO, NOTICIAS, MENUS, ADMINISTRADOR})
+    @Secure(permissions = {RESERVATIONS_LISTAR})
     public Response obtenerReservasPorFecha(@PathParam("fecha") String fecha) {
         try {
             LocalDate fechaReserva = LocalDate.parse(fecha);
@@ -145,7 +145,7 @@ public class ReservaDayResource {
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(roles = {USUARIO, ADMINISTRADOR})
+    @Secure(permissions = {RESERVATIONS_CREAR})
     public Response crearReserva(CreateReservaDayDto dto) {
         try {
             if (dto.getUsuarioId() == null || dto.getLocalId() == null || dto.getFechaReserva() == null) {
@@ -185,7 +185,7 @@ public class ReservaDayResource {
     @Path("/{id}")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(roles = {ADMINISTRADOR})
+    @Secure(permissions = {RESERVATIONS_EDITAR})
     public Response actualizarReserva(@PathParam("id") Integer id, CreateReservaDayDto dto) {
         try {
             ReservaDay reserva = reservaDayService.actualizarReserva(
@@ -215,7 +215,7 @@ public class ReservaDayResource {
     @DELETE
     @Path("/{id}")
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(roles = {USUARIO, TESORERO, NOTICIAS, MENUS, ADMINISTRADOR})
+    @Secure(permissions = {RESERVATIONS_CANCELAR})
     public Response cancelarReserva(@PathParam("id") Integer id, @QueryParam("motivo") String motivo) {
         try {
             boolean cancelada = reservaDayService.cancelarReserva(id, motivo != null ? motivo : "Sin especificar");

@@ -434,7 +434,7 @@ mvn clean compile
 2. Frontend redirige a `/callback?code=...`
 3. Backend intercambia code por ID token + access token
 4. Guardamos tokens en BD (oauth_tokens)
-5. Generamos JWT interno con claims: `sub`, `roles`, `local_id`, `exp`
+5. Generamos JWT interno con claims: `sub`, `permissions`, `local_id`, `exp`
 6. Frontend guarda JWT en localStorage
 7. Requests posteriores usan JWT en header `Authorization: Bearer {jwt}`
 

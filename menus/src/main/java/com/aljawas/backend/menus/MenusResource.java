@@ -6,7 +6,7 @@ import com.aljawas.backend.menus.dto.CreateMenuDto;
 import com.aljawas.backend.menus.model.Menu;
 import com.aljawas.backend.users.dto.ApiResponse;
 import com.aljawas.backend.auth.annotation.Secure;
-import static com.aljawas.backend.auth.annotation.Roles.*;
+import static com.aljawas.backend.auth.annotation.Permisos.*;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
@@ -30,7 +30,7 @@ public class MenusResource {
      */
     @GET
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(roles = {USUARIO, TESORERO, NOTICIAS, MENUS, ADMINISTRADOR})
+    @Secure(permissions = {MENUS_LISTAR})
     public Response listarMenus() {
         try {
             List<Menu> menus = menuService.obtenerTodos();
@@ -52,7 +52,7 @@ public class MenusResource {
     @GET
     @Path("/{id}")
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(roles = {USUARIO, TESORERO, NOTICIAS, MENUS, ADMINISTRADOR})
+    @Secure(permissions = {MENUS_LISTAR})
     public Response obtenerMenu(@PathParam("id") Integer id) {
         try {
             Menu menu = menuService.obtenerPorId(id).orElse(null);
@@ -77,7 +77,7 @@ public class MenusResource {
     @GET
     @Path("/local/{localId}")
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(roles = {USUARIO, TESORERO, NOTICIAS, MENUS, ADMINISTRADOR})
+    @Secure(permissions = {MENUS_LISTAR})
     public Response obtenerMenusLocal(@PathParam("localId") Integer localId) {
         try {
             List<Menu> menus = menuService.obtenerDisponiblesPorLocal(localId);
@@ -99,7 +99,7 @@ public class MenusResource {
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(roles = {MENUS, ADMINISTRADOR})
+    @Secure(permissions = {MENUS_CREAR})
     public Response crearMenu(CreateMenuDto dto) {
         try {
             if (dto.getLocalId() == null || dto.getNombre() == null || dto.getPrecio() == null) {
@@ -140,7 +140,7 @@ public class MenusResource {
     @Path("/{id}")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(roles = {MENUS, ADMINISTRADOR})
+    @Secure(permissions = {MENUS_EDITAR})
     public Response actualizarMenu(@PathParam("id") Integer id, CreateMenuDto dto) {
         try {
             Menu menu = menuService.actualizarMenu(
@@ -173,7 +173,7 @@ public class MenusResource {
     @DELETE
     @Path("/{id}")
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(roles = {MENUS, ADMINISTRADOR})
+    @Secure(permissions = {MENUS_ELIMINAR})
     public Response eliminarMenu(@PathParam("id") Integer id) {
         try {
             boolean eliminado = menuService.eliminarMenu(id);

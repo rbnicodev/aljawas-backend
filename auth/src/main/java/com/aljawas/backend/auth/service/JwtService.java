@@ -23,7 +23,7 @@ public class JwtService {
     private static final long REFRESH_TOKEN_EXPIRY_DAYS = 7;
     
     @Inject
-    RolesUsuarioService rolesUsuarioService;
+    PermisosUsuarioService permisosUsuarioService;
 
     @ConfigProperty(name = "aljawas.jwt.key-id", defaultValue = "aljawas-key-1")
     String keyId;
@@ -48,7 +48,7 @@ public class JwtService {
      * Genera un JWT interno para un usuario autenticado
      */
     public String generarJwt(Integer usuarioId, String email, Integer localId, Boolean esGod, 
-                             Set<String> roles, String dispositivoId) {
+                             Set<String> permisos, String dispositivoId) {
         LocalDateTime ahora = LocalDateTime.now();
         LocalDateTime expiracion = ahora.plusMinutes(JWT_EXPIRY_MINUTES);
         
@@ -60,7 +60,7 @@ public class JwtService {
                     .withClaim("email", email)
                     .withClaim("local_id", localId)
                     .withClaim("es_god", esGod)
-                    .withClaim("roles", new ArrayList<>(roles))
+                    .withClaim("permissions", new ArrayList<>(permisos))
                     .withClaim("dispositivo_id", dispositivoId)
                     .withClaim("upn", email)
                     .withAudience(audience)
@@ -117,7 +117,7 @@ public class JwtService {
         refreshToken.persist();
         
         // Generar nuevo JWT
-        return generarJwt(usuarioId, email, localId, esGod, rolesUsuarioService.rolesDe(usuarioId), dispositivoId);
+        return generarJwt(usuarioId, email, localId, esGod, permisosUsuarioService.permisosDe(usuarioId), dispositivoId);
     }
     
     /**
