@@ -39,22 +39,22 @@ public class OAuthService {
     @RestClient
     AppleOAuthClient appleOAuthClient;
     
-    @ConfigProperty(name = "quarkus.oidc.google.client-id")
+    @ConfigProperty(name = "quarkus.oidc.google.client-id", defaultValue = "not-configured")
     String googleClientId;
     
-    @ConfigProperty(name = "quarkus.oidc.google.credentials.secret")
+    @ConfigProperty(name = "quarkus.oidc.google.credentials.secret", defaultValue = "not-configured")
     String googleClientSecret;
     
-    @ConfigProperty(name = "quarkus.oidc.facebook.client-id")
+    @ConfigProperty(name = "quarkus.oidc.facebook.client-id", defaultValue = "not-configured")
     String facebookClientId;
     
-    @ConfigProperty(name = "quarkus.oidc.facebook.credentials.secret")
+    @ConfigProperty(name = "quarkus.oidc.facebook.credentials.secret", defaultValue = "not-configured")
     String facebookClientSecret;
     
-    @ConfigProperty(name = "quarkus.oidc.apple.client-id")
+    @ConfigProperty(name = "quarkus.oidc.apple.client-id", defaultValue = "not-configured")
     String appleClientId;
     
-    @ConfigProperty(name = "quarkus.oidc.apple.credentials.secret")
+    @ConfigProperty(name = "quarkus.oidc.apple.credentials.secret", defaultValue = "not-configured")
     String appleClientSecret;
     
     @ConfigProperty(name = "quarkus.http.host", defaultValue = "http://localhost:8080")
