@@ -253,7 +253,7 @@ public class ReservaMesaService {
         if (reserva.getPagoId() == null && reserva.getPrecioTotal().signum() > 0) {
             Pago pago = pagoPendiente(reserva.getUsuarioId(), reserva.getLocalId());
             if (pago == null) {
-                pago = new Pago(reserva.getUsuarioId(), reserva.getLocalId(), reserva.getPrecioTotal().doubleValue());
+                pago = new Pago(reserva.getUsuarioId(), reserva.getLocalId(), reserva.getPrecioTotal());
                 pago.setEstado(ESTADO_PENDIENTE);
                 pago.setConcepto(CONCEPTO_PAGO);
                 pago.setDescripcion("Menús de mesas (turnos)");
@@ -284,7 +284,7 @@ public class ReservaMesaService {
             .map(ReservaMesa::getPrecioTotal)
             .reduce(BigDecimal.ZERO, BigDecimal::add);
         if (total.signum() > 0) {
-            pago.setMonto(total.doubleValue());
+            pago.setMonto(total);
             return;
         }
         reservas.forEach(r -> r.setPagoId(null));

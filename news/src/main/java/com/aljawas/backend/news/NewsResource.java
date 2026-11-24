@@ -5,6 +5,8 @@ import com.aljawas.backend.news.dto.NoticiaResponseDto;
 import com.aljawas.backend.news.dto.CreateNoticiaDto;
 import com.aljawas.backend.news.model.Noticia;
 import com.aljawas.backend.users.dto.ApiResponse;
+import com.aljawas.backend.auth.annotation.Secure;
+import static com.aljawas.backend.auth.annotation.Permisos.*;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
@@ -28,6 +30,7 @@ public class NewsResource {
      */
     @GET
     @Produces(MediaType.APPLICATION_JSON)
+    @Secure(permissions = {NEWS_LISTAR})
     public Response listarNoticias() {
         try {
             List<Noticia> noticias = noticiaService.obtenerTodas();
@@ -50,6 +53,7 @@ public class NewsResource {
     @GET
     @Path("/{id}")
     @Produces(MediaType.APPLICATION_JSON)
+    @Secure(permissions = {NEWS_LISTAR})
     public Response obtenerNoticia(@PathParam("id") Integer id) {
         try {
             Noticia noticia = noticiaService.obtenerPorId(id).orElse(null);
@@ -80,6 +84,7 @@ public class NewsResource {
     @GET
     @Path("/local/{localId}")
     @Produces(MediaType.APPLICATION_JSON)
+    @Secure(permissions = {NEWS_LISTAR})
     public Response obtenerNoticiasLocal(@PathParam("localId") Integer localId) {
         try {
             List<Noticia> noticias = noticiaService.obtenerPublicadasPorLocal(localId);
@@ -101,6 +106,7 @@ public class NewsResource {
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
+    @Secure(permissions = {NEWS_CREAR})
     public Response crearNoticia(CreateNoticiaDto dto) {
         try {
             if (dto.getLocalId() == null || dto.getTitulo() == null || dto.getContenido() == null || dto.getAutorId() == null) {
@@ -135,6 +141,7 @@ public class NewsResource {
     @Path("/{id}")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
+    @Secure(permissions = {NEWS_EDITAR})
     public Response actualizarNoticia(@PathParam("id") Integer id, CreateNoticiaDto dto) {
         try {
             Noticia noticia = noticiaService.actualizarNoticia(
@@ -166,6 +173,7 @@ public class NewsResource {
     @PUT
     @Path("/{id}/publish")
     @Produces(MediaType.APPLICATION_JSON)
+    @Secure(permissions = {NEWS_EDITAR})
     public Response publicarNoticia(@PathParam("id") Integer id) {
         try {
             Noticia noticia = noticiaService.actualizarNoticia(id, null, null, null, true);
@@ -191,6 +199,7 @@ public class NewsResource {
     @DELETE
     @Path("/{id}")
     @Produces(MediaType.APPLICATION_JSON)
+    @Secure(permissions = {NEWS_ELIMINAR})
     public Response eliminarNoticia(@PathParam("id") Integer id) {
         try {
             boolean eliminada = noticiaService.eliminarNoticia(id);

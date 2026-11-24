@@ -148,7 +148,7 @@ POST /admin/perfiles
 └── auth.logout             Salir del sistema
 
 👥 USERS (4)
-├── users.listar            Listar usuarios
+├── users.listar            Listar usuarios (sin admin.usuarios solo se ve a sí mismo)
 ├── users.crear             Crear usuarios
 ├── users.editar            Editar usuarios
 └── users.eliminar          Eliminar usuarios

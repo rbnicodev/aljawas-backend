@@ -14,9 +14,9 @@ import java.lang.annotation.Target;
 @Target({ElementType.TYPE, ElementType.METHOD})
 public @interface Secure {
     /**
-     * Lista de roles requeridos (si está vacío, solo requiere estar autenticado)
+     * Permisos requeridos: basta con tener uno de ellos (si está vacío, solo requiere estar autenticado)
      */
-    String[] roles() default {};
+    String[] permissions() default {};
     
     /**
      * Si es true, solo el usuario god puede acceder

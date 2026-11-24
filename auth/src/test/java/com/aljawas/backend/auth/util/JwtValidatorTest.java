@@ -45,7 +45,7 @@ class JwtValidatorTest {
                 .withClaim("email", "test@example.com")
                 .withClaim("local_id", 1)
                 .withClaim("es_god", false)
-                .withClaim("roles", List.of("Usuario"))
+                .withClaim("permissions", List.of("users.listar"))
                 .withClaim("dispositivo_id", "device123")
                 .withIssuedAt(new Date())
                 .withExpiresAt(expiresAt)
@@ -69,7 +69,7 @@ class JwtValidatorTest {
         assertEquals("test@example.com", payload.email);
         assertEquals(1, payload.local_id);
         assertFalse(payload.es_god);
-        assertEquals(List.of("Usuario"), List.copyOf(payload.roles));
+        assertEquals(List.of("users.listar"), List.copyOf(payload.permissions));
         assertEquals("device123", payload.dispositivo_id);
         assertNotNull(payload.exp);
     }
@@ -87,7 +87,7 @@ class JwtValidatorTest {
     void rejectsTamperedPayload() {
         String[] parts = validToken().split("\\.");
         String forgedPayload = Base64.getUrlEncoder().withoutPadding().encodeToString(
-                "{\"sub\":\"1\",\"email\":\"admin@example.com\",\"local_id\":1,\"es_god\":true,\"roles\":[\"Administrador\"],\"iss\":\"aljawas-backend\",\"aud\":\"aljawas-backend\",\"exp\":9999999999}"
+                "{\"sub\":\"1\",\"email\":\"admin@example.com\",\"local_id\":1,\"es_god\":true,\"permissions\":[\"users.listar\"],\"iss\":\"aljawas-backend\",\"aud\":\"aljawas-backend\",\"exp\":9999999999}"
                         .getBytes(StandardCharsets.UTF_8));
         String tampered = parts[0] + "." + forgedPayload + "." + parts[2];
 

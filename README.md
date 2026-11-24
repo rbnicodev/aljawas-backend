@@ -11,7 +11,7 @@ Backend moderno para gestión de locales de ocio (reservas, noticias, menús, pa
 
 ### 🎯 Para Nuevos Desarrolladores
 - **[AGENTS.md](./AGENTS.md)** ⭐ **LEER PRIMERO** - Setup, **Git Flow**, workflow, convenciones
-- **[docs/REQUIRES_ROLE_SPECIFICATION.md](./docs/REQUIRES_ROLE_SPECIFICATION.md)** - RBAC & @RequiresRole
+- **[docs/REQUIRES_ROLE_SPECIFICATION.md](./docs/REQUIRES_ROLE_SPECIFICATION.md)** - RBAC & `@Secure(permissions)` (ver nota de estado en el documento)
 - **[docs/TODOS.md](./docs/TODOS.md)** - Feature tracking y próximas fases
 
 ### ⚠️ GIT FLOW OBLIGATORIO
@@ -258,7 +258,7 @@ Soportamos:
   "sub": "usuario_id",
   "email": "user@example.com",
   "local_id": "local_id",
-  "roles": ["USUARIO", "TESORERO"],
+  "permissions": ["reservations.listar", "payments.listar"],
   "is_god": false,
   "exp": 1234567890,
   "iat": 1234567800

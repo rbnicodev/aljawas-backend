@@ -5,6 +5,8 @@ import com.aljawas.backend.payments.dto.PagoResponseDto;
 import com.aljawas.backend.payments.dto.CreatePagoDto;
 import com.aljawas.backend.payments.model.Pago;
 import com.aljawas.backend.users.dto.ApiResponse;
+import com.aljawas.backend.auth.annotation.Secure;
+import static com.aljawas.backend.auth.annotation.Permisos.*;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
@@ -31,6 +33,7 @@ public class PaymentsResource {
      */
     @GET
     @Produces(MediaType.APPLICATION_JSON)
+    @Secure(permissions = {PAYMENTS_LISTAR})
     public Response listarPagos() {
         try {
             List<Pago> pagos = pagoService.obtenerTodos();
@@ -52,6 +55,7 @@ public class PaymentsResource {
     @GET
     @Path("/{id}")
     @Produces(MediaType.APPLICATION_JSON)
+    @Secure(permissions = {PAYMENTS_LISTAR})
     public Response obtenerPago(@PathParam("id") Integer id) {
         try {
             Pago pago = pagoService.obtenerPorId(id).orElse(null);
@@ -76,6 +80,7 @@ public class PaymentsResource {
     @GET
     @Path("/usuario/{usuarioId}")
     @Produces(MediaType.APPLICATION_JSON)
+    @Secure(permissions = {PAYMENTS_LISTAR})
     public Response obtenerPagosUsuario(@PathParam("usuarioId") Integer usuarioId) {
         try {
             List<Pago> pagos = pagoService.obtenerPorUsuario(usuarioId);
@@ -97,6 +102,7 @@ public class PaymentsResource {
     @GET
     @Path("/usuario/{usuarioId}/saldo")
     @Produces(MediaType.APPLICATION_JSON)
+    @Secure(permissions = {PAYMENTS_LISTAR})
     public Response obtenerSaldoUsuario(@PathParam("usuarioId") Integer usuarioId) {
         try {
             BigDecimal saldo = pagoService.obtenerSaldoUsuario(usuarioId);
@@ -122,6 +128,7 @@ public class PaymentsResource {
     @GET
     @Path("/local/{localId}")
     @Produces(MediaType.APPLICATION_JSON)
+    @Secure(permissions = {PAYMENTS_LISTAR})
     public Response obtenerPagosLocal(@PathParam("localId") Integer localId) {
         try {
             List<Pago> pagos = pagoService.obtenerPorLocal(localId);
@@ -143,6 +150,7 @@ public class PaymentsResource {
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
+    @Secure(permissions = {PAYMENTS_PROCESAR})
     public Response crearPago(CreatePagoDto dto) {
         try {
             if (dto.getUsuarioId() == null || dto.getLocalId() == null || dto.getMonto() == null) {

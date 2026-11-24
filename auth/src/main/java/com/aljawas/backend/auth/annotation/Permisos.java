@@ -1,0 +1,34 @@
+package com.aljawas.backend.auth.annotation;
+
+/**
+ * Códigos de permiso tal como figuran en la tabla {@code permisos} y en el claim {@code permissions} del JWT.
+ */
+public final class Permisos {
+
+    public static final String AUTH_LOGOUT = "auth.logout";
+
+    public static final String USERS_LISTAR = "users.listar";
+
+    public static final String RESERVATIONS_LISTAR = "reservations.listar";
+    public static final String RESERVATIONS_CREAR = "reservations.crear";
+    public static final String RESERVATIONS_EDITAR = "reservations.editar";
+    public static final String RESERVATIONS_CANCELAR = "reservations.cancelar";
+
+    public static final String MENUS_LISTAR = "menus.listar";
+    public static final String MENUS_CREAR = "menus.crear";
+    public static final String MENUS_EDITAR = "menus.editar";
+    public static final String MENUS_ELIMINAR = "menus.eliminar";
+
+    public static final String NEWS_LISTAR = "news.listar";
+    public static final String NEWS_CREAR = "news.crear";
+    public static final String NEWS_EDITAR = "news.editar";
+    public static final String NEWS_ELIMINAR = "news.eliminar";
+
+    public static final String PAYMENTS_LISTAR = "payments.listar";
+    public static final String PAYMENTS_PROCESAR = "payments.procesar";
+
+    public static final String ADMIN_USUARIOS = "admin.usuarios";
+
+    private Permisos() {
+    }
+}

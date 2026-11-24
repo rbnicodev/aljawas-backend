@@ -107,7 +107,7 @@ El JWT incluye claims:
   "usuario_id": 1,
   "local_id": 1,
   "es_god": false,
-  "roles": ["usuario", "tesorero"],
+  "permissions": ["reservations.listar", "payments.listar"],
   "dispositivo_id": "uuid-dispositivo",
   "exp": 1234567890
 }

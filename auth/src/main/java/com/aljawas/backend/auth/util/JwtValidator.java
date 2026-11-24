@@ -84,9 +84,9 @@ public class JwtValidator {
             payload.es_god = (Boolean) claims.get("es_god");
         }
 
-        payload.roles = new HashSet<>();
-        if (claims.get("roles") instanceof Collection<?> rolesCollection) {
-            rolesCollection.forEach(rol -> payload.roles.add(rol.toString()));
+        payload.permissions = new HashSet<>();
+        if (claims.get("permissions") instanceof Collection<?> permissionsCollection) {
+            permissionsCollection.forEach(permiso -> payload.permissions.add(permiso.toString()));
         }
 
         payload.dispositivo_id = (String) claims.get("dispositivo_id");
