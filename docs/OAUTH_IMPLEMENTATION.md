@@ -323,9 +323,10 @@ quarkus.oidc.apple.client-id=${APPLE_CLIENT_ID}
 quarkus.oidc.apple.credentials.secret=${APPLE_CLIENT_SECRET}
 
 # JWT Internal
-mp.jwt.verify.publickey.location=META-INF/resources/public-key.pem
-quarkus.smallrye-jwt.sign.key-file=META-INF/resources/private-key.pem
-quarkus.smallrye-jwt.sign.algorithm=RS256
+aljawas.jwt.private-key-location=classpath:META-INF/resources/private-key.pem
+aljawas.jwt.public-key-location=classpath:META-INF/resources/public-key.pem
+aljawas.jwt.issuer=aljawas-backend
+aljawas.jwt.audience=aljawas-backend
 ```
 
 ## Configuración de OAuth Providers

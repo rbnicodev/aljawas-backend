@@ -2,19 +2,14 @@ package com.aljawas.backend.auth.service;
 
 import com.aljawas.backend.auth.model.RefreshToken;
 import com.aljawas.backend.auth.model.SesionActiva;
+import com.aljawas.backend.auth.util.PemKeys;
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
+import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
-import java.nio.file.Files;
-import java.nio.file.Paths;
-import java.security.KeyFactory;
-import java.security.PrivateKey;
-import java.security.interfaces.RSAPrivateKey;
-import java.security.spec.PKCS8EncodedKeySpec;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.*;
@@ -26,32 +21,23 @@ public class JwtService {
     private static final long JWT_EXPIRY_MINUTES = 60;  // 1 hora
     private static final long REFRESH_TOKEN_EXPIRY_DAYS = 7;
     
-    @ConfigProperty(name = "quarkus.smallrye-jwt.sign.key-id", defaultValue = "aljawas-key-1")
+    @ConfigProperty(name = "aljawas.jwt.key-id", defaultValue = "aljawas-key-1")
     String keyId;
     
-    @ConfigProperty(name = "quarkus.oidc.token.audience", defaultValue = "aljawas-backend")
+    @ConfigProperty(name = "aljawas.jwt.issuer", defaultValue = "aljawas-backend")
+    String issuer;
+    
+    @ConfigProperty(name = "aljawas.jwt.audience", defaultValue = "aljawas-backend")
     String audience;
     
-    @ConfigProperty(name = "smallrye.jwt.sign.key-location", defaultValue = "file:/home/rmunoz/repos/aljawas-backend/app/src/main/resources/META-INF/resources/private-key.pem")
+    @ConfigProperty(name = "aljawas.jwt.private-key-location", defaultValue = "classpath:META-INF/resources/private-key.pem")
     String privateKeyLocation;
     
-    private PrivateKey loadPrivateKey() throws Exception {
-        // Reads the private key from the file
-        String keyPath = privateKeyLocation.replace("file:", "");
-        String keyContent = new String(Files.readAllBytes(Paths.get(keyPath)));
-        
-        // Remove PEM headers and newlines
-        keyContent = keyContent
-            .replace("-----BEGIN PRIVATE KEY-----", "")
-            .replace("-----END PRIVATE KEY-----", "")
-            .replaceAll("\\s", "");
-        
-        // Decode from Base64
-        byte[] encodedKey = Base64.getDecoder().decode(keyContent);
-        
-        // Create the PrivateKey
-        KeyFactory keyFactory = KeyFactory.getInstance("RSA");
-        return keyFactory.generatePrivate(new PKCS8EncodedKeySpec(encodedKey));
+    private Algorithm signingAlgorithm;
+    
+    @PostConstruct
+    void init() {
+        signingAlgorithm = Algorithm.RSA256(null, PemKeys.loadPrivateKey(privateKeyLocation));
     }
     
     /**
@@ -63,11 +49,8 @@ public class JwtService {
         LocalDateTime expiracion = ahora.plusMinutes(JWT_EXPIRY_MINUTES);
         
         try {
-            PrivateKey privateKey = loadPrivateKey();
-            Algorithm algorithm = Algorithm.RSA256(null, (RSAPrivateKey) privateKey);
-            
             return JWT.create()
-                    .withIssuer("aljawas-backend")
+                    .withIssuer(issuer)
                     .withSubject(usuarioId.toString())
                     .withClaim("usuario_id", usuarioId)
                     .withClaim("email", email)
@@ -80,7 +63,7 @@ public class JwtService {
                     .withIssuedAt(new Date())
                     .withExpiresAt(new Date(expiracion.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()))
                     .withKeyId(keyId)
-                    .sign(algorithm);
+                    .sign(signingAlgorithm);
         } catch (Exception e) {
             log.error("Error generando JWT", e);
             throw new RuntimeException("Error generando JWT: " + e.getMessage(), e);
