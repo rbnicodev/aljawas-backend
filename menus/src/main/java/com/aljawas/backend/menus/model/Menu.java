@@ -1,6 +1,8 @@
 package com.aljawas.backend.menus.model;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.time.LocalDateTime;
 
 @Entity
@@ -21,6 +23,7 @@ public class Menu {
     private String descripcion;
     
     @Column(name = "precio", nullable = false)
+    @JdbcTypeCode(SqlTypes.NUMERIC)
     private Double precio;
     
     @Column(name = "disponible", nullable = false)
