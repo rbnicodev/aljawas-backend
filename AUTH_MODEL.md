@@ -5,7 +5,7 @@
 Aljawas Backend implementa un modelo **flexible y granular** de autorización:
 
 ```
-Usuario 1:1 Perfil 1:N Rol N:N Permiso
+Usuario N:1 Perfil N:M Rol N:M Permiso
 ```
 
 Este modelo permite:
@@ -30,7 +30,7 @@ Este modelo permite:
 - `email`: Email único
 - `nombre_completo`: Nombre completo del usuario
 - `contrasena_hash`: Contraseña hasheada
-- `perfil_id`: El perfil asignado al usuario (relación 1:1)
+- `perfil_id`: El perfil asignado al usuario (relación N:1; un usuario tiene un solo perfil)
 - `es_god`: Boolean indicando si es administrador global
 - `activo`: Boolean para soft-delete
 - `bloqueado`: Boolean para bloquear usuario
@@ -69,7 +69,7 @@ VALUES (NULL, 'god', 'god@aljawas.local', true);  -- local_id=NULL, es_god=true
 - `es_sistema`: Si es un perfil predefinido del sistema
 - `activo`: Boolean para activar/desactivar
 
-**Relación**: Un usuario tiene exactamente 1 perfil (1:1)
+**Relación**: Un usuario tiene exactamente 1 perfil (N:1); un perfil lo tienen N usuarios
 
 **Perfiles Predefinidos (V1)**:
 
@@ -107,7 +107,7 @@ POST /admin/perfiles
 - `es_god`: Si es el rol god (acceso total)
 - `activo`: Boolean para activar/desactivar
 
-**Relación**: Un perfil tiene N roles (1:N via perfiles_roles)
+**Relación**: Un perfil tiene N roles y un rol puede estar en N perfiles (N:M via perfiles_roles)
 
 **Roles Globales (Predefinidos, local_id=NULL)**:
 
@@ -588,7 +588,7 @@ Antes de deployar, verifica:
 ## Resumen
 
 ✅ **Usuario** → único en el sistema
-✅ **Perfil** → combinación de roles (1:1 con usuario)
+✅ **Perfil** → combinación de roles (N:1 con usuario, un solo perfil por usuario)
 ✅ **Rol** → colección de permisos
 ✅ **Permiso** → acción específica
 ✅ **Usuario God** → acceso total
