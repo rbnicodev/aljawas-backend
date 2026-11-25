@@ -17,8 +17,14 @@ public class Noticia {
     @Column(name = "titulo", nullable = false)
     private String titulo;
     
+    @Column(name = "subtitulo", length = 255)
+    private String subtitulo;
+
     @Column(name = "contenido", nullable = false, columnDefinition = "TEXT")
     private String contenido;
+
+    @Column(name = "pie", columnDefinition = "TEXT")
+    private String pie;
     
     @Column(name = "autor_id", nullable = false)
     private Integer autorId;
@@ -85,6 +91,22 @@ public class Noticia {
         this.titulo = titulo;
     }
     
+    public String getSubtitulo() {
+        return subtitulo;
+    }
+
+    public void setSubtitulo(String subtitulo) {
+        this.subtitulo = subtitulo;
+    }
+
+    public String getPie() {
+        return pie;
+    }
+
+    public void setPie(String pie) {
+        this.pie = pie;
+    }
+
     public String getContenido() {
         return contenido;
     }

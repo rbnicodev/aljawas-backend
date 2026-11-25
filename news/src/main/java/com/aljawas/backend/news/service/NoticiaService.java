@@ -17,8 +17,11 @@ public class NoticiaService {
     private EntityManager em;
     
     @Transactional
-    public Noticia crearNoticia(Integer localId, String titulo, String contenido, Integer autorId, String imagenUrl) {
+    public Noticia crearNoticia(Integer localId, String titulo, String subtitulo, String contenido, String pie,
+                                Integer autorId, String imagenUrl) {
         Noticia noticia = new Noticia(localId, titulo, contenido, autorId);
+        noticia.setSubtitulo(subtitulo);
+        noticia.setPie(pie);
         if (imagenUrl != null && !imagenUrl.trim().isEmpty()) {
             noticia.setImagenUrl(imagenUrl);
         }
@@ -27,7 +30,8 @@ public class NoticiaService {
     }
     
     @Transactional
-    public Noticia actualizarNoticia(Integer id, String titulo, String contenido, String imagenUrl, Boolean publicada) {
+    public Noticia actualizarNoticia(Integer id, String titulo, String subtitulo, String contenido, String pie,
+                                     String imagenUrl, Boolean publicada) {
         Noticia noticia = em.find(Noticia.class, id);
         if (noticia == null) {
             return null;
@@ -36,8 +40,14 @@ public class NoticiaService {
         if (titulo != null) {
             noticia.setTitulo(titulo);
         }
+        if (subtitulo != null) {
+            noticia.setSubtitulo(subtitulo);
+        }
         if (contenido != null) {
             noticia.setContenido(contenido);
+        }
+        if (pie != null) {
+            noticia.setPie(pie);
         }
         if (imagenUrl != null) {
             noticia.setImagenUrl(imagenUrl);
@@ -124,7 +134,9 @@ public class NoticiaService {
             noticia.getId(),
             noticia.getLocalId(),
             noticia.getTitulo(),
+            noticia.getSubtitulo(),
             noticia.getContenido(),
+            noticia.getPie(),
             noticia.getAutorId(),
             noticia.getImagenUrl(),
             noticia.getPublicada(),
