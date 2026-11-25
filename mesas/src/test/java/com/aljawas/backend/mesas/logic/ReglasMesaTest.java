@@ -50,4 +50,25 @@ class ReglasMesaTest {
         assertTrue(ReglasMesa.dentroDePlazo(LocalDateTime.of(2026, 11, 26, 20, 59), inicio, 0));
         assertFalse(ReglasMesa.dentroDePlazo(inicio, inicio, 0));
     }
+
+    @Test
+    void modoEdicion_libreAntesDelLimiteDeBorrado() {
+        LocalDateTime inicio = LocalDateTime.of(2026, 11, 26, 21, 0);
+        assertEquals(ReglasMesa.ModoEdicion.LIBRE,
+            ReglasMesa.modoEdicion(LocalDateTime.of(2026, 11, 20, 12, 0), inicio, 72, 24));
+    }
+
+    @Test
+    void modoEdicion_soloAumentarEntreLimiteDeBorradoYDeEdicion() {
+        LocalDateTime inicio = LocalDateTime.of(2026, 11, 26, 21, 0);
+        assertEquals(ReglasMesa.ModoEdicion.SOLO_AUMENTAR,
+            ReglasMesa.modoEdicion(LocalDateTime.of(2026, 11, 24, 12, 0), inicio, 72, 24));
+    }
+
+    @Test
+    void modoEdicion_cerradaPasadoElLimiteDeEdicion() {
+        LocalDateTime inicio = LocalDateTime.of(2026, 11, 26, 21, 0);
+        assertEquals(ReglasMesa.ModoEdicion.CERRADA,
+            ReglasMesa.modoEdicion(LocalDateTime.of(2026, 11, 25, 22, 0), inicio, 72, 24));
+    }
 }

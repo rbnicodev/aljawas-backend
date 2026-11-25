@@ -12,10 +12,10 @@ public record TurnoMesaResponse(
         String nombre,
         Integer orden,
         LocalDate fecha,
-        LocalTime horaInicio) {
-
+        LocalTime horaInicio,
+        Integer horasLimiteEdicion) {
     public static TurnoMesaResponse from(TurnoMesa t) {
         return new TurnoMesaResponse(t.getId(), t.getLocalId(), t.getProgramaId(), t.getNombre(),
-                t.getOrden(), t.getFecha(), t.getHoraInicio());
+                t.getOrden(), t.getFecha(), t.getHoraInicio(), t.getHorasLimiteEdicion());
     }
 }

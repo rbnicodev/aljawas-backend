@@ -30,11 +30,8 @@ public class Pago {
     @Column(name = "referencia")
     private String referencia;
     
-    @Column(name = "estado", nullable = false, length = 50)
-    private String estado = "completado";
-
-    @Column(name = "concepto", nullable = false)
-    private String concepto = "general";
+    @Column(name = "factura_id")
+    private Integer facturaId;
     
     @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private LocalDateTime fechaCreacion;
@@ -60,7 +57,6 @@ public class Pago {
         this.usuarioId = usuarioId;
         this.localId = localId;
         this.monto = monto;
-        this.estado = "completado";
     }
     
     // Getters and Setters
@@ -112,12 +108,12 @@ public class Pago {
         this.metodoPago = metodoPago;
     }
     
-    public String getConcepto() {
-        return concepto;
+    public Integer getFacturaId() {
+        return facturaId;
     }
 
-    public void setConcepto(String concepto) {
-        this.concepto = concepto;
+    public void setFacturaId(Integer facturaId) {
+        this.facturaId = facturaId;
     }
 
     public String getReferencia() {
@@ -126,14 +122,6 @@ public class Pago {
     
     public void setReferencia(String referencia) {
         this.referencia = referencia;
-    }
-    
-    public String getEstado() {
-        return estado;
-    }
-    
-    public void setEstado(String estado) {
-        this.estado = estado;
     }
     
     public LocalDateTime getFechaCreacion() {
@@ -158,7 +146,7 @@ public class Pago {
                 "id=" + id +
                 ", usuarioId=" + usuarioId +
                 ", monto=" + monto +
-                ", estado='" + estado + '\'' +
+                ", facturaId=" + facturaId +
                 '}';
     }
 }
