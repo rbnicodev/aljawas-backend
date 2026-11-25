@@ -81,10 +81,10 @@ VALUES (NULL, 'god', 'god@aljawas.local', true);  -- local_id=NULL, es_god=true
 | Chef / Gestor Menús | usuario + menus | Gestiona menús |
 | Administrador Local | administrador | Admin del local |
 
-**Crear Nuevo Perfil** (via endpoint de admin):
+**Crear Nuevo Perfil** (pendiente: endpoint de admin no implementado todavía, ver checklist):
 
 ```json
-POST /admin/perfiles
+POST /admin/perfiles   (planificado)
 {
   "nombre": "Jefe de Sala",
   "descripcion": "Gestiona reservas y espacios",
@@ -358,6 +358,8 @@ Usuario: god@aljawas.local
 ## Implementación en Java/Quarkus
 
 ### Clase Usuario (con Hibernate Panache)
+
+> Nota: los fragmentos de esta sección son ilustrativos y están desactualizados. Las entidades reales usan JPA sin Panache y el modelo es `usuarios.perfil_id` (N:1) → `perfiles`, `perfiles_roles` (N:M) → `roles`, `roles_permisos` (N:M) → `permisos`. Ver `app/src/main/resources/db/migration/` para el esquema vigente.
 
 ```java
 @Entity

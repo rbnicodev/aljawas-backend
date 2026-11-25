@@ -65,12 +65,12 @@ Endpoints para noticias y anuncios:
   - Autenticación: @RequiresRole({USUARIO, ...})
   
 - [x] `POST /api/news` - Crear noticia (solo admin) ✅ COMPLETADO
-  - Request: `{ title, content, priority? }`
-  - Response: `{ id, title, content, createdAt, author }`
+  - Request: `{ titulo, subtitulo?, contenido, pie?, ... }`
+  - Response: `{ id, titulo, subtitulo, contenido, pie, autorId, publicada, fechaCreacion, fechaActualizacion }`
   - Autenticación: @RequiresRole({NOTICIAS, ADMINISTRADOR, GOD})
   
 - [x] `PUT /api/news/{id}` - Actualizar noticia ✅ COMPLETADO
-  - Request: `{ title?, content?, priority? }`
+  - Request: `{ titulo?, subtitulo?, contenido?, pie?, publicada? }`
   - Autenticación: @RequiresRole({NOTICIAS, ADMINISTRADOR, GOD})
   
 - [x] `DELETE /api/news/{id}` - Eliminar noticia ✅ COMPLETADO
@@ -89,8 +89,19 @@ Reservas de mesa para comer/cenar por turno (módulo `mesas`, migraciones V12, V
 - [x] `GET/POST /api/mesas/turnos/{id}/reservas` - Reservas del turno (gestión / crear)
 - [x] `GET /api/mesas/reservas/mias` - Mis reservas del local
 - [x] `PUT/DELETE /api/mesas/reservas/{id}` - Editar / cancelar reserva (dentro del plazo)
+- [x] `PUT /api/mesas/turnos/{id}/limite-edicion` - Horas de edición del turno (NULL = global `mesas.horas_limite_edicion`) (V19)
 
-Reglas: relación 1:1 menú–turno (`menus_mesa`) y los platos pertenecen a un menú (`platos_mesa`). Una reserva por usuario y turno, con N comensales adultos (plato principal obligatorio; entrante y postre opcionales) y niños sin platos. Precio = adultos × precio menú adulto + niños × precio menú niño (el niño es 0 € por defecto). Las reservas se agregan a un pago pendiente (`concepto = menus_mesa`) por usuario y local.
+Reglas: relación 1:1 menú–turno (`menus_mesa`) y los platos pertenecen a un menú (`platos_mesa`). Una reserva por usuario y turno, con N comensales adultos (plato principal obligatorio; entrante y postre opcionales) y niños sin platos. Precio = adultos × precio menú adulto + niños × precio menú niño (el niño es 0 € por defecto).
+
+Aforo: adultos y niños tienen aforo propio por turno (`mesas.aforo_adultos_por_turno`, `mesas.aforo_ninos_por_turno`). Con aforo 40 caben 40 adultos y 40 niños.
+
+Plazos (por turno, horas antes del inicio):
+- LIBRE: antes de `mesas.horas_limite_borrado`. Se puede crear, editar y borrar.
+- SOLO_AUMENTAR: entre el límite de borrado y el límite de edición. Solo se pueden añadir comensales, no quitarlos (`NO_REDUCIR_COMENSALES`). No se puede borrar (`FUERA_DE_PLAZO`).
+- CERRADA: después del límite de edición. No se puede modificar.
+- Los gestores (`mesas.gestionar`) no tienen plazos.
+
+Facturación: cada reserva actualiza una factura de menús por usuario y local (`facturas`, `usuario_id` informado). Si ya hay cobros que superan el nuevo importe, la reserva se rechaza (`IMPORTE_INFERIOR_COBRADO`). Por eso una reserva con cobros parciales no se puede borrar.
 
 #### 5. Módulo MENÚS
 Endpoints para gestión de menús:
@@ -113,21 +124,28 @@ Endpoints para gestión de menús:
 - [x] `DELETE /api/menus/{id}` - Eliminar menú ✅ COMPLETADO
   - Autenticación: @RequiresRole({MENUS, ADMINISTRADOR, GOD})
 
-#### 6. Módulo PAGOS
-Endpoints para gestión de pagos:
-- [x] `GET /api/payments` - Listar pagos (historial) ✅ COMPLETADO
-  - Response: `[{ id, userId, amount, date, method, status, description }, ...]`
-  - Parámetros: userId (admin/god solo), dateFrom, dateTo (filtros)
-  - Autenticación: @RequiresRole({TESORERO, ADMINISTRADOR, GOD})
-  
-- [x] `POST /api/payments` - Registrar pago ✅ COMPLETADO
-  - Request: `{ userId, amount, method, description?, reference? }`
-  - Response: `{ id, userId, amount, date, status: "completed" }`
-  - Autenticación: @RequiresRole({TESORERO, ADMINISTRADOR, GOD})
-  
-- [x] `GET /api/payments/balance` - Balance total usuario ✅ COMPLETADO
-  - Response: `{ userId, totalPaid, totalOwed, net }`
-  - Autenticación: @RequiresRole({TESORERO, ADMINISTRADOR, GOD})
+#### 6. Módulo PAGOS (facturas y cobros)
+Dos conceptos separados (migración V18):
+- **Factura** (`facturas`): obligación de pago. `usuario_id` NULL = común del local (p. ej. mensualidades). Con `usuario_id` = por usuario (p. ej. menús de mesa, `concepto = menus_mesa`).
+- **Cobro** (`pagos`): hecho de pagar. Puede referenciar una factura (`factura_id`) o ser libre.
+- El estado (pendiente / pagado) se calcula: `pendiente = importe − SUM(cobros)`. No se almacena.
+- Un cobro no puede superar lo pendiente de la factura (bloqueo pesimista). Un cobro sobre una factura de otro usuario se rechaza.
+
+Endpoints:
+- [x] `GET /api/payments` - Listar cobros del local ✅ COMPLETADO
+  - Autenticación: `payments.listar`
+- [x] `POST /api/payments` - Registrar cobro (opcionalmente contra una factura) ✅ COMPLETADO
+  - Autenticación: `payments.procesar`
+- [x] `GET /api/payments/{id}` y `GET /api/payments/usuario/{id}` - Cobros por id o por usuario ✅ COMPLETADO
+  - Autenticación: `payments.listar`
+- [x] `GET /api/payments/facturas/local/{localId}` - Facturas del local (con cobrado y pendiente) ✅ COMPLETADO
+  - Autenticación: `payments.listar`
+- [x] `POST /api/payments/facturas` - Crear factura común o por usuario ✅ COMPLETADO
+  - Autenticación: `payments.procesar`
+- [x] `GET /api/payments/facturas/usuario/{usuarioId}` - Facturas de un usuario y las comunes del local. Lo puede ver el propio usuario, un god o quien tenga `payments.listar` (comprobado en código)
+- [x] `GET /api/payments/facturas/{id}` - Factura por id ✅ COMPLETADO
+  - Autenticación: `payments.listar`
+- Eliminado: `GET /api/payments/usuario/{id}/saldo`. El saldo se obtiene de las facturas.
   
 - [x] `GET /api/users/{id}/balance-history` - Historial de balance ✅ COMPLETADO
   - Response: `[{ date, amount, type: "payment"/"charge", description }, ...]`
