@@ -118,7 +118,9 @@ public class NewsResource {
             Noticia noticia = noticiaService.crearNoticia(
                 dto.getLocalId(),
                 dto.getTitulo(),
+                dto.getSubtitulo(),
                 dto.getContenido(),
+                dto.getPie(),
                 dto.getAutorId(),
                 dto.getImagenUrl()
             );
@@ -147,7 +149,9 @@ public class NewsResource {
             Noticia noticia = noticiaService.actualizarNoticia(
                 id,
                 dto.getTitulo(),
+                dto.getSubtitulo(),
                 dto.getContenido(),
+                dto.getPie(),
                 dto.getImagenUrl(),
                 null
             );
@@ -176,7 +180,7 @@ public class NewsResource {
     @Secure(permissions = {NEWS_EDITAR})
     public Response publicarNoticia(@PathParam("id") Integer id) {
         try {
-            Noticia noticia = noticiaService.actualizarNoticia(id, null, null, null, true);
+            Noticia noticia = noticiaService.actualizarNoticia(id, null, null, null, null, null, true);
             
             if (noticia == null) {
                 return Response.status(Response.Status.NOT_FOUND)

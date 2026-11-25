@@ -35,6 +35,9 @@ public class TurnoMesa {
     @Column(name = "hora_inicio", nullable = false)
     private LocalTime horaInicio;
 
+    @Column(name = "horas_limite_edicion")
+    private Integer horasLimiteEdicion;
+
     public LocalDateTime inicio() {
         return LocalDateTime.of(fecha, horaInicio);
     }
@@ -54,4 +57,7 @@ public class TurnoMesa {
     public void setFecha(LocalDate fecha) { this.fecha = fecha; }
     public LocalTime getHoraInicio() { return horaInicio; }
     public void setHoraInicio(LocalTime horaInicio) { this.horaInicio = horaInicio; }
+
+    public Integer getHorasLimiteEdicion() { return horasLimiteEdicion; }
+    public void setHorasLimiteEdicion(Integer horasLimiteEdicion) { this.horasLimiteEdicion = horasLimiteEdicion; }
 }

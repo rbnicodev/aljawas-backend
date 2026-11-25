@@ -12,7 +12,7 @@ import com.aljawas.backend.mesas.model.PlatoMesa;
 import com.aljawas.backend.mesas.model.ReservaMesa;
 import com.aljawas.backend.mesas.model.ReservaMesaComensal;
 import com.aljawas.backend.mesas.model.TurnoMesa;
-import com.aljawas.backend.payments.model.Pago;
+import com.aljawas.backend.payments.service.FacturaService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
@@ -28,15 +28,15 @@ import java.util.Objects;
 
 /**
  * Reservas de mesa por turno. El turno se bloquea (PESSIMISTIC_WRITE) en cada mutación para que el aforo
- * no pueda sobrepasarse con reservas concurrentes. Todas las reservas de un usuario en un local van al
- * mismo pago pendiente (concepto menus_mesa), que suma el importe de todas ellas.
+ * no pueda sobrepasarse con reservas concurrentes. Todas las reservas de un usuario en un local alimentan
+ * una única factura (concepto menus_mesa) cuyo importe es la suma de sus menús.
  */
 @ApplicationScoped
 public class ReservaMesaService {
 
     public static final String PERMISO_GESTIONAR = "mesas.gestionar";
-    static final String CONCEPTO_PAGO = "menus_mesa";
-    private static final String ESTADO_PENDIENTE = "pendiente";
+    static final String CONCEPTO_FACTURA = "menus_mesa";
+    private static final String DESCRIPCION_FACTURA = "Menús de mesas (turnos)";
 
     @PersistenceContext
     private EntityManager em;
@@ -46,6 +46,9 @@ public class ReservaMesaService {
 
     @Inject
     ParametrosMesaService parametros;
+
+    @Inject
+    FacturaService facturas;
 
     @Transactional
     public ReservaMesaResponse crear(JwtPrincipal principal, Integer turnoId, ReservaMesaRequest req) {
@@ -72,7 +75,7 @@ public class ReservaMesaService {
         em.persist(reserva);
         em.flush();
         guardarComensales(reserva.getId(), req.comensales());
-        enlazarPago(reserva);
+        reserva.setFacturaId(sincronizarFactura(reserva.getLocalId(), reserva.getUsuarioId(), false));
         return respuesta(reserva);
     }
 
@@ -82,16 +85,21 @@ public class ReservaMesaService {
         verificarLocal(principal, reserva.getLocalId());
         TurnoMesa turno = bloquearTurno(reserva.getTurnoId());
         boolean gestor = permisos.tiene(principal, PERMISO_GESTIONAR);
-        verificarAcceso(principal, reserva, turno, gestor, ParametrosMesaService.HORAS_LIMITE_EDICION);
-        verificarPagoPendiente(reserva);
+        ReglasMesa.ModoEdicion modo = verificarAcceso(principal, reserva, turno, gestor, false);
 
         Calculo calculo = calcular(turno, req, reserva.getId());
+        if (modo == ReglasMesa.ModoEdicion.SOLO_AUMENTAR
+                && (calculo.adultos() < reserva.getComensales() || calculo.ninos() < reserva.getNinos())) {
+            throw new MesasException(Response.Status.CONFLICT, "NO_REDUCIR_COMENSALES",
+                "Ya no se pueden quitar comensales; solo añadir");
+        }
         em.createQuery("DELETE FROM ReservaMesaComensal c WHERE c.reservaId = :reservaId")
             .setParameter("reservaId", reserva.getId())
             .executeUpdate();
         aplicar(reserva, calculo);
         guardarComensales(reserva.getId(), req.comensales());
-        enlazarPago(reserva);
+        reserva.setFacturaId(sincronizarFactura(reserva.getLocalId(), reserva.getUsuarioId(),
+            reserva.getFacturaId() != null));
         return respuesta(reserva);
     }
 
@@ -101,17 +109,14 @@ public class ReservaMesaService {
         verificarLocal(principal, reserva.getLocalId());
         TurnoMesa turno = bloquearTurno(reserva.getTurnoId());
         boolean gestor = permisos.tiene(principal, PERMISO_GESTIONAR);
-        verificarAcceso(principal, reserva, turno, gestor, ParametrosMesaService.HORAS_LIMITE_BORRADO);
-        verificarPagoPendiente(reserva);
+        verificarAcceso(principal, reserva, turno, gestor, true);
 
-        Integer pagoId = reserva.getPagoId();
+        boolean teniaFactura = reserva.getFacturaId() != null;
         em.createQuery("DELETE FROM ReservaMesaComensal c WHERE c.reservaId = :reservaId")
             .setParameter("reservaId", reserva.getId())
             .executeUpdate();
         em.remove(reserva);
-        if (pagoId != null) {
-            recalcularPago(pagoId);
-        }
+        sincronizarFactura(turno.getLocalId(), reserva.getUsuarioId(), teniaFactura);
     }
 
     public List<ReservaMesaResponse> misReservas(JwtPrincipal principal, Integer localId) {
@@ -221,87 +226,54 @@ public class ReservaMesaService {
         }
     }
 
-    private void verificarAcceso(JwtPrincipal principal, ReservaMesa reserva, TurnoMesa turno, boolean gestor, String parametroHoras) {
+    /**
+     * Comprueba quién puede tocar la reserva y en qué momento. Borrar exige plazo LIBRE; editar admite
+     * SOLO_AUMENTAR (la validación de no reducir comensales va en {@link #actualizar}). El límite de edición
+     * es el del turno si lo tiene, o el global del local.
+     */
+    private ReglasMesa.ModoEdicion verificarAcceso(JwtPrincipal principal, ReservaMesa reserva, TurnoMesa turno,
+                                                  boolean gestor, boolean borrado) {
         boolean propia = Objects.equals(reserva.getUsuarioId(), principal.getUserId());
         if (!propia && !gestor) {
             throw new MesasException(Response.Status.FORBIDDEN, "RESERVA_NO_PROPIA", "Solo puedes modificar tus propias reservas");
         }
-        if (!gestor) {
-            int horas = parametros.entero(turno.getLocalId(), parametroHoras);
-            if (!ReglasMesa.dentroDePlazo(LocalDateTime.now(), turno.inicio(), horas)) {
-                throw new MesasException(Response.Status.CONFLICT, "FUERA_DE_PLAZO",
-                    "Fuera del plazo permitido (" + horas + " horas antes del turno)");
-            }
+        if (gestor) {
+            return ReglasMesa.ModoEdicion.LIBRE;
         }
-    }
-
-    private void verificarPagoPendiente(ReservaMesa reserva) {
-        if (reserva.getPagoId() == null) {
-            return;
+        Integer localId = turno.getLocalId();
+        int horasBorrado = parametros.entero(localId, ParametrosMesaService.HORAS_LIMITE_BORRADO);
+        int horasEdicion = turno.getHorasLimiteEdicion() != null
+            ? turno.getHorasLimiteEdicion()
+            : parametros.entero(localId, ParametrosMesaService.HORAS_LIMITE_EDICION);
+        ReglasMesa.ModoEdicion modo = ReglasMesa.modoEdicion(LocalDateTime.now(), turno.inicio(), horasBorrado, horasEdicion);
+        if (borrado && modo != ReglasMesa.ModoEdicion.LIBRE) {
+            throw new MesasException(Response.Status.CONFLICT, "FUERA_DE_PLAZO",
+                "Fuera del plazo para borrar (" + horasBorrado + " horas antes del turno)");
         }
-        Pago pago = em.find(Pago.class, reserva.getPagoId());
-        if (pago != null && !ESTADO_PENDIENTE.equals(pago.getEstado())) {
-            throw new MesasException(Response.Status.CONFLICT, "PAGO_REALIZADO",
-                "La reserva ya está incluida en un pago realizado y no puede modificarse");
+        if (modo == ReglasMesa.ModoEdicion.CERRADA) {
+            throw new MesasException(Response.Status.CONFLICT, "FUERA_DE_PLAZO",
+                "Fuera del plazo para modificar (" + horasEdicion + " horas antes del turno)");
         }
-    }
-
-    /**
-     * Enlaza la reserva con el pago pendiente del usuario (creándolo si hace falta) y recalcula su importe.
-     */
-    private void enlazarPago(ReservaMesa reserva) {
-        if (reserva.getPagoId() == null && reserva.getPrecioTotal().signum() > 0) {
-            Pago pago = pagoPendiente(reserva.getUsuarioId(), reserva.getLocalId());
-            if (pago == null) {
-                pago = new Pago(reserva.getUsuarioId(), reserva.getLocalId(), reserva.getPrecioTotal());
-                pago.setEstado(ESTADO_PENDIENTE);
-                pago.setConcepto(CONCEPTO_PAGO);
-                pago.setDescripcion("Menús de mesas (turnos)");
-                em.persist(pago);
-                em.flush();
-            }
-            reserva.setPagoId(pago.getId());
-        }
-        if (reserva.getPagoId() != null) {
-            recalcularPago(reserva.getPagoId());
-        }
+        return modo;
     }
 
     /**
-     * Recalcula el importe del pago como suma de sus reservas. Si ya no quedan importes, elimina el pago
-     * (la restricción de la BBDD exige monto > 0 y los pagos pendientes vacíos no tienen sentido).
+     * Mantiene la factura de menús del usuario en el local con la suma de sus reservas. Devuelve su id, o null
+     * si no hay importe que facturar y nunca hubo factura. Si la factura ya tiene cobros por encima del nuevo
+     * importe, {@link FacturaService#fijarImporte} lo rechaza.
      */
-    private void recalcularPago(Integer pagoId) {
+    private Integer sincronizarFactura(Integer localId, Integer usuarioId, boolean tieneFactura) {
         em.flush();
-        Pago pago = em.find(Pago.class, pagoId);
-        if (pago == null) {
-            return;
-        }
-        List<ReservaMesa> reservas = em.createQuery("SELECT r FROM ReservaMesa r WHERE r.pagoId = :pagoId", ReservaMesa.class)
-            .setParameter("pagoId", pagoId)
-            .getResultList();
-        BigDecimal total = reservas.stream()
-            .map(ReservaMesa::getPrecioTotal)
-            .reduce(BigDecimal.ZERO, BigDecimal::add);
-        if (total.signum() > 0) {
-            pago.setMonto(total);
-            return;
-        }
-        reservas.forEach(r -> r.setPagoId(null));
-        em.flush();
-        em.remove(pago);
-    }
-
-    private Pago pagoPendiente(Integer usuarioId, Integer localId) {
-        List<Pago> pagos = em.createQuery(
-                "SELECT p FROM Pago p WHERE p.usuarioId = :usuarioId AND p.localId = :localId "
-                    + "AND p.concepto = :concepto AND p.estado = :estado", Pago.class)
-            .setParameter("usuarioId", usuarioId)
+        BigDecimal total = em.createQuery(
+                "SELECT COALESCE(SUM(r.precioTotal), 0) FROM ReservaMesa r WHERE r.localId = :localId AND r.usuarioId = :usuarioId",
+                BigDecimal.class)
             .setParameter("localId", localId)
-            .setParameter("concepto", CONCEPTO_PAGO)
-            .setParameter("estado", ESTADO_PENDIENTE)
-            .getResultList();
-        return pagos.isEmpty() ? null : pagos.get(0);
+            .setParameter("usuarioId", usuarioId)
+            .getSingleResult();
+        if (total.signum() > 0 || tieneFactura) {
+            return facturas.fijarImporte(localId, usuarioId, CONCEPTO_FACTURA, DESCRIPCION_FACTURA, total).getId();
+        }
+        return null;
     }
 
     /** Suma de adultos y niños ya reservados en el turno, excluyendo {@code excluirReservaId}. */
@@ -374,7 +346,7 @@ public class ReservaMesaService {
             .map(c -> new ComensalMesaResponse(c.getOrden(), c.getEntrantePlatoId(), c.getPrincipalPlatoId(), c.getPostrePlatoId()))
             .toList();
         return new ReservaMesaResponse(reserva.getId(), reserva.getLocalId(), reserva.getTurnoId(), reserva.getUsuarioId(),
-            reserva.getComensales(), reserva.getNinos(), reserva.getPrecioTotal(), reserva.getPagoId(), detalle);
+            reserva.getComensales(), reserva.getNinos(), reserva.getPrecioTotal(), reserva.getFacturaId(), detalle);
     }
 
     private record Calculo(int adultos, int ninos, BigDecimal precio) {}

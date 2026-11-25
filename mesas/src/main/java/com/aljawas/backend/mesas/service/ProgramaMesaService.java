@@ -119,6 +119,16 @@ public class ProgramaMesaService {
     }
 
     @Transactional
+    public TurnoMesa actualizarLimiteEdicion(Integer turnoId, Integer horas) {
+        if (horas != null && horas < 0) {
+            throw new MesasException(Response.Status.BAD_REQUEST, "DATOS_INVALIDOS", "Las horas de límite no pueden ser negativas");
+        }
+        TurnoMesa turno = turno(turnoId);
+        turno.setHorasLimiteEdicion(horas);
+        return turno;
+    }
+
+    @Transactional
     public MenuMesa actualizarPreciosMenu(Integer turnoId, BigDecimal precioAdulto, BigDecimal precioNino) {
         if (precioAdulto == null || precioNino == null || precioAdulto.signum() < 0 || precioNino.signum() < 0) {
             throw new MesasException(Response.Status.BAD_REQUEST, "DATOS_INVALIDOS",

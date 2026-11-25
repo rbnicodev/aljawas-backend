@@ -1,194 +1,181 @@
 package com.aljawas.backend.payments;
 
-import com.aljawas.backend.payments.service.PagoService;
-import com.aljawas.backend.payments.dto.PagoResponseDto;
-import com.aljawas.backend.payments.dto.CreatePagoDto;
-import com.aljawas.backend.payments.model.Pago;
-import com.aljawas.backend.users.dto.ApiResponse;
 import com.aljawas.backend.auth.annotation.Secure;
-import static com.aljawas.backend.auth.annotation.Permisos.*;
+import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
+import com.aljawas.backend.payments.dto.CreateFacturaDto;
+import com.aljawas.backend.payments.dto.CreatePagoDto;
+import com.aljawas.backend.payments.dto.FacturaResponseDto;
+import com.aljawas.backend.payments.dto.PagoResponseDto;
+import com.aljawas.backend.payments.model.Factura;
+import com.aljawas.backend.payments.model.Pago;
+import com.aljawas.backend.payments.service.FacturaService;
+import com.aljawas.backend.payments.service.PagoService;
+import com.aljawas.backend.payments.service.PaymentsException;
+import com.aljawas.backend.users.dto.ApiResponse;
 import jakarta.inject.Inject;
-import jakarta.ws.rs.*;
+import jakarta.validation.Valid;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.SecurityContext;
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Path("/api/payments")
+@Produces(MediaType.APPLICATION_JSON)
+@Consumes(MediaType.APPLICATION_JSON)
 public class PaymentsResource {
-    
+
+    private static final String LISTAR = "payments.listar";
+    private static final String PROCESAR = "payments.procesar";
+
     @Inject
-    private PagoService pagoService;
-    
+    PagoService pagos;
+
+    @Inject
+    FacturaService facturas;
+
     @Context
-    private SecurityContext securityContext;
-    
-    /**
-     * GET /api/payments - Listar todos los pagos
-     */
-    @GET
-    @Produces(MediaType.APPLICATION_JSON)
-    @Secure(permissions = {PAYMENTS_LISTAR})
-    public Response listarPagos() {
-        try {
-            List<Pago> pagos = pagoService.obtenerTodos();
-            List<PagoResponseDto> dtos = pagos.stream()
-                .map(pagoService::convertirADto)
-                .collect(Collectors.toList());
-            
-            return Response.ok(ApiResponse.success(dtos, "Pagos obtenidos exitosamente")).build();
-        } catch (Exception e) {
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                .entity(ApiResponse.error("INTERNAL_ERROR", "Error al obtener pagos: " + e.getMessage()))
-                .build();
-        }
-    }
-    
-    /**
-     * GET /api/payments/{id} - Obtener un pago específico
-     */
-    @GET
-    @Path("/{id}")
-    @Produces(MediaType.APPLICATION_JSON)
-    @Secure(permissions = {PAYMENTS_LISTAR})
-    public Response obtenerPago(@PathParam("id") Integer id) {
-        try {
-            Pago pago = pagoService.obtenerPorId(id).orElse(null);
-            if (pago == null) {
-                return Response.status(Response.Status.NOT_FOUND)
-                    .entity(ApiResponse.error("NOT_FOUND", "Pago no encontrado"))
-                    .build();
-            }
-            
-            PagoResponseDto dto = pagoService.convertirADto(pago);
-            return Response.ok(ApiResponse.success(dto, "Pago obtenido exitosamente")).build();
-        } catch (Exception e) {
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                .entity(ApiResponse.error("INTERNAL_ERROR", "Error al obtener pago: " + e.getMessage()))
-                .build();
-        }
-    }
-    
-    /**
-     * GET /api/payments/usuario/{usuarioId} - Obtener historial de pagos de un usuario
-     */
-    @GET
-    @Path("/usuario/{usuarioId}")
-    @Produces(MediaType.APPLICATION_JSON)
-    @Secure(permissions = {PAYMENTS_LISTAR})
-    public Response obtenerPagosUsuario(@PathParam("usuarioId") Integer usuarioId) {
-        try {
-            List<Pago> pagos = pagoService.obtenerPorUsuario(usuarioId);
-            List<PagoResponseDto> dtos = pagos.stream()
-                .map(pagoService::convertirADto)
-                .collect(Collectors.toList());
-            
-            return Response.ok(ApiResponse.success(dtos, "Pagos del usuario obtenidos exitosamente")).build();
-        } catch (Exception e) {
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                .entity(ApiResponse.error("INTERNAL_ERROR", "Error al obtener pagos: " + e.getMessage()))
-                .build();
-        }
-    }
-    
-    /**
-     * GET /api/payments/usuario/{usuarioId}/saldo - Obtener saldo total del usuario
-     */
-    @GET
-    @Path("/usuario/{usuarioId}/saldo")
-    @Produces(MediaType.APPLICATION_JSON)
-    @Secure(permissions = {PAYMENTS_LISTAR})
-    public Response obtenerSaldoUsuario(@PathParam("usuarioId") Integer usuarioId) {
-        try {
-            BigDecimal saldo = pagoService.obtenerSaldoUsuario(usuarioId);
-            
-            var balanceData = new Object() {
-                public Integer userId = usuarioId;
-                public BigDecimal balance = saldo;
-                public String currency = "EUR";
-                public LocalDateTime lastUpdated = LocalDateTime.now();
-            };
-            
-            return Response.ok(ApiResponse.success(balanceData, "Saldo obtenido exitosamente")).build();
-        } catch (Exception e) {
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                .entity(ApiResponse.error("INTERNAL_ERROR", "Error al obtener saldo: " + e.getMessage()))
-                .build();
-        }
-    }
-    
-    /**
-     * GET /api/payments/local/{localId} - Obtener pagos de un local
-     */
-    @GET
-    @Path("/local/{localId}")
-    @Produces(MediaType.APPLICATION_JSON)
-    @Secure(permissions = {PAYMENTS_LISTAR})
-    public Response obtenerPagosLocal(@PathParam("localId") Integer localId) {
-        try {
-            List<Pago> pagos = pagoService.obtenerPorLocal(localId);
-            List<PagoResponseDto> dtos = pagos.stream()
-                .map(pagoService::convertirADto)
-                .collect(Collectors.toList());
-            
-            return Response.ok(ApiResponse.success(dtos, "Pagos del local obtenidos exitosamente")).build();
-        } catch (Exception e) {
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                .entity(ApiResponse.error("INTERNAL_ERROR", "Error al obtener pagos: " + e.getMessage()))
-                .build();
-        }
-    }
-    
-    /**
-     * POST /api/payments - Crear un nuevo pago
-     */
-    @POST
-    @Consumes(MediaType.APPLICATION_JSON)
-    @Produces(MediaType.APPLICATION_JSON)
-    @Secure(permissions = {PAYMENTS_PROCESAR})
-    public Response crearPago(CreatePagoDto dto) {
-        try {
-            if (dto.getUsuarioId() == null || dto.getLocalId() == null || dto.getMonto() == null) {
-                return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(ApiResponse.error("INVALID_REQUEST", "usuarioId, localId y monto son obligatorios"))
-                    .build();
-            }
-            
-            if (dto.getMonto().signum() <= 0) {
-                return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(ApiResponse.error("INVALID_AMOUNT", "El monto debe ser mayor a 0"))
-                    .build();
-            }
-            
-            Pago pago = pagoService.crearPago(
-                dto.getUsuarioId(),
-                dto.getLocalId(),
-                dto.getMonto(),
-                dto.getDescripcion(),
-                dto.getMetodoPago(),
-                dto.getReferencia()
-            );
-            
-            PagoResponseDto responseDto = pagoService.convertirADto(pago);
-            return Response.status(Response.Status.CREATED)
-                .entity(ApiResponse.success(responseDto, "Pago registrado exitosamente"))
-                .build();
-        } catch (Exception e) {
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                .entity(ApiResponse.error("INTERNAL_ERROR", "Error al crear pago: " + e.getMessage()))
-                .build();
-        }
-    }
-    
+    SecurityContext securityContext;
+
     @GET
     @Path("/health")
-    @Produces(MediaType.APPLICATION_JSON)
-    public String health() {
-        return "{\"status\":\"healthy\"}";
+    public Response health() {
+        return Response.ok(ApiResponse.success("OK", "Payments module is running")).build();
+    }
+
+    @GET
+    @Secure(permissions = {LISTAR})
+    public Response listarPagos(@QueryParam("localId") Integer localId) {
+        JwtPrincipal p = principal();
+        List<PagoResponseDto> data = pagos.obtenerPorLocal(localDe(p, localId)).stream()
+            .map(PagoResponseDto::from).toList();
+        return ok(data, "Cobros del local");
+    }
+
+    @GET
+    @Path("/{id}")
+    @Secure(permissions = {LISTAR})
+    public Response obtenerPago(@PathParam("id") Integer id) {
+        JwtPrincipal p = principal();
+        Pago pago = pagos.obtenerPorId(id).orElseThrow(() -> noEncontrado("Cobro"));
+        verificarLocal(p, pago.getLocalId());
+        return ok(PagoResponseDto.from(pago), "Cobro");
+    }
+
+    @GET
+    @Path("/usuario/{id}")
+    @Secure(permissions = {LISTAR})
+    public Response pagosDeUsuario(@PathParam("id") Integer usuarioId) {
+        JwtPrincipal p = principal();
+        List<PagoResponseDto> data = pagos.obtenerPorUsuario(usuarioId).stream()
+            .filter(pago -> pago.getLocalId().equals(p.getLocalId()) || Boolean.TRUE.equals(p.isGod()))
+            .map(PagoResponseDto::from).toList();
+        return ok(data, "Cobros del usuario");
+    }
+
+    @POST
+    @Secure(permissions = {PROCESAR})
+    public Response registrarPago(@Valid CreatePagoDto req) {
+        JwtPrincipal p = principal();
+        verificarLocal(p, req.localId());
+        Pago pago = pagos.registrar(req.usuarioId(), req.localId(), req.monto(), req.facturaId(),
+            req.descripcion(), req.metodoPago(), req.referencia());
+        return created(PagoResponseDto.from(pago), "Cobro registrado");
+    }
+
+    @GET
+    @Path("/facturas/local/{localId}")
+    @Secure(permissions = {LISTAR})
+    public Response facturasDeLocal(@PathParam("localId") Integer localId) {
+        JwtPrincipal p = principal();
+        verificarLocal(p, localId);
+        return ok(convertir(facturas.obtenerPorLocal(localId)), "Facturas del local");
+    }
+
+    /** Facturas de un usuario y las comunes de su local. Solo el propio usuario, un god o quien tenga payments.listar. */
+    @GET
+    @Path("/facturas/usuario/{usuarioId}")
+    @Secure
+    public Response facturasDeUsuario(@PathParam("usuarioId") Integer usuarioId, @QueryParam("localId") Integer localId) {
+        JwtPrincipal p = principal();
+        if (!puedeVer(p, usuarioId)) {
+            throw new PaymentsException(Response.Status.FORBIDDEN, "PERMISO_DENEGADO",
+                "No tienes permiso para ver las facturas de este usuario");
+        }
+        return ok(convertir(facturas.obtenerPorUsuario(localDe(p, localId), usuarioId)), "Facturas del usuario");
+    }
+
+    @GET
+    @Path("/facturas/{id}")
+    @Secure(permissions = {LISTAR})
+    public Response obtenerFactura(@PathParam("id") Integer id) {
+        JwtPrincipal p = principal();
+        Factura factura = facturas.obtenerPorId(id).orElseThrow(() -> noEncontrado("Factura"));
+        verificarLocal(p, factura.getLocalId());
+        return ok(convertir(List.of(factura)).get(0), "Factura");
+    }
+
+    @POST
+    @Path("/facturas")
+    @Secure(permissions = {PROCESAR})
+    public Response crearFactura(@Valid CreateFacturaDto req) {
+        JwtPrincipal p = principal();
+        verificarLocal(p, req.localId());
+        Factura factura = facturas.crear(req.localId(), req.usuarioId(), req.concepto(), req.descripcion(), req.importe());
+        return created(convertir(List.of(factura)).get(0), "Factura creada");
+    }
+
+    private List<FacturaResponseDto> convertir(List<Factura> lista) {
+        return facturas.convertirADtos(lista);
+    }
+
+    private JwtPrincipal principal() {
+        return (JwtPrincipal) securityContext.getUserPrincipal();
+    }
+
+    private boolean puedeVer(JwtPrincipal p, Integer usuarioId) {
+        return Boolean.TRUE.equals(p.isGod())
+            || usuarioId.equals(p.getUserId())
+            || securityContext.isUserInRole(LISTAR);
+    }
+
+    /** Un usuario no god opera siempre sobre su local; el god debe indicar el localId. */
+    private Integer localDe(JwtPrincipal p, Integer localIdSolicitado) {
+        if (Boolean.TRUE.equals(p.isGod())) {
+            if (localIdSolicitado == null) {
+                throw new PaymentsException(Response.Status.BAD_REQUEST, "LOCAL_REQUERIDO",
+                    "El usuario god debe indicar localId");
+            }
+            return localIdSolicitado;
+        }
+        if (localIdSolicitado != null) {
+            verificarLocal(p, localIdSolicitado);
+        }
+        return p.getLocalId();
+    }
+
+    private void verificarLocal(JwtPrincipal p, Integer localIdRecurso) {
+        if (!Boolean.TRUE.equals(p.isGod()) && !localIdRecurso.equals(p.getLocalId())) {
+            throw noEncontrado("Recurso");
+        }
+    }
+
+    private PaymentsException noEncontrado(String recurso) {
+        return new PaymentsException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", recurso + " no encontrado");
+    }
+
+    private Response ok(Object data, String mensaje) {
+        return Response.ok(ApiResponse.success(data, mensaje)).build();
+    }
+
+    private Response created(Object data, String mensaje) {
+        return Response.status(Response.Status.CREATED).entity(ApiResponse.success(data, mensaje)).build();
     }
 }

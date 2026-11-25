@@ -21,8 +21,8 @@ public class ReservaMesa {
     @Column(name = "usuario_id", nullable = false)
     private Integer usuarioId;
 
-    @Column(name = "pago_id")
-    private Integer pagoId;
+    @Column(name = "factura_id")
+    private Integer facturaId;
 
     @Column(name = "comensales", nullable = false)
     private Integer comensales;
@@ -57,8 +57,8 @@ public class ReservaMesa {
     public void setTurnoId(Integer turnoId) { this.turnoId = turnoId; }
     public Integer getUsuarioId() { return usuarioId; }
     public void setUsuarioId(Integer usuarioId) { this.usuarioId = usuarioId; }
-    public Integer getPagoId() { return pagoId; }
-    public void setPagoId(Integer pagoId) { this.pagoId = pagoId; }
+    public Integer getFacturaId() { return facturaId; }
+    public void setFacturaId(Integer facturaId) { this.facturaId = facturaId; }
     public Integer getComensales() { return comensales; }
     public void setComensales(Integer comensales) { this.comensales = comensales; }
     public Integer getNinos() { return ninos; }

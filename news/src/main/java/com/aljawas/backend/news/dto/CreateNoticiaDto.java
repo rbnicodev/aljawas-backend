@@ -11,8 +11,12 @@ public class CreateNoticiaDto {
     @NotBlank(message = "titulo es obligatorio")
     private String titulo;
     
+    private String subtitulo;
+
     @NotBlank(message = "contenido es obligatorio")
     private String contenido;
+
+    private String pie;
     
     @NotNull(message = "autor_id es obligatorio")
     private Integer autorId;
@@ -37,8 +41,14 @@ public class CreateNoticiaDto {
     public String getTitulo() { return titulo; }
     public void setTitulo(String titulo) { this.titulo = titulo; }
     
+    public String getSubtitulo() { return subtitulo; }
+    public void setSubtitulo(String subtitulo) { this.subtitulo = subtitulo; }
+
     public String getContenido() { return contenido; }
     public void setContenido(String contenido) { this.contenido = contenido; }
+
+    public String getPie() { return pie; }
+    public void setPie(String pie) { this.pie = pie; }
     
     public Integer getAutorId() { return autorId; }
     public void setAutorId(Integer autorId) { this.autorId = autorId; }

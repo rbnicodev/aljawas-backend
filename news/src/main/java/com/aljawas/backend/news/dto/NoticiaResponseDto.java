@@ -9,7 +9,9 @@ public class NoticiaResponseDto {
     private Integer id;
     private Integer localId;
     private String titulo;
+    private String subtitulo;
     private String contenido;
+    private String pie;
     private Integer autorId;
     private String imagenUrl;
     private Boolean publicada;
@@ -21,14 +23,16 @@ public class NoticiaResponseDto {
     public NoticiaResponseDto() {}
     
     // Constructor completo
-    public NoticiaResponseDto(Integer id, Integer localId, String titulo, String contenido, 
-                              Integer autorId, String imagenUrl, Boolean publicada, 
-                              LocalDateTime fechaPublicacion, LocalDateTime fechaCreacion, 
+    public NoticiaResponseDto(Integer id, Integer localId, String titulo, String subtitulo, String contenido,
+                              String pie, Integer autorId, String imagenUrl, Boolean publicada,
+                              LocalDateTime fechaPublicacion, LocalDateTime fechaCreacion,
                               LocalDateTime fechaActualizacion) {
         this.id = id;
         this.localId = localId;
         this.titulo = titulo;
+        this.subtitulo = subtitulo;
         this.contenido = contenido;
+        this.pie = pie;
         this.autorId = autorId;
         this.imagenUrl = imagenUrl;
         this.publicada = publicada;
@@ -47,8 +51,14 @@ public class NoticiaResponseDto {
     public String getTitulo() { return titulo; }
     public void setTitulo(String titulo) { this.titulo = titulo; }
     
+    public String getSubtitulo() { return subtitulo; }
+    public void setSubtitulo(String subtitulo) { this.subtitulo = subtitulo; }
+
     public String getContenido() { return contenido; }
     public void setContenido(String contenido) { this.contenido = contenido; }
+
+    public String getPie() { return pie; }
+    public void setPie(String pie) { this.pie = pie; }
     
     public Integer getAutorId() { return autorId; }
     public void setAutorId(Integer autorId) { this.autorId = autorId; }

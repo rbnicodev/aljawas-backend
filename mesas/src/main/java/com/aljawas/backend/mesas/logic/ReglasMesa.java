@@ -33,4 +33,21 @@ public final class ReglasMesa {
     public static boolean dentroDePlazo(LocalDateTime ahora, LocalDateTime inicioTurno, int horasLimite) {
         return ahora.isBefore(inicioTurno.minusHours(horasLimite));
     }
+
+    /**
+     * Qué se puede hacer con una reserva según el momento. LIBRE: crear, aumentar y reducir/borrar.
+     * SOLO_AUMENTAR: pasado el límite de borrado, solo se pueden añadir comensales. CERRADA: pasado el límite de edición.
+     */
+    public enum ModoEdicion { LIBRE, SOLO_AUMENTAR, CERRADA }
+
+    public static ModoEdicion modoEdicion(LocalDateTime ahora, LocalDateTime inicioTurno,
+                                          int horasLimiteBorrado, int horasLimiteEdicion) {
+        if (dentroDePlazo(ahora, inicioTurno, horasLimiteBorrado)) {
+            return ModoEdicion.LIBRE;
+        }
+        if (dentroDePlazo(ahora, inicioTurno, horasLimiteEdicion)) {
+            return ModoEdicion.SOLO_AUMENTAR;
+        }
+        return ModoEdicion.CERRADA;
+    }
 }

@@ -11,6 +11,6 @@ public record ReservaMesaResponse(
     Integer comensales,
     Integer ninos,
     BigDecimal precioTotal,
-    Integer pagoId,
+    Integer facturaId,
     List<ComensalMesaResponse> detalle
 ) {}

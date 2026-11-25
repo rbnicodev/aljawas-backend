@@ -5,6 +5,7 @@ import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
 import com.aljawas.backend.mesas.dto.DisponibilidadTurnoResponse;
 import com.aljawas.backend.mesas.dto.PlantillaTurnoRequest;
 import com.aljawas.backend.mesas.dto.PlantillaTurnoResponse;
+import com.aljawas.backend.mesas.dto.LimiteEdicionTurnoRequest;
 import com.aljawas.backend.mesas.dto.MenuMesaResponse;
 import com.aljawas.backend.mesas.dto.PlatoMesaRequest;
 import com.aljawas.backend.mesas.dto.PlatoMesaResponse;
@@ -155,6 +156,17 @@ public class MesasResource {
     }
 
     /** Precio por menú de adulto y de niño del turno (el precio es por menú, no por plato). */
+    /** Horas antes del inicio del turno hasta las que se puede editar (null = global del local). */
+    @PUT
+    @Path("/turnos/{id}/limite-edicion")
+    public Response actualizarLimiteEdicion(@PathParam("id") Integer id, @Valid LimiteEdicionTurnoRequest req) {
+        JwtPrincipal p = principal();
+        permisos.requerir(p, GESTIONAR);
+        verificarLocal(p, turnoAccesible(p, id).getLocalId());
+        var turno = programas.actualizarLimiteEdicion(id, req.horasLimiteEdicion());
+        return ok(TurnoMesaResponse.from(turno), "Límite de edición del turno actualizado");
+    }
+
     @PUT
     @Path("/turnos/{id}/menu/precios")
     public Response actualizarPrecios(@PathParam("id") Integer id, @Valid PrecioMenuTurnoRequest req) {
