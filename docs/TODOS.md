@@ -128,6 +128,7 @@ Endpoints para gestión de menús:
 Dos conceptos separados (migración V18):
 - **Factura** (`facturas`): obligación de pago. `usuario_id` NULL = común del local (p. ej. mensualidades). Con `usuario_id` = por usuario (p. ej. menús de mesa, `concepto = menus_mesa`).
 - **Cobro** (`pagos`): hecho de pagar. Puede referenciar una factura (`factura_id`) o ser libre.
+- **Factura histórica** (`historica = true`, V21): cobros de menús anteriores a V18 agrupados en una factura por usuario y local con `concepto = menus_mesa_historico`. Su pendiente es 0. No la modifican las reservas.
 - El estado (pendiente / pagado) se calcula: `pendiente = importe − SUM(cobros)`. No se almacena.
 - Un cobro no puede superar lo pendiente de la factura (bloqueo pesimista). Un cobro sobre una factura de otro usuario se rechaza.
 

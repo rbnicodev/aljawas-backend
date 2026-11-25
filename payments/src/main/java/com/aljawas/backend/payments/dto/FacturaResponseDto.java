@@ -17,6 +17,7 @@ public class FacturaResponseDto {
     private final BigDecimal cobrado;
     private final BigDecimal pendiente;
     private final boolean pagada;
+    private final boolean historica;
     private final LocalDateTime fechaCreacion;
     private final LocalDateTime fechaActualizacion;
 
@@ -31,6 +32,7 @@ public class FacturaResponseDto {
         this.cobrado = cobrado;
         this.pendiente = factura.getImporte().subtract(cobrado).max(BigDecimal.ZERO);
         this.pagada = pendiente.signum() == 0;
+        this.historica = factura.isHistorica();
         this.fechaCreacion = factura.getFechaCreacion();
         this.fechaActualizacion = factura.getFechaActualizacion();
     }
@@ -45,6 +47,7 @@ public class FacturaResponseDto {
     public BigDecimal getCobrado() { return cobrado; }
     public BigDecimal getPendiente() { return pendiente; }
     public boolean isPagada() { return pagada; }
+    public boolean isHistorica() { return historica; }
     public LocalDateTime getFechaCreacion() { return fechaCreacion; }
     public LocalDateTime getFechaActualizacion() { return fechaActualizacion; }
 }

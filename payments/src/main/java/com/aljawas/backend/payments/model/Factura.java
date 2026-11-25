@@ -32,6 +32,9 @@ public class Factura {
     @Column(name = "importe", nullable = false, precision = 10, scale = 2)
     private BigDecimal importe;
 
+    @Column(name = "historica", nullable = false)
+    private boolean historica;
+
     @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private LocalDateTime fechaCreacion;
 
@@ -72,6 +75,8 @@ public class Factura {
     public BigDecimal getImporte() { return importe; }
 
     public void setImporte(BigDecimal importe) { this.importe = importe; }
+
+    public boolean isHistorica() { return historica; }
 
     public LocalDateTime getFechaCreacion() { return fechaCreacion; }
 
