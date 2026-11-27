@@ -6,6 +6,7 @@ import com.aljawas.backend.reservations.dto.CreateReservaDayDto;
 import com.aljawas.backend.reservations.model.ReservaDay;
 import com.aljawas.backend.users.dto.ApiResponse;
 import com.aljawas.backend.auth.annotation.Secure;
+import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
 import static com.aljawas.backend.auth.annotation.Permisos.*;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
@@ -34,7 +35,10 @@ public class ReservaDayResource {
     @Secure(permissions = {RESERVATIONS_LISTAR})
     public Response listarReservas() {
         try {
-            List<ReservaDay> reservas = reservaDayService.obtenerTodas();
+            JwtPrincipal p = principal();
+            List<ReservaDay> reservas = Boolean.TRUE.equals(p.isGod())
+                ? reservaDayService.obtenerTodas()
+                : reservaDayService.obtenerPorLocal(p.getLocalId());
             List<ReservaDayResponseDto> dtos = reservas.stream()
                 .map(reservaDayService::convertirADto)
                 .collect(Collectors.toList());
@@ -57,7 +61,7 @@ public class ReservaDayResource {
     public Response obtenerReserva(@PathParam("id") Integer id) {
         try {
             ReservaDay reserva = reservaDayService.obtenerPorId(id).orElse(null);
-            if (reserva == null) {
+            if (reserva == null || !principal().puedeAccederA(reserva.getLocalId())) {
                 return Response.status(Response.Status.NOT_FOUND)
                     .entity(ApiResponse.error("NOT_FOUND", "Reserva no encontrada"))
                     .build();
@@ -81,7 +85,7 @@ public class ReservaDayResource {
     @Secure(permissions = {RESERVATIONS_LISTAR})
     public Response obtenerReservasUsuario(@PathParam("usuarioId") Integer usuarioId) {
         try {
-            List<ReservaDay> reservas = reservaDayService.obtenerPorUsuario(usuarioId);
+            List<ReservaDay> reservas = delLocalDelToken(reservaDayService.obtenerPorUsuario(usuarioId));
             List<ReservaDayResponseDto> dtos = reservas.stream()
                 .map(reservaDayService::convertirADto)
                 .collect(Collectors.toList());
@@ -103,6 +107,11 @@ public class ReservaDayResource {
     @Secure(permissions = {RESERVATIONS_LISTAR})
     public Response obtenerReservasLocal(@PathParam("localId") Integer localId) {
         try {
+            if (!principal().puedeAccederA(localId)) {
+                return Response.status(Response.Status.NOT_FOUND)
+                    .entity(ApiResponse.error("NOT_FOUND", "Local no encontrado"))
+                    .build();
+            }
             List<ReservaDay> reservas = reservaDayService.obtenerPorLocal(localId);
             List<ReservaDayResponseDto> dtos = reservas.stream()
                 .map(reservaDayService::convertirADto)
@@ -126,7 +135,7 @@ public class ReservaDayResource {
     public Response obtenerReservasPorFecha(@PathParam("fecha") String fecha) {
         try {
             LocalDate fechaReserva = LocalDate.parse(fecha);
-            List<ReservaDay> reservas = reservaDayService.obtenerPorFecha(fechaReserva);
+            List<ReservaDay> reservas = delLocalDelToken(reservaDayService.obtenerPorFecha(fechaReserva));
             List<ReservaDayResponseDto> dtos = reservas.stream()
                 .map(reservaDayService::convertirADto)
                 .collect(Collectors.toList());
@@ -154,6 +163,12 @@ public class ReservaDayResource {
                     .build();
             }
             
+            if (!principal().puedeAccederA(dto.getLocalId())) {
+                return Response.status(Response.Status.NOT_FOUND)
+                    .entity(ApiResponse.error("NOT_FOUND", "Local no encontrado"))
+                    .build();
+            }
+
             if (dto.getFechaReserva().isBefore(LocalDate.now())) {
                 return Response.status(Response.Status.BAD_REQUEST)
                     .entity(ApiResponse.error("INVALID_DATE", "No se pueden crear reservas para fechas pasadas"))
@@ -188,6 +203,11 @@ public class ReservaDayResource {
     @Secure(permissions = {RESERVATIONS_EDITAR})
     public Response actualizarReserva(@PathParam("id") Integer id, CreateReservaDayDto dto) {
         try {
+            if (!reservaDeLocalDelToken(id)) {
+                return Response.status(Response.Status.NOT_FOUND)
+                    .entity(ApiResponse.error("NOT_FOUND", "Reserva no encontrada"))
+                    .build();
+            }
             ReservaDay reserva = reservaDayService.actualizarReserva(
                 id, 
                 dto.getDescripcion(), 
@@ -218,7 +238,8 @@ public class ReservaDayResource {
     @Secure(permissions = {RESERVATIONS_CANCELAR})
     public Response cancelarReserva(@PathParam("id") Integer id, @QueryParam("motivo") String motivo) {
         try {
-            boolean cancelada = reservaDayService.cancelarReserva(id, motivo != null ? motivo : "Sin especificar");
+            boolean cancelada = reservaDeLocalDelToken(id)
+                && reservaDayService.cancelarReserva(id, motivo != null ? motivo : "Sin especificar");
             
             if (!cancelada) {
                 return Response.status(Response.Status.NOT_FOUND)
@@ -239,5 +260,22 @@ public class ReservaDayResource {
     @Produces(MediaType.APPLICATION_JSON)
     public String health() {
         return "{\"status\":\"healthy\"}";
+    }
+
+    private JwtPrincipal principal() {
+        return (JwtPrincipal) securityContext.getUserPrincipal();
+    }
+
+    private List<ReservaDay> delLocalDelToken(List<ReservaDay> reservas) {
+        JwtPrincipal p = principal();
+        return reservas.stream()
+            .filter(r -> p.puedeAccederA(r.getLocalId()))
+            .collect(Collectors.toList());
+    }
+
+    private boolean reservaDeLocalDelToken(Integer id) {
+        return reservaDayService.obtenerPorId(id)
+            .map(r -> principal().puedeAccederA(r.getLocalId()))
+            .orElse(false);
     }
 }

@@ -6,6 +6,7 @@ import com.aljawas.backend.menus.dto.CreateMenuDto;
 import com.aljawas.backend.menus.model.Menu;
 import com.aljawas.backend.users.dto.ApiResponse;
 import com.aljawas.backend.auth.annotation.Secure;
+import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
 import static com.aljawas.backend.auth.annotation.Permisos.*;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
@@ -33,7 +34,10 @@ public class MenusResource {
     @Secure(permissions = {MENUS_LISTAR})
     public Response listarMenus() {
         try {
-            List<Menu> menus = menuService.obtenerTodos();
+            JwtPrincipal p = principal();
+            List<Menu> menus = menuService.obtenerTodos().stream()
+                .filter(m -> p.puedeAccederA(m.getLocalId()))
+                .collect(Collectors.toList());
             List<MenuResponseDto> dtos = menus.stream()
                 .map(menuService::convertirADto)
                 .collect(Collectors.toList());
@@ -56,7 +60,7 @@ public class MenusResource {
     public Response obtenerMenu(@PathParam("id") Integer id) {
         try {
             Menu menu = menuService.obtenerPorId(id).orElse(null);
-            if (menu == null || !menu.getDisponible()) {
+            if (menu == null || !menu.getDisponible() || !principal().puedeAccederA(menu.getLocalId())) {
                 return Response.status(Response.Status.NOT_FOUND)
                     .entity(ApiResponse.error("NOT_FOUND", "Menú no encontrado"))
                     .build();
@@ -80,6 +84,11 @@ public class MenusResource {
     @Secure(permissions = {MENUS_LISTAR})
     public Response obtenerMenusLocal(@PathParam("localId") Integer localId) {
         try {
+            if (!principal().puedeAccederA(localId)) {
+                return Response.status(Response.Status.NOT_FOUND)
+                    .entity(ApiResponse.error("NOT_FOUND", "Local no encontrado"))
+                    .build();
+            }
             List<Menu> menus = menuService.obtenerDisponiblesPorLocal(localId);
             List<MenuResponseDto> dtos = menus.stream()
                 .map(menuService::convertirADto)
@@ -105,6 +114,12 @@ public class MenusResource {
             if (dto.getLocalId() == null || dto.getNombre() == null || dto.getPrecio() == null) {
                 return Response.status(Response.Status.BAD_REQUEST)
                     .entity(ApiResponse.error("INVALID_REQUEST", "localId, nombre y precio son obligatorios"))
+                    .build();
+            }
+
+            if (!principal().puedeAccederA(dto.getLocalId())) {
+                return Response.status(Response.Status.NOT_FOUND)
+                    .entity(ApiResponse.error("NOT_FOUND", "Local no encontrado"))
                     .build();
             }
             
@@ -143,6 +158,11 @@ public class MenusResource {
     @Secure(permissions = {MENUS_EDITAR})
     public Response actualizarMenu(@PathParam("id") Integer id, CreateMenuDto dto) {
         try {
+            if (!menuDeLocalDelToken(id)) {
+                return Response.status(Response.Status.NOT_FOUND)
+                    .entity(ApiResponse.error("NOT_FOUND", "Menú no encontrado"))
+                    .build();
+            }
             Menu menu = menuService.actualizarMenu(
                 id,
                 dto.getNombre(),
@@ -176,7 +196,7 @@ public class MenusResource {
     @Secure(permissions = {MENUS_ELIMINAR})
     public Response eliminarMenu(@PathParam("id") Integer id) {
         try {
-            boolean eliminado = menuService.eliminarMenu(id);
+            boolean eliminado = menuDeLocalDelToken(id) && menuService.eliminarMenu(id);
             
             if (!eliminado) {
                 return Response.status(Response.Status.NOT_FOUND)
@@ -197,5 +217,15 @@ public class MenusResource {
     @Produces(MediaType.APPLICATION_JSON)
     public String health() {
         return "{\"status\":\"healthy\"}";
+    }
+
+    private JwtPrincipal principal() {
+        return (JwtPrincipal) securityContext.getUserPrincipal();
+    }
+
+    private boolean menuDeLocalDelToken(Integer id) {
+        return menuService.obtenerPorId(id)
+            .map(m -> principal().puedeAccederA(m.getLocalId()))
+            .orElse(false);
     }
 }
