@@ -357,13 +357,8 @@ public class OAuthService {
             return oauthToken.usuarioId;
         }
         
-        // Usuario nuevo - crear en BD
-        // TODO: Implementar cuando esté disponible Usuario repository
-        log.warn("Creating new user from {} - requires Usuario repository", proveedor);
-        
-        // Por ahora, retornamos un ID placeholder (1)
-        // En producción, esto debe crear un usuario real
-        return 1;
+        // Sin registro previo no se crea el usuario automáticamente: el acceso queda denegado
+        throw new SecurityException("Usuario no registrado para " + proveedor);
     }
     
     /**

@@ -8,6 +8,7 @@ import com.auth0.jwt.algorithms.Algorithm;
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
@@ -24,6 +25,9 @@ public class JwtService {
     
     @Inject
     PermisosUsuarioService permisosUsuarioService;
+
+    @Inject
+    DatosUsuarioService datosUsuarioService;
 
     @ConfigProperty(name = "aljawas.jwt.key-id", defaultValue = "aljawas-key-1")
     String keyId;
@@ -94,9 +98,8 @@ public class JwtService {
     /**
      * Refresca un JWT usando un refresh token válido
      */
-    public String refrescarJwt(String refreshTokenStr, String dispositivoId, String userAgent, 
-                               String ipAddress, Integer usuarioId, String email, Integer localId, 
-                               Boolean esGod) {
+    @Transactional
+    public String refrescarJwt(String refreshTokenStr, String dispositivoId) {
         RefreshToken refreshToken = RefreshToken.findByToken(refreshTokenStr);
         
         if (refreshToken == null) {
@@ -108,16 +111,35 @@ public class JwtService {
             throw new SecurityException("Refresh token expirado");
         }
         
-        if (!refreshToken.usuarioId.equals(usuarioId)) {
-            throw new SecurityException("Refresh token no pertenece a este usuario");
+        if (!Objects.equals(refreshToken.dispositivoId, dispositivoId)) {
+            throw new SecurityException("Refresh token no pertenece a este dispositivo");
         }
         
-        // Actualizar última actividad
+        DatosUsuarioService.DatosUsuario usuario = datosUsuarioService.datosDe(refreshToken.usuarioId);
+        if (usuario == null || !usuario.activo() || usuario.bloqueado()) {
+            throw new SecurityException("Usuario no disponible");
+        }
+        
         refreshToken.ultimoUsoEn = LocalDateTime.now();
         refreshToken.persist();
         
-        // Generar nuevo JWT
-        return generarJwt(usuarioId, email, localId, esGod, permisosUsuarioService.permisosDe(usuarioId), dispositivoId);
+        return generarJwt(usuario.usuarioId(), usuario.email(), usuario.localId(), usuario.esGod(),
+                permisosUsuarioService.permisosDe(usuario.usuarioId()), dispositivoId);
+    }
+    
+    /**
+     * Cierra la sesión de un dispositivo: revoca sus refresh tokens y termina la sesión activa
+     */
+    @Transactional
+    public void cerrarSesionDispositivo(Integer usuarioId, String dispositivoId) {
+        List<RefreshToken> tokens = RefreshToken.find(
+                "usuarioId = ?1 AND dispositivoId = ?2 AND estActivo = true", usuarioId, dispositivoId).list();
+        tokens.forEach(RefreshToken::revoke);
+        
+        SesionActiva sesion = SesionActiva.findByUsuarioAndDispositivo(usuarioId, dispositivoId);
+        if (sesion != null) {
+            sesion.terminarSesion();
+        }
     }
     
     /**
