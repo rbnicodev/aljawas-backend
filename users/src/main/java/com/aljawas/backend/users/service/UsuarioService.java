@@ -5,6 +5,7 @@ import com.aljawas.backend.shared.security.PasswordHasher;
 import com.aljawas.backend.users.dto.ActualizarUsuarioDto;
 import com.aljawas.backend.users.dto.CrearUsuarioDto;
 import com.aljawas.backend.users.dto.FacturaPagadaDto;
+import com.aljawas.backend.users.dto.PerfilDto;
 import com.aljawas.backend.users.dto.UsuarioResponseDto;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
@@ -242,6 +243,17 @@ public class UsuarioService {
         if (n == 0) {
             throw new UsuarioException(Response.Status.BAD_REQUEST, "LOCAL_INVALIDO", "El local no existe o está inactivo");
         }
+    }
+
+    public List<PerfilDto> listarPerfiles(Integer localId) {
+        @SuppressWarnings("unchecked")
+        List<Object[]> filas = em.createNativeQuery(
+                "SELECT id, nombre, descripcion FROM perfiles WHERE local_id = :localId AND activo = true ORDER BY nombre")
+            .setParameter("localId", localId)
+            .getResultList();
+        return filas.stream()
+            .map(f -> new PerfilDto((Integer) f[0], (String) f[1], (String) f[2]))
+            .toList();
     }
 
     private void validarPerfil(Integer perfilId, Integer localId) {
