@@ -1,5 +1,7 @@
 package com.aljawas.backend.auth.resource;
 
+import com.aljawas.backend.auth.dto.CambiarContrasenaRequest;
+import com.aljawas.backend.auth.dto.LoginPasswordRequest;
 import com.aljawas.backend.auth.dto.LoginResponse;
 import com.aljawas.backend.auth.dto.OAuthCallbackRequest;
 import com.aljawas.backend.auth.dto.RefreshTokenRequest;
@@ -8,7 +10,9 @@ import com.aljawas.backend.auth.service.DatosUsuarioService;
 import com.aljawas.backend.auth.service.DatosUsuarioService.DatosUsuario;
 import com.aljawas.backend.auth.service.JwtService;
 import com.aljawas.backend.auth.service.OAuthService;
+import com.aljawas.backend.auth.service.PasswordAuthService;
 import com.aljawas.backend.auth.service.PermisosUsuarioService;
+import com.aljawas.backend.shared.security.PasswordHasher;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
@@ -41,6 +45,9 @@ public class AuthResource {
 
     @Inject
     DatosUsuarioService datosUsuarioService;
+
+    @Inject
+    PasswordAuthService passwordAuthService;
     
     /**
      * GET /api/auth/oauth/google/login
@@ -240,6 +247,64 @@ public class AuthResource {
                 permisosUsuarioService.permisosDe(usuario.usuarioId()))).build();
     }
     
+    /**
+     * POST /api/auth/login
+     * Login con email y contraseña. Devuelve el mismo formato que los logins OAuth.
+     */
+    @POST
+    @Path("/login")
+    public Response loginPassword(LoginPasswordRequest request, @Context HttpHeaders headers) {
+        if (request == null || request.email == null || request.password == null || request.dispositivoId == null) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(new ErrorResponse("email, password y dispositivo_id requeridos"))
+                    .build();
+        }
+        return passwordAuthService.autenticar(request.email, request.password)
+                .map(usuario -> Response.ok(passwordAuthService.abrirSesion(
+                        usuario,
+                        request.dispositivoId,
+                        headers.getHeaderString("User-Agent"),
+                        ipCliente(headers))).build())
+                .orElseGet(() -> Response.status(Response.Status.UNAUTHORIZED)
+                        .entity(new ErrorResponse("Credenciales incorrectas"))
+                        .build());
+    }
+
+    /**
+     * PUT /api/auth/password
+     * Cambia la contraseña del usuario autenticado. Requiere la contraseña actual.
+     */
+    @PUT
+    @Path("/password")
+    @Secure
+    public Response cambiarContrasena(CambiarContrasenaRequest request, @Context SecurityContext securityContext) {
+        if (request == null || request.passwordActual == null || request.passwordNueva == null) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(new ErrorResponse("password_actual y password_nueva requeridos"))
+                    .build();
+        }
+        if (request.passwordNueva.length() < PasswordHasher.LONGITUD_MINIMA) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(new ErrorResponse("La contraseña debe tener al menos " + PasswordHasher.LONGITUD_MINIMA + " caracteres"))
+                    .build();
+        }
+        JwtPrincipal principal = (JwtPrincipal) securityContext.getUserPrincipal();
+        if (!passwordAuthService.cambiarContrasena(principal.getUserId(), request.passwordActual, request.passwordNueva)) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(new ErrorResponse("La contraseña actual no es correcta"))
+                    .build();
+        }
+        return Response.noContent().build();
+    }
+
+    private String ipCliente(HttpHeaders headers) {
+        String ip = headers.getHeaderString("X-Forwarded-For");
+        if (ip == null) {
+            ip = headers.getHeaderString("X-Real-IP");
+        }
+        return ip == null ? "unknown" : ip;
+    }
+
     // Helper DTOs
     
     static class LoginUrlResponse {
