@@ -447,8 +447,9 @@ Todas las APIs deben seguir este patrón:
 - [x] Filtrar todos los endpoints por el `local_id` del JWT. Un usuario solo debe leer y escribir datos de su local; solo el usuario god puede indicar otro local.
 - [x] `ReservaDayResource` toma `localId` de la ruta o del body sin comprobarlo contra el token. Revisar también usuarios, mesas, noticias, menús y parámetros.
 - [x] Usar `PaymentsResource` (`verificarLocal`/`localDe`) como referencia para el resto de módulos.
-- [ ] Añadir tests de rechazo entre locales en reservas, menús y noticias (los módulos de test necesitan configurar datasource).
-- [ ] Revisar `auth/.../AuthResource.java` y `auth/.../resource/AuthResource.java`, que parecen duplicados.
+- [x] Revisar `auth/.../AuthResource.java` y `auth/.../resource/AuthResource.java`, que parecen duplicados. (No es duplicado funcional: el primero solo expone `/auth/health`.)
+- [x] Tests unitarios de la regla `JwtPrincipal.puedeAccederA` (rechazo entre locales, god, usuario sin local).
+- [ ] Tests de endpoint de rechazo entre locales en reservas, menús, noticias y mesas (turnos, platos, reservas). Requieren datasource de test (H2) en esos módulos.
 
 ---
 
