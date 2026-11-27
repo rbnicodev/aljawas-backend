@@ -60,8 +60,8 @@ public class NewsResource {
         try {
             Noticia noticia = noticiaService.obtenerPorId(id).orElse(null);
             if (noticia == null || !principal().puedeAccederA(noticia.getLocalId())) {
-                return Response.status(Response.Status.FORBIDDEN)
-                    .entity(ApiResponse.error("FORBIDDEN", "Esta noticia no está publicada"))
+                return Response.status(Response.Status.NOT_FOUND)
+                    .entity(ApiResponse.error("NOT_FOUND", "Noticia no encontrada"))
                     .build();
             }
             

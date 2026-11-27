@@ -284,8 +284,8 @@ public class MesasResource {
             return localIdSolicitado;
         }
         if (localIdSolicitado != null && !localIdSolicitado.equals(p.getLocalId())) {
-            throw new MesasException(Response.Status.FORBIDDEN, "LOCAL_DISTINTO",
-                "No puedes operar sobre otro local");
+            throw new MesasException(Response.Status.NOT_FOUND, "NO_ENCONTRADO",
+                "Recurso no encontrado");
         }
         return p.getLocalId();
     }
