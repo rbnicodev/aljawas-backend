@@ -6,6 +6,7 @@ import com.aljawas.backend.news.dto.CreateNoticiaDto;
 import com.aljawas.backend.news.model.Noticia;
 import com.aljawas.backend.users.dto.ApiResponse;
 import com.aljawas.backend.auth.annotation.Secure;
+import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
 import static com.aljawas.backend.auth.annotation.Permisos.*;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
@@ -34,8 +35,9 @@ public class NewsResource {
     public Response listarNoticias() {
         try {
             List<Noticia> noticias = noticiaService.obtenerTodas();
+            JwtPrincipal p = principal();
             List<NoticiaResponseDto> dtos = noticias.stream()
-                .filter(n -> n.getPublicada())
+                .filter(n -> n.getPublicada() && p.puedeAccederA(n.getLocalId()))
                 .map(noticiaService::convertirADto)
                 .collect(Collectors.toList());
             
@@ -57,13 +59,7 @@ public class NewsResource {
     public Response obtenerNoticia(@PathParam("id") Integer id) {
         try {
             Noticia noticia = noticiaService.obtenerPorId(id).orElse(null);
-            if (noticia == null) {
-                return Response.status(Response.Status.NOT_FOUND)
-                    .entity(ApiResponse.error("NOT_FOUND", "Noticia no encontrada"))
-                    .build();
-            }
-            
-            if (!noticia.getPublicada()) {
+            if (noticia == null || !principal().puedeAccederA(noticia.getLocalId())) {
                 return Response.status(Response.Status.FORBIDDEN)
                     .entity(ApiResponse.error("FORBIDDEN", "Esta noticia no está publicada"))
                     .build();
@@ -87,6 +83,11 @@ public class NewsResource {
     @Secure(permissions = {NEWS_LISTAR})
     public Response obtenerNoticiasLocal(@PathParam("localId") Integer localId) {
         try {
+            if (!principal().puedeAccederA(localId)) {
+                return Response.status(Response.Status.NOT_FOUND)
+                    .entity(ApiResponse.error("NOT_FOUND", "Local no encontrado"))
+                    .build();
+            }
             List<Noticia> noticias = noticiaService.obtenerPublicadasPorLocal(localId);
             List<NoticiaResponseDto> dtos = noticias.stream()
                 .map(noticiaService::convertirADto)
@@ -112,6 +113,12 @@ public class NewsResource {
             if (dto.getLocalId() == null || dto.getTitulo() == null || dto.getContenido() == null || dto.getAutorId() == null) {
                 return Response.status(Response.Status.BAD_REQUEST)
                     .entity(ApiResponse.error("INVALID_REQUEST", "localId, titulo, contenido y autorId son obligatorios"))
+                    .build();
+            }
+
+            if (!principal().puedeAccederA(dto.getLocalId())) {
+                return Response.status(Response.Status.NOT_FOUND)
+                    .entity(ApiResponse.error("NOT_FOUND", "Local no encontrado"))
                     .build();
             }
             
@@ -146,6 +153,11 @@ public class NewsResource {
     @Secure(permissions = {NEWS_EDITAR})
     public Response actualizarNoticia(@PathParam("id") Integer id, CreateNoticiaDto dto) {
         try {
+            if (!noticiaDeLocalDelToken(id)) {
+                return Response.status(Response.Status.NOT_FOUND)
+                    .entity(ApiResponse.error("NOT_FOUND", "Noticia no encontrada"))
+                    .build();
+            }
             Noticia noticia = noticiaService.actualizarNoticia(
                 id,
                 dto.getTitulo(),
@@ -180,6 +192,11 @@ public class NewsResource {
     @Secure(permissions = {NEWS_EDITAR})
     public Response publicarNoticia(@PathParam("id") Integer id) {
         try {
+            if (!noticiaDeLocalDelToken(id)) {
+                return Response.status(Response.Status.NOT_FOUND)
+                    .entity(ApiResponse.error("NOT_FOUND", "Noticia no encontrada"))
+                    .build();
+            }
             Noticia noticia = noticiaService.actualizarNoticia(id, null, null, null, null, null, true);
             
             if (noticia == null) {
@@ -206,7 +223,7 @@ public class NewsResource {
     @Secure(permissions = {NEWS_ELIMINAR})
     public Response eliminarNoticia(@PathParam("id") Integer id) {
         try {
-            boolean eliminada = noticiaService.eliminarNoticia(id);
+            boolean eliminada = noticiaDeLocalDelToken(id) && noticiaService.eliminarNoticia(id);
             
             if (!eliminada) {
                 return Response.status(Response.Status.NOT_FOUND)
@@ -227,5 +244,15 @@ public class NewsResource {
     @Produces(MediaType.APPLICATION_JSON)
     public String health() {
         return "{\"status\":\"healthy\"}";
+    }
+
+    private JwtPrincipal principal() {
+        return (JwtPrincipal) securityContext.getUserPrincipal();
+    }
+
+    private boolean noticiaDeLocalDelToken(Integer id) {
+        return noticiaService.obtenerPorId(id)
+            .map(n -> principal().puedeAccederA(n.getLocalId()))
+            .orElse(false);
     }
 }

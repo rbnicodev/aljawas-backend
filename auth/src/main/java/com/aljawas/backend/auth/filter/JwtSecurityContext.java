@@ -67,6 +67,12 @@ public class JwtSecurityContext implements SecurityContext {
         public Boolean isGod() {
             return payload.es_god;
         }
+
+        /** El god accede a cualquier local; el resto solo al local de su token. */
+        public boolean puedeAccederA(Integer localId) {
+            return Boolean.TRUE.equals(payload.es_god)
+                || (localId != null && localId.equals(payload.local_id));
+        }
         
         public JwtPayload getPayload() {
             return payload;
