@@ -13,6 +13,7 @@ import jakarta.transaction.Transactional;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @ApplicationScoped
 public class LocalService {
@@ -47,6 +48,7 @@ public class LocalService {
 
         Local local = new Local();
         local.setCodigo(dto.getCodigo());
+        local.setHash(UUID.randomUUID().toString().replace("-", ""));
         aplicarDatos(local, dto);
         em.persist(local);
         parametrosInicializador.inicializarLocal(local.getId());
@@ -76,6 +78,7 @@ public class LocalService {
         LocalResponseDto dto = new LocalResponseDto();
         dto.setId(local.getId());
         dto.setCodigo(local.getCodigo());
+        dto.setHash(local.getHash());
         dto.setNombre(local.getNombre());
         dto.setDescripcion(local.getDescripcion());
         dto.setDireccion(local.getDireccion());
