@@ -23,6 +23,9 @@ public class Usuario {
     @Column(name = "local_id", nullable = false)
     private Integer localId;
     
+    @Column(name = "perfil_id")
+    private Integer perfilId;
+
     @Column(name = "es_god", nullable = false)
     private Boolean esGod = false;
     
@@ -98,6 +101,14 @@ public class Usuario {
         this.localId = localId;
     }
     
+    public Integer getPerfilId() {
+        return perfilId;
+    }
+
+    public void setPerfilId(Integer perfilId) {
+        this.perfilId = perfilId;
+    }
+
     public Boolean getEsGod() {
         return esGod;
     }

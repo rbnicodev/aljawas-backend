@@ -8,6 +8,9 @@ public final class Permisos {
     public static final String AUTH_LOGOUT = "auth.logout";
 
     public static final String USERS_LISTAR = "users.listar";
+    public static final String USERS_CREAR = "users.crear";
+    public static final String USERS_EDITAR = "users.editar";
+    public static final String USERS_ELIMINAR = "users.eliminar";
 
     public static final String RESERVATIONS_LISTAR = "reservations.listar";
     public static final String RESERVATIONS_CREAR = "reservations.crear";
@@ -28,6 +31,7 @@ public final class Permisos {
     public static final String PAYMENTS_PROCESAR = "payments.procesar";
 
     public static final String ADMIN_USUARIOS = "admin.usuarios";
+    public static final String ADMIN_PARAMETROS = "admin.parametros";
 
     private Permisos() {
     }

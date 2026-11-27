@@ -11,12 +11,14 @@ public class UsuarioResponseDto {
     private Boolean esGod;
     private Boolean activo;
     private LocalDateTime fechaCreacion;
+    private Integer perfilId;
     
     // Constructors
     public UsuarioResponseDto() {}
     
     public UsuarioResponseDto(Integer id, String nombre, String email, String fotoUrl, 
-                             Integer localId, Boolean esGod, Boolean activo, LocalDateTime fechaCreacion) {
+                             Integer localId, Boolean esGod, Boolean activo, LocalDateTime fechaCreacion,
+                             Integer perfilId) {
         this.id = id;
         this.nombre = nombre;
         this.email = email;
@@ -25,6 +27,7 @@ public class UsuarioResponseDto {
         this.esGod = esGod;
         this.activo = activo;
         this.fechaCreacion = fechaCreacion;
+        this.perfilId = perfilId;
     }
     
     // Getters and Setters
@@ -76,6 +79,10 @@ public class UsuarioResponseDto {
         this.esGod = esGod;
     }
     
+    public Integer getPerfilId() {
+        return perfilId;
+    }
+
     public Boolean getActivo() {
         return activo;
     }
