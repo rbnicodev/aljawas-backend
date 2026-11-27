@@ -11,6 +11,7 @@ import jakarta.transaction.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Login con email y contraseña, y cambio de contraseña.
@@ -122,12 +123,13 @@ public class PasswordAuthService {
         RefreshToken refreshToken = jwtService.generarRefreshToken(
                 usuario.usuarioId(), dispositivoId, userAgent, ipAddress);
         var datos = datosUsuarioService.datosDe(usuario.usuarioId());
+        Set<String> permisos = permisosUsuarioService.permisosDe(usuario.usuarioId());
         String jwt = jwtService.generarJwt(
                 usuario.usuarioId(),
                 datos.email(),
                 datos.localId(),
                 datos.esGod(),
-                permisosUsuarioService.permisosDe(usuario.usuarioId()),
+                permisos,
                 dispositivoId);
         jwtService.crearSesion(usuario.usuarioId(), dispositivoId, userAgent, ipAddress, jwt);
         return new LoginResponse(
@@ -137,6 +139,7 @@ public class PasswordAuthService {
                 datos.email(),
                 usuario.nombre(),
                 datos.localId(),
-                datos.esGod());
+                datos.esGod(),
+                permisos);
     }
 }

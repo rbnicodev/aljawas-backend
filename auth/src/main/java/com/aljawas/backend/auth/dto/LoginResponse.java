@@ -2,6 +2,8 @@ package com.aljawas.backend.auth.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+import java.util.Set;
+
 public class LoginResponse {
     
     @JsonProperty("access_token")
@@ -31,10 +33,14 @@ public class LoginResponse {
     @JsonProperty("es_god")
     public Boolean esGod;
     
+    @JsonProperty("permisos")
+    public Set<String> permisos;
+    
     public LoginResponse() {}
     
     public LoginResponse(String accessToken, String refreshToken, Integer usuarioId, 
-                        String email, String nombre, Integer localId, Boolean esGod) {
+                        String email, String nombre, Integer localId, Boolean esGod,
+                        Set<String> permisos) {
         this.accessToken = accessToken;
         this.refreshToken = refreshToken;
         this.usuarioId = usuarioId;
@@ -42,5 +48,6 @@ public class LoginResponse {
         this.nombre = nombre;
         this.localId = localId;
         this.esGod = esGod;
+        this.permisos = permisos;
     }
 }

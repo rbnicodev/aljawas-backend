@@ -159,7 +159,8 @@ public class OAuthService {
                     userInfo.email,
                     userInfo.name,
                     datosDe(usuarioId).localId(),
-                    datosDe(usuarioId).esGod()
+                    datosDe(usuarioId).esGod(),
+                    permisosUsuarioService.permisosDe(usuarioId)
             );
             
         } catch (Exception e) {
@@ -261,7 +262,8 @@ public class OAuthService {
                     userInfo.email,
                     userInfo.name,
                     datosDe(usuarioId).localId(),
-                    datosDe(usuarioId).esGod()
+                    datosDe(usuarioId).esGod(),
+                    permisosUsuarioService.permisosDe(usuarioId)
             );
             
         } catch (Exception e) {
@@ -356,7 +358,8 @@ public class OAuthService {
                     userInfo.email,
                     userInfo.fullName,
                     datosDe(usuarioId).localId(),
-                    datosDe(usuarioId).esGod()
+                    datosDe(usuarioId).esGod(),
+                    permisosUsuarioService.permisosDe(usuarioId)
             );
             
         } catch (Exception e) {
