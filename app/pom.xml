@@ -46,6 +46,10 @@
             <artifactId>mesas</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.aljawas.backend</groupId>
+            <artifactId>parametros</artifactId>
+        </dependency>
+        <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-rest-jackson</artifactId>
         </dependency>
