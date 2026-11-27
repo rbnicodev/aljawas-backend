@@ -8,7 +8,12 @@ import java.util.Map;
  */
 public final class ParametrosPorDefecto {
 
-    public static final Map<String, ValorPorDefecto> VALORES = Map.of();
+    public static final Map<String, ValorPorDefecto> VALORES = Map.of(
+        "mesas.aforo_adultos_por_turno", new ValorPorDefecto("40", TipoParametro.INTEGER),
+        "mesas.aforo_ninos_por_turno", new ValorPorDefecto("0", TipoParametro.INTEGER),
+        "mesas.horas_limite_edicion", new ValorPorDefecto("24", TipoParametro.INTEGER),
+        "mesas.horas_limite_borrado", new ValorPorDefecto("24", TipoParametro.INTEGER)
+    );
 
     private ParametrosPorDefecto() {
     }

@@ -33,7 +33,7 @@ class ParametrosServiceTest {
         Map<String, ValorPorDefecto> valores = Map.of(
             "test.aforo", new ValorPorDefecto("40", TipoParametro.INTEGER));
 
-        parametros.inicializar(valores, tooltips("test.aforo", "Aforo por turno"));
+        parametros.inicializarTodosLosLocales(valores, tooltips("test.aforo", "Aforo por turno"));
 
         assertEquals(Optional.of(40), parametros.entero(localId, "test.aforo"));
         assertEquals("Aforo por turno", em.createNativeQuery(
@@ -53,14 +53,29 @@ class ParametrosServiceTest {
         Map<String, ValorPorDefecto> valores = Map.of(
             "test.precio", new ValorPorDefecto("18.50", TipoParametro.DECIMAL));
         Properties tooltips = tooltips("test.precio", "Precio del menú");
-        parametros.inicializar(valores, tooltips);
+        parametros.inicializarLocal(localId, valores, tooltips);
 
         em.createNativeQuery("UPDATE parametros SET valor = '20.00' WHERE local_id = :localId AND clave = 'test.precio'")
             .setParameter("localId", localId)
             .executeUpdate();
-        parametros.inicializar(valores, tooltips);
+        parametros.inicializarLocal(localId, valores, tooltips);
 
         assertEquals(Optional.of(new BigDecimal("20.00")), parametros.decimal(localId, "test.precio"));
+    }
+
+    @Test
+    @Transactional
+    void alDarDeAltaUnLocalCreaSusParametrosYNoAfectaAOtros() {
+        Integer otroLocalId = crearLocal("PARAM-OTRO");
+        Map<String, ValorPorDefecto> valores = Map.of(
+            "test.turnos", new ValorPorDefecto("3", TipoParametro.INTEGER));
+        Properties tooltips = tooltips("test.turnos", "Turnos por día");
+
+        Integer nuevoLocalId = crearLocal("PARAM-NUEVO");
+        parametros.inicializarLocal(nuevoLocalId, valores, tooltips);
+
+        assertEquals(Optional.of(3), parametros.entero(nuevoLocalId, "test.turnos"));
+        assertEquals(Optional.empty(), parametros.entero(otroLocalId, "test.turnos"));
     }
 
     @Test

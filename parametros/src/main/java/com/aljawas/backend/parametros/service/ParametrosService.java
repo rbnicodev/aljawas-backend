@@ -47,20 +47,31 @@ public class ParametrosService {
      * Crea cada parámetro en todos los locales, salvo que ya exista esa fila.
      */
     @Transactional
-    public void inicializar(Map<String, ValorPorDefecto> valores, Properties tooltips) {
-        if (valores.isEmpty()) {
-            return;
-        }
-        List<?> localIds = em.createNativeQuery("SELECT id FROM locales").getResultList();
+    public void inicializarTodosLosLocales(Map<String, ValorPorDefecto> valores, Properties tooltips) {
+        List<Integer> localIds = ((List<?>) em.createNativeQuery("SELECT id FROM locales").getResultList())
+            .stream().map(id -> ((Number) id).intValue()).toList();
+        insertarSiFalta(localIds, valores, tooltips);
+    }
+
+    /**
+     * Crea cada parámetro en un local concreto. Debe ejecutarse en la misma transacción
+     * que el alta del local.
+     */
+    @Transactional
+    public void inicializarLocal(Integer localId, Map<String, ValorPorDefecto> valores, Properties tooltips) {
+        insertarSiFalta(List.of(localId), valores, tooltips);
+    }
+
+    private void insertarSiFalta(List<Integer> localIds, Map<String, ValorPorDefecto> valores, Properties tooltips) {
         for (Map.Entry<String, ValorPorDefecto> entrada : valores.entrySet()) {
             String clave = entrada.getKey();
             ValorPorDefecto defecto = entrada.getValue();
-            for (Object localId : localIds) {
+            for (Integer localId : localIds) {
                 em.createNativeQuery(
                         "INSERT INTO parametros (local_id, clave, valor, tipo, tooltip) " +
                         "VALUES (:localId, :clave, :valor, :tipo, :tooltip) " +
                         "ON CONFLICT (local_id, clave) DO NOTHING")
-                    .setParameter("localId", ((Number) localId).intValue())
+                    .setParameter("localId", localId)
                     .setParameter("clave", clave)
                     .setParameter("valor", defecto.valor())
                     .setParameter("tipo", defecto.tipo().name().toLowerCase(Locale.ROOT))
