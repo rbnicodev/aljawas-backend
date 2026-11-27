@@ -34,9 +34,12 @@ Endpoints para gestión de usuarios:
   - Response: `{ id, name, email, photo?, localId, roles, perfil }`
   - Autenticación: @RequiresRole({USUARIO}) + validar acceso local
   
-- [x] `GET /api/users/{id}/balance` - Obtener saldo usuario (pagos) ✅ COMPLETADO (stub)
-  - Response: `{ userId, balance, currency, lastUpdated }`
-  - Autenticación: @RequiresRole({TESORERO, ADMINISTRADOR, GOD})
+- [x] `GET /api/users/{id}/balance` - Deuda total del usuario ✅ COMPLETADO
+  - Deuda = suma de (importe − cobrado) de sus facturas. Excluye facturas comunes (sin usuario).
+  - Autenticación: `payments.listar`
+- [x] `POST /api/users` - Crear usuario ✅ COMPLETADO (`users.crear`)
+- [x] `PUT /api/users/{id}` - Actualizar usuario ✅ COMPLETADO (`users.editar`)
+- [x] `DELETE /api/users/{id}` - Desactivar usuario (baja lógica; no se puede desactivar a uno mismo) ✅ COMPLETADO (`users.eliminar`)
 
 #### 2. Módulo RESERVAS DE DÍAS
 Endpoints para reservar disponibilidad de días:
@@ -80,11 +83,13 @@ Endpoints para noticias y anuncios:
 Reservas de mesa para comer/cenar por turno (módulo `mesas`, migraciones V12, V13 y V14):
 - [x] `GET/PUT /api/mesas/parametros` - Parámetros por local (aforo adultos/niños, plazos de edición y borrado)
 - [x] `GET/POST /api/mesas/plantillas` - Plantillas de turno (jueves cena, viernes comida…)
+- [x] `PUT/DELETE /api/mesas/plantillas/{id}` - Editar / desactivar plantilla (baja lógica)
 - [x] `GET/POST /api/mesas/programas` - Programas (fiestas) que generan sus turnos desde las plantillas
 - [x] `GET /api/mesas/programas/{id}/turnos` - Turnos de un programa
 - [x] `GET /api/mesas/turnos/{id}/menu` - Menú del turno (precios de adulto y niño + platos)
 - [x] `PUT /api/mesas/turnos/{id}/menu/precios` - Precio del menú de adulto y de niño (por menú, no por plato)
 - [x] `GET/POST /api/mesas/turnos/{id}/menu/platos` - Platos del menú (tipo entrante, principal o postre)
+- [x] `PUT/DELETE /api/mesas/platos/{id}` - Editar / eliminar plato (409 `PLATO_EN_USO` si tiene reservas)
 - [x] `GET /api/mesas/turnos/{id}/disponibilidad` - Aforo ocupado y libre del turno
 - [x] `GET/POST /api/mesas/turnos/{id}/reservas` - Reservas del turno (gestión / crear)
 - [x] `GET /api/mesas/reservas/mias` - Mis reservas del local
@@ -102,6 +107,15 @@ Plazos (por turno, horas antes del inicio):
 - Los gestores (`mesas.gestionar`) no tienen plazos.
 
 Facturación: cada reserva actualiza una factura de menús por usuario y local (`facturas`, `usuario_id` informado). Si ya hay cobros que superan el nuevo importe, la reserva se rechaza (`IMPORTE_INFERIOR_COBRADO`). Por eso una reserva con cobros parciales no se puede borrar.
+
+#### 4b. Módulo PARÁMETROS
+Parámetros por local (tabla `parametros`, sembrados al crear el local desde `ParametrosPorDefecto`):
+- [x] `GET /api/parametros` - Listar parámetros del local (`?localId=` obligatorio para god)  ✅ COMPLETADO
+- [x] `GET /api/parametros/{clave}` - Obtener un parámetro ✅ COMPLETADO
+- [x] `POST /api/parametros` - Crear parámetro ✅ COMPLETADO
+- [x] `PUT /api/parametros/{clave}` - Actualizar valor y tooltip ✅ COMPLETADO
+- Autenticación: `admin.parametros`. Sin DELETE: el sembrado solo corre al crear el local.
+- Utilidad `ParametrosService` (`texto`, `entero`, `booleano`, `decimal`) para leer un parámetro por local en cada módulo.
 
 #### 5. Módulo MENÚS
 Endpoints para gestión de menús:
@@ -147,9 +161,9 @@ Endpoints:
   - Autenticación: `payments.listar`
 - Eliminado: `GET /api/payments/usuario/{id}/saldo`. El saldo se obtiene de las facturas.
   
-- [x] `GET /api/users/{id}/balance-history` - Historial de balance ✅ COMPLETADO
-  - Response: `[{ date, amount, type: "payment"/"charge", description }, ...]`
-  - Autenticación: @RequiresRole({TESORERO, ADMINISTRADOR, GOD})
+- [x] `GET /api/users/{id}/balance-history` - Facturas pagadas del usuario (sin CRUD propio) ✅ COMPLETADO
+  - Facturas con cobrado ≥ importe.
+  - Autenticación: `payments.listar`
 
 ### Estructura de Respuesta Estándar
 

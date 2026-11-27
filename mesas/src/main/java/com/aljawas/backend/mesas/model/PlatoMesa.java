@@ -48,4 +48,7 @@ public class PlatoMesa {
     public String getDescripcion() { return descripcion; }
     public Boolean getDisponible() { return disponible; }
     public void setDisponible(Boolean disponible) { this.disponible = disponible; }
+    public void setTipo(String tipo) { this.tipo = tipo; }
+    public void setNombre(String nombre) { this.nombre = nombre; }
+    public void setDescripcion(String descripcion) { this.descripcion = descripcion; }
 }

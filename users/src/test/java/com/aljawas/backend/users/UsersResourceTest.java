@@ -66,6 +66,19 @@ class UsersResourceTest {
     }
     
     @Test
+    @DisplayName("Endpoints de escritura y balance-history sin autenticación deben retornar 401")
+    void testEscrituraSinAutenticacion() {
+        given().contentType(MediaType.APPLICATION_JSON).body("{}")
+            .when().post("/api/users").then().statusCode(401);
+        given().contentType(MediaType.APPLICATION_JSON).body("{}")
+            .when().put("/api/users/1").then().statusCode(401);
+        given()
+            .when().delete("/api/users/1").then().statusCode(401);
+        given()
+            .when().get("/api/users/1/balance-history").then().statusCode(401);
+    }
+
+    @Test
     @DisplayName("GET /api/users/health debe retornar status healthy")
     void testHealth() {
         given()

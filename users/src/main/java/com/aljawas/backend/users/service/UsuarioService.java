@@ -1,16 +1,25 @@
 package com.aljawas.backend.users.service;
 
 import com.aljawas.backend.users.model.Usuario;
+import com.aljawas.backend.users.dto.ActualizarUsuarioDto;
+import com.aljawas.backend.users.dto.CrearUsuarioDto;
+import com.aljawas.backend.users.dto.FacturaPagadaDto;
 import com.aljawas.backend.users.dto.UsuarioResponseDto;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
+import jakarta.ws.rs.core.Response;
+import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.util.List;
 import java.util.Optional;
 
 @ApplicationScoped
 public class UsuarioService {
+
+    private static final String COBRADO_POR_FACTURA =
+        "SELECT factura_id, SUM(monto) AS cobrado FROM pagos WHERE factura_id IS NOT NULL GROUP BY factura_id";
     
     @PersistenceContext
     private EntityManager em;
@@ -122,6 +131,142 @@ public class UsuarioService {
         return usuario.getId().equals(solicitanteId);
     }
 
+    /**
+     * Alta de usuario por un administrador (o el god). El perfil debe pertenecer al mismo local.
+     */
+    @Transactional
+    public Usuario crearPorAdmin(CrearUsuarioDto dto, Integer localId) {
+        requerirTexto(dto.nombre(), "nombre");
+        requerirTexto(dto.email(), "email");
+        if (dto.perfilId() == null) {
+            throw new UsuarioException(Response.Status.BAD_REQUEST, "PERFIL_REQUERIDO", "Debe indicar un perfil");
+        }
+        validarLocal(localId);
+        validarPerfil(dto.perfilId(), localId);
+        validarUnicidad(dto.nombre(), dto.email(), null);
+
+        Usuario usuario = new Usuario(dto.nombre(), dto.email(), localId);
+        usuario.setFotoUrl(dto.fotoUrl());
+        usuario.setPerfilId(dto.perfilId());
+        em.persist(usuario);
+        return usuario;
+    }
+
+    /**
+     * Edición parcial: los campos null no se modifican. El local no cambia.
+     */
+    @Transactional
+    public Usuario actualizarPorAdmin(Integer id, ActualizarUsuarioDto dto) {
+        Usuario usuario = cargar(id);
+        String nombre = dto.nombre() != null ? dto.nombre() : usuario.getNombre();
+        String email = dto.email() != null ? dto.email() : usuario.getEmail();
+        requerirTexto(nombre, "nombre");
+        requerirTexto(email, "email");
+        validarUnicidad(nombre, email, id);
+
+        if (dto.perfilId() != null) {
+            validarPerfil(dto.perfilId(), usuario.getLocalId());
+            usuario.setPerfilId(dto.perfilId());
+        }
+        usuario.setNombre(nombre);
+        usuario.setEmail(email);
+        if (dto.fotoUrl() != null) {
+            usuario.setFotoUrl(dto.fotoUrl());
+        }
+        if (dto.activo() != null) {
+            usuario.setActivo(dto.activo());
+        }
+        return usuario;
+    }
+
+    /** Baja lógica: el usuario deja de estar activo y se conserva su histórico de facturas y pagos. */
+    @Transactional
+    public void desactivar(Integer id) {
+        cargar(id).setActivo(false);
+    }
+
+    /** Usuario activo o no, lanza 404 si no existe. */
+    public Usuario cargar(Integer id) {
+        return obtenerPorId(id).orElseThrow(() ->
+            new UsuarioException(Response.Status.NOT_FOUND, "NOT_FOUND", "Usuario no encontrado"));
+    }
+
+    /** Deuda pendiente: importes de las facturas del usuario menos lo cobrado por pagos ligados a cada factura. */
+    public BigDecimal deudaPendiente(Integer usuarioId) {
+        Object total = em.createNativeQuery(
+                "SELECT COALESCE(SUM(f.importe - COALESCE(c.cobrado, 0)), 0) FROM facturas f "
+                + "LEFT JOIN (" + COBRADO_POR_FACTURA + ") c ON c.factura_id = f.id "
+                + "WHERE f.usuario_id = :usuarioId")
+            .setParameter("usuarioId", usuarioId)
+            .getSingleResult();
+        return new BigDecimal(total.toString());
+    }
+
+    /** Facturas del usuario ya cubiertas por completo por sus pagos, más recientes primero. */
+    @SuppressWarnings("unchecked")
+    public List<FacturaPagadaDto> facturasPagadas(Integer usuarioId) {
+        List<Object[]> filas = em.createNativeQuery(
+                "SELECT f.id, f.concepto, f.descripcion, f.importe, COALESCE(c.cobrado, 0), f.fecha_creacion "
+                + "FROM facturas f LEFT JOIN (" + COBRADO_POR_FACTURA + ") c ON c.factura_id = f.id "
+                + "WHERE f.usuario_id = :usuarioId AND COALESCE(c.cobrado, 0) >= f.importe "
+                + "ORDER BY f.fecha_creacion DESC")
+            .setParameter("usuarioId", usuarioId)
+            .getResultList();
+        return filas.stream()
+            .map(f -> new FacturaPagadaDto(
+                (Integer) f[0], (String) f[1], (String) f[2], (BigDecimal) f[3], (BigDecimal) f[4],
+                ((Timestamp) f[5]).toLocalDateTime()))
+            .toList();
+    }
+
+    private void requerirTexto(String valor, String campo) {
+        if (valor == null || valor.isBlank()) {
+            throw new UsuarioException(Response.Status.BAD_REQUEST, "CAMPO_REQUERIDO",
+                "El campo " + campo + " es obligatorio");
+        }
+    }
+
+    private void validarLocal(Integer localId) {
+        long n = contar("SELECT COUNT(*) FROM locales WHERE id = :id AND activo = true", "id", localId);
+        if (n == 0) {
+            throw new UsuarioException(Response.Status.BAD_REQUEST, "LOCAL_INVALIDO", "El local no existe o está inactivo");
+        }
+    }
+
+    private void validarPerfil(Integer perfilId, Integer localId) {
+        long n = em.createNativeQuery(
+                "SELECT COUNT(*) FROM perfiles WHERE id = :id AND local_id = :localId AND activo = true")
+            .setParameter("id", perfilId)
+            .setParameter("localId", localId)
+            .getSingleResult() instanceof Number num ? num.longValue() : 0L;
+        if (n == 0) {
+            throw new UsuarioException(Response.Status.BAD_REQUEST, "PERFIL_INVALIDO",
+                "El perfil no existe, está inactivo o pertenece a otro local");
+        }
+    }
+
+    private long contar(String sql, String parametro, Object valor) {
+        Object resultado = em.createNativeQuery(sql).setParameter(parametro, valor).getSingleResult();
+        return resultado instanceof Number num ? num.longValue() : 0L;
+    }
+
+    private void validarUnicidad(String nombre, String email, Integer excluirId) {
+        String jpql = "SELECT COUNT(u) FROM Usuario u WHERE (u.email = :email OR u.nombre = :nombre)";
+        if (excluirId != null) {
+            jpql += " AND u.id <> :excluirId";
+        }
+        var consulta = em.createQuery(jpql, Long.class)
+            .setParameter("email", email)
+            .setParameter("nombre", nombre);
+        if (excluirId != null) {
+            consulta.setParameter("excluirId", excluirId);
+        }
+        if (consulta.getSingleResult() > 0) {
+            throw new UsuarioException(Response.Status.CONFLICT, "USUARIO_DUPLICADO",
+                "Ya existe un usuario con ese nombre o email");
+        }
+    }
+
     public UsuarioResponseDto convertirADto(Usuario usuario) {
         if (usuario == null) {
             return null;
@@ -134,7 +279,8 @@ public class UsuarioService {
             usuario.getLocalId(),
             usuario.getEsGod(),
             usuario.getActivo(),
-            usuario.getFechaCreacion()
+            usuario.getFechaCreacion(),
+            usuario.getPerfilId()
         );
     }
 }

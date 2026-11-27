@@ -2,6 +2,7 @@ package com.aljawas.backend.mesas;
 
 import com.aljawas.backend.auth.annotation.Secure;
 import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
+import com.aljawas.backend.mesas.dto.ActualizarPlatoMesaRequest;
 import com.aljawas.backend.mesas.dto.DisponibilidadTurnoResponse;
 import com.aljawas.backend.mesas.dto.PlantillaTurnoRequest;
 import com.aljawas.backend.mesas.dto.PlantillaTurnoResponse;
@@ -15,6 +16,7 @@ import com.aljawas.backend.mesas.dto.ProgramaMesaResponse;
 import com.aljawas.backend.mesas.dto.ReservaMesaRequest;
 import com.aljawas.backend.mesas.dto.ReservaMesaResponse;
 import com.aljawas.backend.mesas.dto.TurnoMesaResponse;
+import com.aljawas.backend.mesas.model.PlatoMesa;
 import com.aljawas.backend.mesas.model.TurnoMesa;
 import com.aljawas.backend.mesas.service.MesasException;
 import com.aljawas.backend.mesas.service.ParametrosMesaService;
@@ -155,6 +157,46 @@ public class MesasResource {
         return created(PlatoMesaResponse.from(plato), "Plato creado");
     }
 
+    @PUT
+    @Path("/platos/{id}")
+    public Response actualizarPlato(@PathParam("id") Integer id, @Valid ActualizarPlatoMesaRequest req) {
+        JwtPrincipal p = principal();
+        permisos.requerir(p, "menus.editar");
+        platoAccesible(p, id);
+        var plato = programas.actualizarPlato(id, req.tipo(), req.nombre(), req.descripcion(), req.disponible());
+        return ok(PlatoMesaResponse.from(plato), "Plato actualizado");
+    }
+
+    @DELETE
+    @Path("/platos/{id}")
+    public Response eliminarPlato(@PathParam("id") Integer id) {
+        JwtPrincipal p = principal();
+        permisos.requerir(p, "menus.eliminar");
+        platoAccesible(p, id);
+        programas.eliminarPlato(id);
+        return ok(null, "Plato eliminado");
+    }
+
+    @PUT
+    @Path("/plantillas/{id}")
+    public Response actualizarPlantilla(@PathParam("id") Integer id, @Valid PlantillaTurnoRequest req) {
+        JwtPrincipal p = principal();
+        permisos.requerir(p, GESTIONAR);
+        verificarLocal(p, programas.plantilla(id).getLocalId());
+        var plantilla = programas.actualizarPlantilla(id, req.nombre(), req.orden(), req.diasDesdeInicio(), req.horaInicio());
+        return ok(PlantillaTurnoResponse.from(plantilla), "Plantilla actualizada");
+    }
+
+    @DELETE
+    @Path("/plantillas/{id}")
+    public Response desactivarPlantilla(@PathParam("id") Integer id) {
+        JwtPrincipal p = principal();
+        permisos.requerir(p, GESTIONAR);
+        verificarLocal(p, programas.plantilla(id).getLocalId());
+        programas.desactivarPlantilla(id);
+        return ok(null, "Plantilla desactivada");
+    }
+
     /** Precio por menú de adulto y de niño del turno (el precio es por menú, no por plato). */
     /** Horas antes del inicio del turno hasta las que se puede editar (null = global del local). */
     @PUT
@@ -258,6 +300,12 @@ public class MesasResource {
         TurnoMesa turno = programas.turno(turnoId);
         verificarLocal(p, turno.getLocalId());
         return turno;
+    }
+
+    private PlatoMesa platoAccesible(JwtPrincipal p, Integer platoId) {
+        PlatoMesa plato = programas.plato(platoId);
+        verificarLocal(p, programas.menu(plato.getMenuId()).getLocalId());
+        return plato;
     }
 
     private static <T> Response ok(T data, String mensaje) {
