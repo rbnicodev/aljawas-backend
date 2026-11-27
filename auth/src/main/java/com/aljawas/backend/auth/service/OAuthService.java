@@ -31,6 +31,20 @@ public class OAuthService {
 
     @Inject
     PermisosUsuarioService permisosUsuarioService;
+
+    @Inject
+    DatosUsuarioService datosUsuarioService;
+
+    /**
+     * local_id y es_god se leen siempre de BBDD. es_god solo lo asigna la BBDD (primer usuario).
+     */
+    private DatosUsuarioService.DatosUsuario datosDe(Integer usuarioId) {
+        DatosUsuarioService.DatosUsuario datos = datosUsuarioService.datosDe(usuarioId);
+        if (datos == null) {
+            throw new IllegalStateException("Usuario no encontrado tras OAuth: " + usuarioId);
+        }
+        return datos;
+    }
     
     @RestClient
     GoogleOAuthClient googleOAuthClient;
@@ -128,8 +142,8 @@ public class OAuthService {
             String jwt = jwtService.generarJwt(
                     usuarioId,
                     userInfo.email,
-                    1,  // local_id default (ver requisito de multilocal)
-                    false,  // es_god = false (default)
+                    datosDe(usuarioId).localId(),
+                    datosDe(usuarioId).esGod(),
                     permisosUsuarioService.permisosDe(usuarioId),
                     dispositivoId
             );
@@ -144,8 +158,8 @@ public class OAuthService {
                     usuarioId,
                     userInfo.email,
                     userInfo.name,
-                    1,  // local_id default
-                    false  // es_god
+                    datosDe(usuarioId).localId(),
+                    datosDe(usuarioId).esGod()
             );
             
         } catch (Exception e) {
@@ -230,8 +244,8 @@ public class OAuthService {
             String jwt = jwtService.generarJwt(
                     usuarioId,
                     userInfo.email,
-                    1,  // local_id default
-                    false,  // es_god = false
+                    datosDe(usuarioId).localId(),
+                    datosDe(usuarioId).esGod(),
                     permisosUsuarioService.permisosDe(usuarioId),
                     dispositivoId
             );
@@ -246,8 +260,8 @@ public class OAuthService {
                     usuarioId,
                     userInfo.email,
                     userInfo.name,
-                    1,  // local_id default
-                    false  // es_god
+                    datosDe(usuarioId).localId(),
+                    datosDe(usuarioId).esGod()
             );
             
         } catch (Exception e) {
@@ -325,8 +339,8 @@ public class OAuthService {
             String jwt = jwtService.generarJwt(
                     usuarioId,
                     userInfo.email,
-                    1,  // local_id default
-                    false,  // es_god = false
+                    datosDe(usuarioId).localId(),
+                    datosDe(usuarioId).esGod(),
                     permisosUsuarioService.permisosDe(usuarioId),
                     dispositivoId
             );
@@ -341,8 +355,8 @@ public class OAuthService {
                     usuarioId,
                     userInfo.email,
                     userInfo.fullName,
-                    1,  // local_id default
-                    false  // es_god
+                    datosDe(usuarioId).localId(),
+                    datosDe(usuarioId).esGod()
             );
             
         } catch (Exception e) {
