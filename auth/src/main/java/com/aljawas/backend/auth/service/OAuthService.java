@@ -59,8 +59,16 @@ public class OAuthService {
     @ConfigProperty(name = "quarkus.oidc.apple.credentials.secret", defaultValue = "not-configured")
     String appleClientSecret;
     
-    @ConfigProperty(name = "quarkus.http.host", defaultValue = "http://localhost:8080")
-    String baseUrl;
+    @ConfigProperty(name = "aljawas.oauth.redirect-base-url", defaultValue = "http://localhost:4321")
+    String redirectBaseUrl;
+
+    /**
+     * El proveedor redirige al frontend, que envía el code al backend (POST /api/auth/oauth/{provider}/callback).
+     * Debe coincidir con la URI registrada en la consola de cada proveedor.
+     */
+    private String redirectUri(String provider) {
+        return redirectBaseUrl + "/login/callback/" + provider;
+    }
     
     /**
      * Procesa el callback de OAuth de Google
@@ -71,7 +79,7 @@ public class OAuthService {
             log.info("Processing Google OAuth callback for device: {}", dispositivoId);
             
             // 1. Intercambiar code por token
-            String redirectUri = baseUrl + "/api/auth/oauth/google/callback";
+            String redirectUri = redirectUri("google");
             GoogleTokenResponse tokenResponse = googleOAuthClient.exchangeCodeForToken(
                     code,
                     googleClientId,
@@ -155,7 +163,7 @@ public class OAuthService {
             log.info("Processing Facebook OAuth callback for device: {}", dispositivoId);
             
             // 1. Intercambiar code por token
-            String redirectUri = baseUrl + "/api/auth/oauth/facebook/callback";
+            String redirectUri = redirectUri("facebook");
             FacebookTokenResponse tokenResponse = facebookOAuthClient.exchangeCodeForToken(
                     facebookClientId,
                     facebookClientSecret,
@@ -421,7 +429,7 @@ public class OAuthService {
         return String.format(
             "https://accounts.google.com/o/oauth2/v2/auth?client_id=%s&redirect_uri=%s&response_type=code&scope=openid%%20profile%%20email&state=%s",
             googleClientId,
-            urlEncoded(baseUrl + "/api/auth/oauth/google/callback"),
+            urlEncoded(redirectUri("google")),
             state
         );
     }
@@ -430,7 +438,7 @@ public class OAuthService {
         return String.format(
             "https://www.facebook.com/v18.0/dialog/oauth?client_id=%s&redirect_uri=%s&scope=public_profile,email&state=%s",
             facebookClientId,
-            urlEncoded(baseUrl + "/api/auth/oauth/facebook/callback"),
+            urlEncoded(redirectUri("facebook")),
             state
         );
     }
@@ -439,7 +447,7 @@ public class OAuthService {
         return String.format(
             "https://appleid.apple.com/auth/authorize?client_id=%s&redirect_uri=%s&response_type=code&scope=openid%%20email&state=%s",
             appleClientId,
-            urlEncoded(baseUrl + "/api/auth/oauth/apple/callback"),
+            urlEncoded(redirectUri("apple")),
             state
         );
     }
