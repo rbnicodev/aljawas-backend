@@ -45,6 +45,10 @@ public class SesionActiva extends PanacheEntityBase {
     @Column(name = "est_activa")
     public Boolean estActiva = true;
     
+    public static SesionActiva findByDispositivo(String dispositivoId) {
+        return find("dispositivoId = ?1", dispositivoId).firstResult();
+    }
+
     public static SesionActiva findByUsuarioAndDispositivo(Integer usuarioId, String dispositivoId) {
         return find("usuarioId = ?1 AND dispositivoId = ?2 AND estActiva = true", usuarioId, dispositivoId).firstResult();
     }
