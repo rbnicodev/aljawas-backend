@@ -441,6 +441,15 @@ Todas las APIs deben seguir este patrón:
 
 ---
 
+## Transversal: Limitar Endpoints por local_id del Token
+
+### TODOs Críticos
+- [ ] Filtrar todos los endpoints por el `local_id` del JWT. Un usuario solo debe leer y escribir datos de su local; solo el usuario god puede indicar otro local.
+- [ ] `ReservaDayResource` toma `localId` de la ruta o del body sin comprobarlo contra el token. Revisar también usuarios, mesas, noticias, menús y parámetros.
+- [ ] Usar `PaymentsResource` (`verificarLocal`/`localDe`) como referencia para el resto de módulos.
+
+---
+
 ## Consideraciones Generales
 
 ### Convenciones de Código Vigentes
