@@ -14,9 +14,6 @@ public class Local {
     @Column(name = "codigo", nullable = false, unique = true, length = 50, updatable = false)
     private String codigo;
 
-    @Column(name = "hash", nullable = false, unique = true, length = 32, updatable = false)
-    private String hash;
-
     @Column(name = "nombre", nullable = false, length = 255)
     private String nombre;
 
@@ -79,8 +76,6 @@ public class Local {
     public Integer getId() { return id; }
     public String getCodigo() { return codigo; }
     public void setCodigo(String codigo) { this.codigo = codigo; }
-    public String getHash() { return hash; }
-    public void setHash(String hash) { this.hash = hash; }
     public String getNombre() { return nombre; }
     public void setNombre(String nombre) { this.nombre = nombre; }
     public String getDescripcion() { return descripcion; }
