@@ -3,19 +3,25 @@ package com.aljawas.backend.auth.resource;
 import com.aljawas.backend.auth.dto.LoginResponse;
 import com.aljawas.backend.auth.dto.OAuthCallbackRequest;
 import com.aljawas.backend.auth.dto.RefreshTokenRequest;
+import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
+import com.aljawas.backend.auth.service.DatosUsuarioService;
+import com.aljawas.backend.auth.service.DatosUsuarioService.DatosUsuario;
 import com.aljawas.backend.auth.service.JwtService;
 import com.aljawas.backend.auth.service.OAuthService;
 import com.aljawas.backend.auth.service.PermisosUsuarioService;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.SecurityContext;
 
 import com.aljawas.backend.auth.annotation.Secure;
 import static com.aljawas.backend.auth.annotation.Permisos.*;
 
+import java.util.Set;
 import java.util.UUID;
 import java.time.LocalDateTime;
 
@@ -32,6 +38,9 @@ public class AuthResource {
 
     @Inject
     PermisosUsuarioService permisosUsuarioService;
+
+    @Inject
+    DatosUsuarioService datosUsuarioService;
     
     /**
      * GET /api/auth/oauth/google/login
@@ -173,20 +182,16 @@ public class AuthResource {
      */
     @POST
     @Path("/refresh")
-    public Response refresh(RefreshTokenRequest request,
-                            @Context HttpHeaders headers) {
+    public Response refresh(RefreshTokenRequest request) {
+        if (request.refreshToken == null || request.dispositivoId == null) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(new ErrorResponse("refresh_token y dispositivo_id requeridos"))
+                    .build();
+        }
         try {
-            if (request.refreshToken == null || request.dispositivoId == null) {
-                return Response.status(Response.Status.BAD_REQUEST)
-                        .entity(new ErrorResponse("refresh_token y dispositivo_id requeridos"))
-                        .build();
-            }
-            
-            // Aquí necesitaríamos validar el refresh token y obtener datos del usuario
-            // Por ahora, esto es un placeholder
-            throw new UnsupportedOperationException("Implementación pendiente: Validar refresh token");
-            
-        } catch (Exception e) {
+            String jwt = jwtService.refrescarJwt(request.refreshToken, request.dispositivoId);
+            return Response.ok(new RefreshResponse(jwt)).build();
+        } catch (SecurityException e) {
             return Response.status(Response.Status.UNAUTHORIZED)
                     .entity(new ErrorResponse("Refresh fallido: " + e.getMessage()))
                     .build();
@@ -195,60 +200,44 @@ public class AuthResource {
     
     /**
      * POST /api/auth/logout
-     * Revoca los tokens del usuario
+     * Cierra la sesión del dispositivo del JWT: revoca sus refresh tokens
      */
     @POST
     @Path("/logout")
-    @Consumes(MediaType.APPLICATION_JSON)
     @Secure(permissions = {AUTH_LOGOUT})
-    public Response logout(@HeaderParam("Authorization") String authHeader) {
-        try {
-            if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-                return Response.status(Response.Status.UNAUTHORIZED)
-                        .entity(new ErrorResponse("Authorization header inválido"))
-                        .build();
-            }
-            
-            // Aquí necesitaríamos extraer el usuario del JWT y revocar sus tokens
-            // Por ahora, esto es un placeholder
-            throw new UnsupportedOperationException("Implementación pendiente: Logout");
-            
-        } catch (Exception e) {
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                    .entity(new ErrorResponse("Logout fallido: " + e.getMessage()))
+    public Response logout(@Context SecurityContext securityContext) {
+        JwtPrincipal principal = (JwtPrincipal) securityContext.getUserPrincipal();
+        String dispositivoId = principal.getPayload().dispositivo_id;
+        if (dispositivoId == null) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(new ErrorResponse("El token no tiene dispositivo_id"))
                     .build();
         }
+        jwtService.cerrarSesionDispositivo(principal.getUserId(), dispositivoId);
+        return Response.noContent().build();
     }
 
     /**
-     * GET /api/auth/test-token
-     * SOLO PARA DESARROLLO: Genera un JWT de prueba
-     * No requiere autenticación
+     * GET /api/auth/me
+     * Devuelve el usuario autenticado con sus datos y permisos actuales
      */
     @GET
-    @Path("/test-token")
-    public Response generateTestToken(
-            @QueryParam("usuario_id") @DefaultValue("1") Integer usuarioId,
-            @QueryParam("email") @DefaultValue("admin@aljawas.local") String email,
-            @QueryParam("local_id") @DefaultValue("1") Integer localId,
-            @QueryParam("es_god") @DefaultValue("true") Boolean esGod) {
-        try {
-            String jwt = jwtService.generarJwt(
-                usuarioId,
-                email,
-                localId,
-                esGod,
-                permisosUsuarioService.permisosDe(usuarioId),
-                "swagger-test-device"
-            );
-            
-            return Response.ok(new TestTokenResponse(jwt)).build();
-        } catch (Exception e) {
-            java.util.logging.Logger.getLogger("AuthResource").log(java.util.logging.Level.SEVERE, "Error generando token", e);
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                    .entity(new ErrorResponse("Error generando token: " + e.getMessage() + " | Causa: " + (e.getCause() != null ? e.getCause().getMessage() : "desconocida")))
+    @Path("/me")
+    @Secure
+    public Response me(@Context SecurityContext securityContext) {
+        JwtPrincipal principal = (JwtPrincipal) securityContext.getUserPrincipal();
+        DatosUsuario usuario = datosUsuarioService.datosDe(principal.getUserId());
+        if (usuario == null || !usuario.activo() || usuario.bloqueado()) {
+            return Response.status(Response.Status.UNAUTHORIZED)
+                    .entity(new ErrorResponse("Usuario no disponible"))
                     .build();
         }
+        return Response.ok(new MeResponse(
+                usuario.usuarioId(),
+                usuario.email(),
+                usuario.localId(),
+                usuario.esGod(),
+                permisosUsuarioService.permisosDe(usuario.usuarioId()))).build();
     }
     
     // Helper DTOs
@@ -263,15 +252,41 @@ public class AuthResource {
         }
     }
 
-    static class TestTokenResponse {
-        public String token;
-        public String type = "Bearer";
-        public long expires_in = 3600; // 1 hora en segundos
-        public String instructions;
+    static class RefreshResponse {
+        @JsonProperty("access_token")
+        public String accessToken;
 
-        public TestTokenResponse(String token) {
-            this.token = token;
-            this.instructions = "Copy this token and use it in Swagger: click 'Authorize' and paste: Bearer " + token;
+        @JsonProperty("token_type")
+        public String tokenType = "Bearer";
+
+        @JsonProperty("expires_in")
+        public Long expiresIn = 3600L;
+
+        public RefreshResponse(String accessToken) {
+            this.accessToken = accessToken;
+        }
+    }
+
+    static class MeResponse {
+        @JsonProperty("usuario_id")
+        public Integer usuarioId;
+
+        public String email;
+
+        @JsonProperty("local_id")
+        public Integer localId;
+
+        @JsonProperty("es_god")
+        public Boolean esGod;
+
+        public Set<String> permissions;
+
+        public MeResponse(Integer usuarioId, String email, Integer localId, Boolean esGod, Set<String> permissions) {
+            this.usuarioId = usuarioId;
+            this.email = email;
+            this.localId = localId;
+            this.esGod = esGod;
+            this.permissions = permissions;
         }
     }
     
