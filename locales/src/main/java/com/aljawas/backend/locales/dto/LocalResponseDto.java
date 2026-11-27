@@ -6,6 +6,7 @@ public class LocalResponseDto {
 
     private Integer id;
     private String codigo;
+    private String hash;
     private String nombre;
     private String descripcion;
     private String direccion;
@@ -27,6 +28,8 @@ public class LocalResponseDto {
     public void setId(Integer id) { this.id = id; }
     public String getCodigo() { return codigo; }
     public void setCodigo(String codigo) { this.codigo = codigo; }
+    public String getHash() { return hash; }
+    public void setHash(String hash) { this.hash = hash; }
     public String getNombre() { return nombre; }
     public void setNombre(String nombre) { this.nombre = nombre; }
     public String getDescripcion() { return descripcion; }
