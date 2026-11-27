@@ -153,17 +153,17 @@ public class JwtService {
      */
     public SesionActiva crearSesion(Integer usuarioId, String dispositivoId, String userAgent, 
                                     String ipAddress, String jwtToken) {
-        SesionActiva sesion = SesionActiva.findByUsuarioAndDispositivo(usuarioId, dispositivoId);
+        SesionActiva sesion = SesionActiva.findByDispositivo(dispositivoId);
         
         if (sesion == null) {
             sesion = new SesionActiva();
-            sesion.usuarioId = usuarioId;
             sesion.dispositivoId = dispositivoId;
-            sesion.userAgent = userAgent;
-            sesion.ipAddress = ipAddress;
-            sesion.navegador = extraerNavegador(userAgent);
-            sesion.sistemaOperativo = extraerSO(userAgent);
         }
+        sesion.usuarioId = usuarioId;
+        sesion.userAgent = userAgent;
+        sesion.ipAddress = ipAddress;
+        sesion.navegador = extraerNavegador(userAgent);
+        sesion.sistemaOperativo = extraerSO(userAgent);
         
         sesion.ultimaActividadEn = LocalDateTime.now();
         sesion.ultimoJwtToken = jwtToken;
