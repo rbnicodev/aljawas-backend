@@ -449,7 +449,9 @@ Todas las APIs deben seguir este patrón:
 - [x] Usar `PaymentsResource` (`verificarLocal`/`localDe`) como referencia para el resto de módulos.
 - [x] Revisar `auth/.../AuthResource.java` y `auth/.../resource/AuthResource.java`, que parecen duplicados. (No es duplicado funcional: el primero solo expone `/auth/health`.)
 - [x] Tests unitarios de la regla `JwtPrincipal.puedeAccederA` (rechazo entre locales, god, usuario sin local).
-- [ ] Tests de endpoint de rechazo entre locales en reservas, menús, noticias y mesas (turnos, platos, reservas). Requieren datasource de test (H2) en esos módulos.
+- [x] Tests de endpoint de rechazo entre locales en reservas, menús y noticias (H2 en memoria para CI).
+- [ ] Tests de endpoint de rechazo entre locales en mesas (turnos, platos, reservas).
+- [x] Rechazo entre locales unificado a 404 `NO_ENCONTRADO`/`NOT_FOUND` (mesas, noticias).
 
 ---
 
