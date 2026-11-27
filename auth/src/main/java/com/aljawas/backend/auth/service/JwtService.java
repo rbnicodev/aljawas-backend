@@ -83,14 +83,20 @@ public class JwtService {
      */
     public RefreshToken generarRefreshToken(Integer usuarioId, String dispositivoId, 
                                            String userAgent, String ipAddress) {
-        RefreshToken refreshToken = new RefreshToken();
-        refreshToken.usuarioId = usuarioId;
-        refreshToken.dispositivoId = dispositivoId;
+        // La BD admite una única fila por (usuario, dispositivo), incluidas las revocadas: se reutiliza
+        RefreshToken refreshToken = RefreshToken.find(
+                "usuarioId = ?1 AND dispositivoId = ?2", usuarioId, dispositivoId).firstResult();
+        if (refreshToken == null) {
+            refreshToken = new RefreshToken();
+            refreshToken.usuarioId = usuarioId;
+            refreshToken.dispositivoId = dispositivoId;
+        }
         refreshToken.userAgent = userAgent;
         refreshToken.ipAddress = ipAddress;
         refreshToken.token = generarTokenSeguro();
         refreshToken.expiraEn = LocalDateTime.now().plusDays(REFRESH_TOKEN_EXPIRY_DAYS);
-        
+        refreshToken.estActivo = true;
+
         refreshToken.persist();
         return refreshToken;
     }
