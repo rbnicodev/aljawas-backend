@@ -99,6 +99,21 @@ public class ParametrosResource {
         }
     }
 
+    @DELETE
+    @Path("/{clave}")
+    @Produces(MediaType.APPLICATION_JSON)
+    @Secure(permissions = {ADMIN_PARAMETROS})
+    public Response eliminar(@PathParam("clave") String clave, @QueryParam("localId") Integer localId) {
+        try {
+            if (!parametrosService.eliminar(localDeAmbito(localId), clave)) {
+                return noEncontrado(clave);
+            }
+            return Response.ok(ApiResponse.success(null, "Parámetro eliminado exitosamente")).build();
+        } catch (ParametroException e) {
+            return error(e);
+        }
+    }
+
     /** El admin trabaja siempre sobre su local; el god debe indicar localId. */
     private Integer localDeAmbito(Integer localIdSolicitado) {
         JwtSecurityContext.JwtPrincipal solicitante =

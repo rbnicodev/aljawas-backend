@@ -118,6 +118,28 @@ public class ParametrosService {
         return obtener(localId, clave);
     }
 
+    /** Borra el parámetro del local. Devuelve false si no existe. Los parámetros de sistema no se pueden borrar. */
+    @Transactional
+    public boolean eliminar(Integer localId, String clave) {
+        List<?> sistema = em.createNativeQuery(
+                "SELECT es_sistema FROM parametros WHERE local_id = :localId AND clave = :clave")
+            .setParameter("localId", localId)
+            .setParameter("clave", clave)
+            .getResultList();
+        if (sistema.isEmpty()) {
+            return false;
+        }
+        if (Boolean.TRUE.equals(sistema.get(0))) {
+            throw new ParametroException(Response.Status.CONFLICT, "PARAMETRO_SISTEMA",
+                "El parámetro " + clave + " es de sistema y no se puede eliminar");
+        }
+        em.createNativeQuery("DELETE FROM parametros WHERE local_id = :localId AND clave = :clave")
+            .setParameter("localId", localId)
+            .setParameter("clave", clave)
+            .executeUpdate();
+        return true;
+    }
+
     private ParametroDto aDto(Object[] fila) {
         return new ParametroDto((String) fila[0], (String) fila[1], (String) fila[2], (String) fila[3]);
     }
