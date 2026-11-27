@@ -19,6 +19,12 @@ public class Usuario {
     
     @Column(name = "foto_url", length = 500)
     private String fotoUrl;
+
+    @Column(name = "contrasena_hash")
+    private String contrasenaHash;
+
+    @Column(name = "requiere_cambio_contraseña")
+    private Boolean requiereCambioContrasena = false;
     
     @Column(name = "local_id", nullable = false)
     private Integer localId;
@@ -93,6 +99,22 @@ public class Usuario {
         this.fotoUrl = fotoUrl;
     }
     
+    public String getContrasenaHash() {
+        return contrasenaHash;
+    }
+
+    public void setContrasenaHash(String contrasenaHash) {
+        this.contrasenaHash = contrasenaHash;
+    }
+
+    public Boolean getRequiereCambioContrasena() {
+        return requiereCambioContrasena;
+    }
+
+    public void setRequiereCambioContrasena(Boolean requiereCambioContrasena) {
+        this.requiereCambioContrasena = requiereCambioContrasena;
+    }
+
     public Integer getLocalId() {
         return localId;
     }
