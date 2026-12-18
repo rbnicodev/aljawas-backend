@@ -38,6 +38,17 @@ public class Usuario {
     @Column(name = "activo", nullable = false)
     private Boolean activo = true;
     
+    /** Bloqueo manual del administrador; no caduca. */
+    @Column(name = "bloqueado")
+    private Boolean bloqueado = false;
+
+    /** Bloqueo temporal por intentos fallidos de login (lo gestiona el módulo auth). */
+    @Column(name = "bloqueado_hasta")
+    private LocalDateTime bloqueadoHasta;
+
+    @Column(name = "intentos_fallidos_login")
+    private Integer intentosFallidosLogin = 0;
+
     @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private LocalDateTime fechaCreacion;
     
@@ -147,6 +158,25 @@ public class Usuario {
         this.activo = activo;
     }
     
+    public Boolean getBloqueado() {
+        return bloqueado;
+    }
+
+    public void setBloqueado(Boolean bloqueado) {
+        this.bloqueado = bloqueado;
+    }
+
+    public LocalDateTime getBloqueadoHasta() {
+        return bloqueadoHasta;
+    }
+
+    /** Levanta el bloqueo manual y el temporal, y reinicia el contador de intentos fallidos. */
+    public void desbloquear() {
+        this.bloqueado = false;
+        this.bloqueadoHasta = null;
+        this.intentosFallidosLogin = 0;
+    }
+
     public LocalDateTime getFechaCreacion() {
         return fechaCreacion;
     }

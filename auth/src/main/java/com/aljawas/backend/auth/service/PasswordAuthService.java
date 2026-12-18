@@ -7,6 +7,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -15,12 +16,18 @@ import java.util.Set;
 
 /**
  * Login con email y contraseña, y cambio de contraseña.
- * Tras MAX_INTENTOS_FALLIDOS fallos consecutivos la cuenta queda bloqueada.
+ * Tras {@code aljawas.auth.max-intentos-fallidos} fallos consecutivos la cuenta queda bloqueada
+ * durante {@code aljawas.auth.minutos-bloqueo} minutos. El bloqueo manual de un administrador
+ * ({@code usuarios.bloqueado}) no caduca.
  */
 @ApplicationScoped
 public class PasswordAuthService {
 
-    static final int MAX_INTENTOS_FALLIDOS = 5;
+    @ConfigProperty(name = "aljawas.auth.max-intentos-fallidos", defaultValue = "5")
+    int maxIntentosFallidos;
+
+    @ConfigProperty(name = "aljawas.auth.minutos-bloqueo", defaultValue = "15")
+    int minutosBloqueo;
 
     @Inject
     EntityManager em;
@@ -47,7 +54,8 @@ public class PasswordAuthService {
             return Optional.empty();
         }
         List<?> filas = em.createNativeQuery("""
-                        SELECT id, nombre, contrasena_hash, activo, bloqueado, COALESCE(intentos_fallidos_login, 0)
+                        SELECT id, nombre, contrasena_hash, activo, bloqueado, COALESCE(intentos_fallidos_login, 0),
+                               bloqueado_hasta
                         FROM usuarios
                         WHERE email = :email
                         """)
@@ -63,30 +71,44 @@ public class PasswordAuthService {
         boolean activo = Boolean.TRUE.equals(fila[3]);
         boolean bloqueado = Boolean.TRUE.equals(fila[4]);
         int intentos = ((Number) fila[5]).intValue();
+        LocalDateTime bloqueadoHasta = aFecha(fila[6]);
+        LocalDateTime ahora = LocalDateTime.now();
 
         if (!activo || bloqueado || hash == null) {
             return Optional.empty();
         }
+        if (bloqueadoHasta != null && bloqueadoHasta.isAfter(ahora)) {
+            return Optional.empty();
+        }
         if (!PasswordHasher.verificar(password, hash)) {
+            // Al alcanzar el máximo se bloquea y el contador vuelve a 0 para la siguiente ventana
             int intentosNuevos = intentos + 1;
+            boolean bloquear = intentosNuevos >= maxIntentosFallidos;
             em.createNativeQuery("""
-                            UPDATE usuarios SET intentos_fallidos_login = :intentos, bloqueado = :bloqueado
+                            UPDATE usuarios SET intentos_fallidos_login = :intentos, bloqueado_hasta = :hasta
                             WHERE id = :usuarioId
                             """)
-                    .setParameter("intentos", intentosNuevos)
-                    .setParameter("bloqueado", intentosNuevos >= MAX_INTENTOS_FALLIDOS)
+                    .setParameter("intentos", bloquear ? 0 : intentosNuevos)
+                    .setParameter("hasta", bloquear ? ahora.plusMinutes(minutosBloqueo) : bloqueadoHasta)
                     .setParameter("usuarioId", usuarioId)
                     .executeUpdate();
             return Optional.empty();
         }
         em.createNativeQuery("""
-                        UPDATE usuarios SET intentos_fallidos_login = 0, ultimo_acceso = :ahora
+                        UPDATE usuarios SET intentos_fallidos_login = 0, bloqueado_hasta = NULL, ultimo_acceso = :ahora
                         WHERE id = :usuarioId
                         """)
-                .setParameter("ahora", LocalDateTime.now())
+                .setParameter("ahora", ahora)
                 .setParameter("usuarioId", usuarioId)
                 .executeUpdate();
         return Optional.of(new UsuarioAutenticado(usuarioId, nombre));
+    }
+
+    private static LocalDateTime aFecha(Object valor) {
+        if (valor instanceof java.sql.Timestamp ts) {
+            return ts.toLocalDateTime();
+        }
+        return (LocalDateTime) valor;
     }
 
     /**

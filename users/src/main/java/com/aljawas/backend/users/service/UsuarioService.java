@@ -13,6 +13,7 @@ import jakarta.transaction.Transactional;
 import jakarta.ws.rs.core.Response;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -178,6 +179,11 @@ public class UsuarioService {
         if (dto.activo() != null) {
             usuario.setActivo(dto.activo());
         }
+        if (Boolean.TRUE.equals(dto.bloqueado())) {
+            usuario.setBloqueado(true);
+        } else if (Boolean.FALSE.equals(dto.bloqueado())) {
+            usuario.desbloquear();
+        }
         return usuario;
     }
 
@@ -284,7 +290,7 @@ public class UsuarioService {
         if (usuario == null) {
             return null;
         }
-        return new UsuarioResponseDto(
+        UsuarioResponseDto dto = new UsuarioResponseDto(
             usuario.getId(),
             usuario.getNombre(),
             usuario.getEmail(),
@@ -295,5 +301,9 @@ public class UsuarioService {
             usuario.getFechaCreacion(),
             usuario.getPerfilId()
         );
+        dto.setBloqueado(Boolean.TRUE.equals(usuario.getBloqueado()));
+        LocalDateTime hasta = usuario.getBloqueadoHasta();
+        dto.setBloqueadoHasta(hasta != null && hasta.isAfter(LocalDateTime.now()) ? hasta : null);
+        return dto;
     }
 }

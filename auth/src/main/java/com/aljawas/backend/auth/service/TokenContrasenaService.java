@@ -101,7 +101,8 @@ public class TokenContrasenaService {
 
     /**
      * Establece la nueva contraseña si el token existe, no se ha usado y no ha caducado.
-     * Desbloquea la cuenta, si lo estaba, porque el usuario ha demostrado acceso al email.
+     * Levanta el bloqueo temporal por intentos fallidos, porque el usuario ha demostrado acceso al email.
+     * No levanta el bloqueo manual de un administrador.
      */
     @Transactional
     public boolean restablecer(String token, String passwordNueva) {
@@ -115,7 +116,7 @@ public class TokenContrasenaService {
         }
         int actualizados = em.createNativeQuery("""
                         UPDATE usuarios SET contrasena_hash = :hash, requiere_cambio_contraseña = false,
-                            intentos_fallidos_login = 0, bloqueado = false
+                            intentos_fallidos_login = 0, bloqueado_hasta = NULL
                         WHERE id = :usuarioId AND activo = true
                         """)
             .setParameter("hash", PasswordHasher.hash(passwordNueva))
