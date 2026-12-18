@@ -13,7 +13,10 @@ import static com.aljawas.backend.auth.annotation.Permisos.*;
 import com.aljawas.backend.auth.filter.JwtFilter;
 import com.aljawas.backend.auth.filter.JwtSecurityContext;
 import com.aljawas.backend.auth.dto.JwtPayload;
+import com.aljawas.backend.auth.service.TokenContrasenaService;
+import com.aljawas.backend.mail.EmailException;
 import jakarta.inject.Inject;
+import org.jboss.logging.Logger;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -28,6 +31,11 @@ public class UsersResource {
     
     @Inject
     private UsuarioService usuarioService;
+
+    @Inject
+    TokenContrasenaService tokenContrasenaService;
+
+    private static final Logger log = Logger.getLogger(UsersResource.class);
     
     @Context
     private SecurityContext securityContext;
@@ -155,6 +163,12 @@ public class UsersResource {
                     .build();
             }
             Usuario usuario = usuarioService.crearPorAdmin(dto, localDeEscritura(solicitante(), dto.localId()));
+            try {
+                tokenContrasenaService.enviarEnlaceAlta(usuario.getId(), usuario.getNombre(),
+                    usuario.getEmail(), usuario.getLocalId());
+            } catch (EmailException e) {
+                log.error("Usuario creado pero no se pudo enviar el email de alta", e);
+            }
             return Response.status(Response.Status.CREATED)
                 .entity(ApiResponse.success(usuarioService.convertirADto(usuario), "Usuario creado exitosamente"))
                 .build();

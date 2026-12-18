@@ -1,7 +1,6 @@
 package com.aljawas.backend.users.service;
 
 import com.aljawas.backend.users.model.Usuario;
-import com.aljawas.backend.shared.security.PasswordHasher;
 import com.aljawas.backend.users.dto.ActualizarUsuarioDto;
 import com.aljawas.backend.users.dto.CrearUsuarioDto;
 import com.aljawas.backend.users.dto.FacturaPagadaDto;
@@ -146,12 +145,10 @@ public class UsuarioService {
         validarLocal(localId);
         validarPerfil(dto.perfilId(), localId);
         validarUnicidad(dto.nombre(), dto.email(), null);
-        validarContrasena(dto.password());
 
         Usuario usuario = new Usuario(dto.nombre(), dto.email(), localId);
         usuario.setFotoUrl(dto.fotoUrl());
         usuario.setPerfilId(dto.perfilId());
-        usuario.setContrasenaHash(PasswordHasher.hash(dto.password()));
         usuario.setRequiereCambioContrasena(true);
         em.persist(usuario);
         return usuario;
@@ -228,13 +225,6 @@ public class UsuarioService {
         if (valor == null || valor.isBlank()) {
             throw new UsuarioException(Response.Status.BAD_REQUEST, "CAMPO_REQUERIDO",
                 "El campo " + campo + " es obligatorio");
-        }
-    }
-
-    private void validarContrasena(String password) {
-        if (password == null || password.length() < PasswordHasher.LONGITUD_MINIMA) {
-            throw new UsuarioException(Response.Status.BAD_REQUEST, "CONTRASENA_INVALIDA",
-                "La contraseña debe tener al menos " + PasswordHasher.LONGITUD_MINIMA + " caracteres");
         }
     }
 

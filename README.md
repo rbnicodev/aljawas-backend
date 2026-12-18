@@ -322,6 +322,12 @@ docker-compose up -d
 
 ### Ejecutar Tests
 
+Los tests de `app` usan una BBDD PostgreSQL propia (`aljawas_test`) que Flyway limpia y migra en cada ejecución; el resto de módulos usan H2 en memoria. Créala una vez:
+
+```bash
+docker exec aljawas-db psql -U postgres -c "CREATE DATABASE aljawas_test"
+```
+
 ```bash
 # Todos los tests
 mvn test

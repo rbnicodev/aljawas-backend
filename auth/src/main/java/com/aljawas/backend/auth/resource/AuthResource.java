@@ -4,7 +4,9 @@ import com.aljawas.backend.auth.dto.CambiarContrasenaRequest;
 import com.aljawas.backend.auth.dto.LoginPasswordRequest;
 import com.aljawas.backend.auth.dto.LoginResponse;
 import com.aljawas.backend.auth.dto.OAuthCallbackRequest;
+import com.aljawas.backend.auth.dto.RecuperarContrasenaRequest;
 import com.aljawas.backend.auth.dto.RefreshTokenRequest;
+import com.aljawas.backend.auth.dto.RestablecerContrasenaRequest;
 import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
 import com.aljawas.backend.auth.service.DatosUsuarioService;
 import com.aljawas.backend.auth.service.DatosUsuarioService.DatosUsuario;
@@ -12,6 +14,8 @@ import com.aljawas.backend.auth.service.JwtService;
 import com.aljawas.backend.auth.service.OAuthService;
 import com.aljawas.backend.auth.service.PasswordAuthService;
 import com.aljawas.backend.auth.service.PermisosUsuarioService;
+import com.aljawas.backend.auth.service.TokenContrasenaService;
+import com.aljawas.backend.mail.EmailException;
 import com.aljawas.backend.shared.security.PasswordHasher;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.inject.Inject;
@@ -21,6 +25,7 @@ import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
+import org.jboss.logging.Logger;
 
 import com.aljawas.backend.auth.annotation.Secure;
 import static com.aljawas.backend.auth.annotation.Permisos.*;
@@ -48,6 +53,11 @@ public class AuthResource {
 
     @Inject
     PasswordAuthService passwordAuthService;
+
+    @Inject
+    TokenContrasenaService tokenContrasenaService;
+
+    private static final Logger log = Logger.getLogger(AuthResource.class);
     
     /**
      * GET /api/auth/oauth/google/login
@@ -268,6 +278,51 @@ public class AuthResource {
                 .orElseGet(() -> Response.status(Response.Status.UNAUTHORIZED)
                         .entity(new ErrorResponse("Credenciales incorrectas"))
                         .build());
+    }
+
+    /**
+     * POST /api/auth/recuperar-contrasena
+     * Envía el enlace de recuperación. Responde igual exista o no el email, para no revelar cuentas.
+     */
+    @POST
+    @Path("/recuperar-contrasena")
+    public Response recuperarContrasena(RecuperarContrasenaRequest request) {
+        if (request == null || request.email == null || request.email.isBlank()) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(new ErrorResponse("email requerido"))
+                    .build();
+        }
+        try {
+            tokenContrasenaService.solicitarRecuperacion(request.email);
+        } catch (EmailException e) {
+            log.error("No se pudo enviar el enlace de recuperación de contraseña", e);
+        }
+        return Response.noContent().build();
+    }
+
+    /**
+     * POST /api/auth/restablecer-contrasena
+     * Establece la nueva contraseña con el token recibido por email.
+     */
+    @POST
+    @Path("/restablecer-contrasena")
+    public Response restablecerContrasena(RestablecerContrasenaRequest request) {
+        if (request == null || request.token == null || request.passwordNueva == null) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(new ErrorResponse("token y password_nueva requeridos"))
+                    .build();
+        }
+        if (request.passwordNueva.length() < PasswordHasher.LONGITUD_MINIMA) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(new ErrorResponse("La contraseña debe tener al menos " + PasswordHasher.LONGITUD_MINIMA + " caracteres"))
+                    .build();
+        }
+        if (!tokenContrasenaService.restablecer(request.token, request.passwordNueva)) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(new ErrorResponse("El enlace no es válido o ha caducado"))
+                    .build();
+        }
+        return Response.noContent().build();
     }
 
     /**

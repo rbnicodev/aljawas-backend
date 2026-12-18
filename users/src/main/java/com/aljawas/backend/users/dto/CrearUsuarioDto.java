@@ -2,8 +2,7 @@ package com.aljawas.backend.users.dto;
 
 /**
  * localId solo lo usa el god; un administrador de local crea usuarios en su propio local.
- * La contraseña inicial es obligatoria y el usuario deberá cambiarla en su primer acceso.
+ * No se envía contraseña: el usuario recibe un enlace por email para establecerla.
  */
-public record CrearUsuarioDto(String nombre, String email, String fotoUrl, Integer localId, Integer perfilId,
-                              String password) {
+public record CrearUsuarioDto(String nombre, String email, String fotoUrl, Integer localId, Integer perfilId) {
 }
