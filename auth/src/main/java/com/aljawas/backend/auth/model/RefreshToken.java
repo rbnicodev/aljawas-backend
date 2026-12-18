@@ -15,8 +15,20 @@ public class RefreshToken extends PanacheEntityBase {
     @Column(name = "usuario_id", nullable = false)
     public Integer usuarioId;
     
+    /** SHA-256 (hex) del token; el token en claro solo lo tiene el cliente. */
     @Column(name = "token", nullable = false, unique = true, columnDefinition = "TEXT")
     public String token;
+
+    /** Hash del token anterior a la última rotación, para detectar su reutilización. */
+    @Column(name = "token_anterior", length = 64)
+    public String tokenAnterior;
+
+    @Column(name = "rotado_en")
+    public LocalDateTime rotadoEn;
+
+    /** Token en claro, solo en memoria justo después de emitirlo. */
+    @Transient
+    public String tokenEnClaro;
     
     @Column(name = "dispositivo_id", nullable = false)
     public String dispositivoId;  // unique identifier for device/browser
@@ -39,8 +51,12 @@ public class RefreshToken extends PanacheEntityBase {
     @Column(name = "est_activo")
     public Boolean estActivo = true;
     
-    public static RefreshToken findByToken(String token) {
-        return find("token = ?1 AND estActivo = true", token).firstResult();
+    public static RefreshToken findByHash(String hash) {
+        return find("token = ?1 AND estActivo = true", hash).firstResult();
+    }
+
+    public static RefreshToken findByHashAnterior(String hash) {
+        return find("tokenAnterior = ?1 AND estActivo = true", hash).firstResult();
     }
     
     public static RefreshToken findByUsuarioAndDispositivo(Integer usuarioId, String dispositivoId) {

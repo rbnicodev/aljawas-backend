@@ -3,6 +3,7 @@ package com.aljawas.backend.auth.service;
 import com.aljawas.backend.auth.model.RefreshToken;
 import com.aljawas.backend.auth.model.SesionActiva;
 import com.aljawas.backend.auth.util.PemKeys;
+import com.aljawas.backend.shared.security.TokensOpacos;
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
 import jakarta.annotation.PostConstruct;
@@ -22,6 +23,16 @@ public class JwtService {
     private static final Logger log = Logger.getLogger(JwtService.class);
     private static final long JWT_EXPIRY_MINUTES = 60;  // 1 hora
     private static final long REFRESH_TOKEN_EXPIRY_DAYS = 7;
+
+    /**
+     * Margen tras una rotación en el que presentar el token anterior se rechaza sin cerrar la sesión:
+     * cubre dos refrescos simultáneos del mismo cliente (p. ej. varias pestañas).
+     */
+    static final long SEGUNDOS_GRACIA_ROTACION = 30;
+
+    /** Resultado de un refresco: nuevo JWT y nuevo refresh token (el anterior deja de valer). */
+    public record Refresco(String accessToken, String refreshToken) {
+    }
     
     @Inject
     PermisosUsuarioService permisosUsuarioService;
@@ -79,7 +90,8 @@ public class JwtService {
     }
     
     /**
-     * Genera un refresh token seguro
+     * Emite un refresh token para el dispositivo. En BBDD queda solo su hash;
+     * el token en claro va en {@link RefreshToken#tokenEnClaro}.
      */
     public RefreshToken generarRefreshToken(Integer usuarioId, String dispositivoId, 
                                            String userAgent, String ipAddress) {
@@ -93,22 +105,30 @@ public class JwtService {
         }
         refreshToken.userAgent = userAgent;
         refreshToken.ipAddress = ipAddress;
-        refreshToken.token = generarTokenSeguro();
+        String enClaro = TokensOpacos.generar();
+        refreshToken.token = TokensOpacos.hash(enClaro);
+        refreshToken.tokenAnterior = null;
+        refreshToken.rotadoEn = null;
         refreshToken.expiraEn = LocalDateTime.now().plusDays(REFRESH_TOKEN_EXPIRY_DAYS);
         refreshToken.estActivo = true;
 
         refreshToken.persist();
+        refreshToken.tokenEnClaro = enClaro;
         return refreshToken;
     }
     
     /**
-     * Refresca un JWT usando un refresh token válido
+     * Refresca el JWT y rota el refresh token: el presentado deja de valer y se devuelve uno nuevo.
+     * Si se presenta un token ya rotado fuera del margen de gracia, se asume robado y se cierra la sesión del dispositivo.
+     * No se revierte la transacción al rechazar, para que la revocación quede guardada.
      */
-    @Transactional
-    public String refrescarJwt(String refreshTokenStr, String dispositivoId) {
-        RefreshToken refreshToken = RefreshToken.findByToken(refreshTokenStr);
-        
+    @Transactional(dontRollbackOn = SecurityException.class)
+    public Refresco refrescarJwt(String refreshTokenStr, String dispositivoId) {
+        String hash = TokensOpacos.hash(refreshTokenStr);
+        RefreshToken refreshToken = RefreshToken.findByHash(hash);
+
         if (refreshToken == null) {
+            rechazarTokenRotado(hash);
             throw new SecurityException("Refresh token inválido");
         }
         
@@ -126,11 +146,34 @@ public class JwtService {
             throw new SecurityException("Usuario no disponible");
         }
         
-        refreshToken.ultimoUsoEn = LocalDateTime.now();
+        String nuevo = TokensOpacos.generar();
+        LocalDateTime ahora = LocalDateTime.now();
+        refreshToken.tokenAnterior = hash;
+        refreshToken.token = TokensOpacos.hash(nuevo);
+        refreshToken.rotadoEn = ahora;
+        refreshToken.ultimoUsoEn = ahora;
         refreshToken.persist();
-        
-        return generarJwt(usuario.usuarioId(), usuario.email(), usuario.localId(), usuario.esGod(),
+
+        String jwt = generarJwt(usuario.usuarioId(), usuario.email(), usuario.localId(), usuario.esGod(),
                 permisosUsuarioService.permisosDe(usuario.usuarioId()), dispositivoId);
+        return new Refresco(jwt, nuevo);
+    }
+
+    /** Si el hash es el de un token ya rotado, rechaza; fuera del margen de gracia además cierra la sesión. */
+    private void rechazarTokenRotado(String hash) {
+        RefreshToken rotado = RefreshToken.findByHashAnterior(hash);
+        if (rotado == null) {
+            return;
+        }
+        boolean enGracia = rotado.rotadoEn != null
+                && rotado.rotadoEn.plusSeconds(SEGUNDOS_GRACIA_ROTACION).isAfter(LocalDateTime.now());
+        if (enGracia) {
+            throw new SecurityException("Refresh token ya usado");
+        }
+        log.warnf("Reutilización de un refresh token rotado (usuario %d, dispositivo %s): se cierra la sesión",
+                rotado.usuarioId, rotado.dispositivoId);
+        cerrarSesionDispositivo(rotado.usuarioId, rotado.dispositivoId);
+        throw new SecurityException("Refresh token reutilizado: sesión cerrada");
     }
     
     /**
@@ -184,17 +227,11 @@ public class JwtService {
     /**
      * Revoca todos los refresh tokens de un usuario
      */
-    public void revocarTodosLosTokelsDelUsuario(Integer usuarioId) {
+    public void revocarTodosLosTokensDelUsuario(Integer usuarioId) {
         List<RefreshToken> tokens = RefreshToken.find("usuarioId = ?1 AND estActivo = true", usuarioId).list();
         tokens.forEach(RefreshToken::revoke);
     }
     
-    /**
-     * Genera un token seguro aleatorio
-     */
-    private String generarTokenSeguro() {
-        return UUID.randomUUID().toString() + "-" + System.currentTimeMillis();
-    }
     
     private String extraerNavegador(String userAgent) {
         if (userAgent == null) return "Unknown";

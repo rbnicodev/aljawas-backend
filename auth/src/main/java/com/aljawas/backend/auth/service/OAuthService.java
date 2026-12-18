@@ -154,7 +154,7 @@ public class OAuthService {
             
             return new LoginResponse(
                     jwt,
-                    refreshToken.token,
+                    refreshToken.tokenEnClaro,
                     usuarioId,
                     userInfo.email,
                     userInfo.name,
@@ -257,7 +257,7 @@ public class OAuthService {
             
             return new LoginResponse(
                     jwt,
-                    refreshToken.token,
+                    refreshToken.tokenEnClaro,
                     usuarioId,
                     userInfo.email,
                     userInfo.name,
@@ -353,7 +353,7 @@ public class OAuthService {
             
             return new LoginResponse(
                     jwt,
-                    refreshToken.token,
+                    refreshToken.tokenEnClaro,
                     usuarioId,
                     userInfo.email,
                     userInfo.fullName,

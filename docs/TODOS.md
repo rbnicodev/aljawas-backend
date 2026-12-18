@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-19 · 129 tests en verde (`mvn clean install`)
+**Última revisión**: 2026-12-19 · 135 tests en verde (`mvn clean install`)
 
 ---
 
@@ -13,7 +13,7 @@ Documento vivo: qué está implementado y qué queda pendiente, por prioridad. S
 - [x] **Bloqueo de cuenta temporal** (V26 `bloqueado_hasta`): tras `aljawas.auth.max-intentos-fallidos` (5) fallos, la cuenta se bloquea `aljawas.auth.minutos-bloqueo` (15) minutos. `bloqueado` queda solo para el bloqueo manual del administrador.
 - [x] **Bloqueo/desbloqueo por un administrador**: `PUT /api/users/{id}` acepta `bloqueado` (true bloquea sin caducidad; false levanta también el temporal). La respuesta de usuario incluye `bloqueado` y `bloqueadoHasta`.
 - [x] La IP del cliente se toma de la conexión; `X-Forwarded-For` solo se usa con `ALJAWAS_DETRAS_DE_PROXY=true`.
-- [ ] **Refresh tokens hasheados y rotados**. Hoy se guardan en claro (`RefreshToken.findByToken`) y el mismo token se reutiliza en cada `/refresh`. Guardar solo el hash (como `tokens_contrasena`), emitir uno nuevo en cada refresco y revocar la familia si se reutiliza uno ya rotado.
+- [x] **Refresh tokens hasheados y rotados** (V27). En BBDD solo su SHA-256 (`TokensOpacos`). `POST /api/auth/refresh` devuelve un `refresh_token` nuevo y el anterior deja de valer. Presentar un token ya rotado: en los 30 s siguientes se rechaza sin más (refrescos simultáneos); después se asume robado y se cierra la sesión del dispositivo. **El cliente debe guardar el nuevo `refresh_token` de cada respuesta.**
 - [ ] **Validar el `state` de OAuth** en los callbacks. Hoy `AuthResource` lo genera y lo devuelve al cliente, pero el servidor no lo guarda ni lo comprueba (CSRF en el login OAuth).
 
 ### P2 - Contrato de la API para el nuevo frontend
@@ -29,7 +29,6 @@ El frontend actual (`reserva-app`) es un prototipo sin backend; se rehará sobre
 - [ ] Tests de endpoint de rechazo entre locales en mesas (turnos, platos, reservas).
 - [ ] Health checks: cada módulo expone su `/health` propio; ya está `quarkus-smallrye-health` (`/q/health`). Quitar los manuales.
 - [ ] Limpiar la documentación de la raíz (unos 20 `.md` de noviembre, varios obsoletos) y los scripts que se solapan.
-- [ ] Erratas en código: `JwtService.revocarTodosLosTokelsDelUsuario`.
 
 ---
 
@@ -206,6 +205,6 @@ Módulo `mail` (`EmailService` sobre `quarkus-mailer`, SMTP configurable con `AL
 - **Errores**: código HTTP + código de error en mayúsculas (`NO_ENCONTRADO`, `FUERA_DE_PLAZO`, `PLATO_EN_USO`...). Pendiente de unificar (ver P2).
 - 401 sin autenticar, 403 sin permiso, 404 si el recurso no existe **o es de otro local**.
 - Parámetros configurables por local en la tabla `parametros`; los nuevos se añaden a `ParametrosPorDefecto` y su tooltip a `parametros.properties`.
-- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V26).
+- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V27).
 - Tests: los módulos usan H2 en memoria; `app` usa la BBDD PostgreSQL `aljawas_test` (ver README).
 - Git Flow (ver `AGENTS.md`).
