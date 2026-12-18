@@ -12,6 +12,10 @@ public class UsuarioResponseDto {
     private Boolean activo;
     private LocalDateTime fechaCreacion;
     private Integer perfilId;
+    /** Bloqueo manual del administrador. */
+    private Boolean bloqueado;
+    /** Fin del bloqueo temporal por intentos fallidos; null si no está bloqueado. */
+    private LocalDateTime bloqueadoHasta;
     
     // Constructors
     public UsuarioResponseDto() {}
@@ -31,6 +35,22 @@ public class UsuarioResponseDto {
     }
     
     // Getters and Setters
+    public Boolean getBloqueado() {
+        return bloqueado;
+    }
+
+    public void setBloqueado(Boolean bloqueado) {
+        this.bloqueado = bloqueado;
+    }
+
+    public LocalDateTime getBloqueadoHasta() {
+        return bloqueadoHasta;
+    }
+
+    public void setBloqueadoHasta(LocalDateTime bloqueadoHasta) {
+        this.bloqueadoHasta = bloqueadoHasta;
+    }
+
     public Integer getId() {
         return id;
     }

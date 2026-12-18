@@ -8,6 +8,7 @@ import com.aljawas.backend.auth.dto.RecuperarContrasenaRequest;
 import com.aljawas.backend.auth.dto.RefreshTokenRequest;
 import com.aljawas.backend.auth.dto.RestablecerContrasenaRequest;
 import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
+import com.aljawas.backend.auth.security.LimitadorPeticiones;
 import com.aljawas.backend.auth.service.DatosUsuarioService;
 import com.aljawas.backend.auth.service.DatosUsuarioService.DatosUsuario;
 import com.aljawas.backend.auth.service.JwtService;
@@ -18,6 +19,7 @@ import com.aljawas.backend.auth.service.TokenContrasenaService;
 import com.aljawas.backend.mail.EmailException;
 import com.aljawas.backend.shared.security.PasswordHasher;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.vertx.core.http.HttpServerRequest;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.Context;
@@ -26,6 +28,8 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
 import org.jboss.logging.Logger;
+
+import java.time.Duration;
 
 import com.aljawas.backend.auth.annotation.Secure;
 import static com.aljawas.backend.auth.annotation.Permisos.*;
@@ -56,6 +60,9 @@ public class AuthResource {
 
     @Inject
     TokenContrasenaService tokenContrasenaService;
+
+    @Inject
+    LimitadorPeticiones limitador;
 
     private static final Logger log = Logger.getLogger(AuthResource.class);
     
@@ -103,16 +110,11 @@ public class AuthResource {
     @POST
     @Path("/oauth/google/callback")
     public Response callbackGoogle(OAuthCallbackRequest request,
-                                   @Context HttpHeaders headers) {
+                                   @Context HttpHeaders headers,
+                                   @Context HttpServerRequest httpRequest) {
         try {
             String userAgent = headers.getHeaderString("User-Agent");
-            String ipAddress = headers.getHeaderString("X-Forwarded-For");
-            if (ipAddress == null) {
-                ipAddress = headers.getHeaderString("X-Real-IP");
-            }
-            if (ipAddress == null) {
-                ipAddress = "unknown";
-            }
+            String ipAddress = ipCliente(httpRequest);
             
             LoginResponse response = oauthService.procesarCallbackGoogle(
                 request.code,
@@ -135,16 +137,11 @@ public class AuthResource {
     @POST
     @Path("/oauth/facebook/callback")
     public Response callbackFacebook(OAuthCallbackRequest request,
-                                     @Context HttpHeaders headers) {
+                                     @Context HttpHeaders headers,
+                                     @Context HttpServerRequest httpRequest) {
         try {
             String userAgent = headers.getHeaderString("User-Agent");
-            String ipAddress = headers.getHeaderString("X-Forwarded-For");
-            if (ipAddress == null) {
-                ipAddress = headers.getHeaderString("X-Real-IP");
-            }
-            if (ipAddress == null) {
-                ipAddress = "unknown";
-            }
+            String ipAddress = ipCliente(httpRequest);
             
             LoginResponse response = oauthService.procesarCallbackFacebook(
                 request.code,
@@ -167,16 +164,11 @@ public class AuthResource {
     @POST
     @Path("/oauth/apple/callback")
     public Response callbackApple(OAuthCallbackRequest request,
-                                  @Context HttpHeaders headers) {
+                                  @Context HttpHeaders headers,
+                                  @Context HttpServerRequest httpRequest) {
         try {
             String userAgent = headers.getHeaderString("User-Agent");
-            String ipAddress = headers.getHeaderString("X-Forwarded-For");
-            if (ipAddress == null) {
-                ipAddress = headers.getHeaderString("X-Real-IP");
-            }
-            if (ipAddress == null) {
-                ipAddress = "unknown";
-            }
+            String ipAddress = ipCliente(httpRequest);
             
             LoginResponse response = oauthService.procesarCallbackApple(
                 request.code,
@@ -263,18 +255,24 @@ public class AuthResource {
      */
     @POST
     @Path("/login")
-    public Response loginPassword(LoginPasswordRequest request, @Context HttpHeaders headers) {
+    public Response loginPassword(LoginPasswordRequest request, @Context HttpHeaders headers,
+                                  @Context HttpServerRequest httpRequest) {
         if (request == null || request.email == null || request.password == null || request.dispositivoId == null) {
             return Response.status(Response.Status.BAD_REQUEST)
                     .entity(new ErrorResponse("email, password y dispositivo_id requeridos"))
                     .build();
+        }
+        String ip = ipCliente(httpRequest);
+        Response limitado = limitar("login", ip, request.email);
+        if (limitado != null) {
+            return limitado;
         }
         return passwordAuthService.autenticar(request.email, request.password)
                 .map(usuario -> Response.ok(passwordAuthService.abrirSesion(
                         usuario,
                         request.dispositivoId,
                         headers.getHeaderString("User-Agent"),
-                        ipCliente(headers))).build())
+                        ip)).build())
                 .orElseGet(() -> Response.status(Response.Status.UNAUTHORIZED)
                         .entity(new ErrorResponse("Credenciales incorrectas"))
                         .build());
@@ -286,11 +284,15 @@ public class AuthResource {
      */
     @POST
     @Path("/recuperar-contrasena")
-    public Response recuperarContrasena(RecuperarContrasenaRequest request) {
+    public Response recuperarContrasena(RecuperarContrasenaRequest request, @Context HttpServerRequest httpRequest) {
         if (request == null || request.email == null || request.email.isBlank()) {
             return Response.status(Response.Status.BAD_REQUEST)
                     .entity(new ErrorResponse("email requerido"))
                     .build();
+        }
+        Response limitado = limitar("recuperar-contrasena", ipCliente(httpRequest), request.email);
+        if (limitado != null) {
+            return limitado;
         }
         try {
             tokenContrasenaService.solicitarRecuperacion(request.email);
@@ -306,7 +308,11 @@ public class AuthResource {
      */
     @POST
     @Path("/restablecer-contrasena")
-    public Response restablecerContrasena(RestablecerContrasenaRequest request) {
+    public Response restablecerContrasena(RestablecerContrasenaRequest request, @Context HttpServerRequest httpRequest) {
+        Response limitado = limitar("restablecer-contrasena", ipCliente(httpRequest), null);
+        if (limitado != null) {
+            return limitado;
+        }
         if (request == null || request.token == null || request.passwordNueva == null) {
             return Response.status(Response.Status.BAD_REQUEST)
                     .entity(new ErrorResponse("token y password_nueva requeridos"))
@@ -352,12 +358,28 @@ public class AuthResource {
         return Response.noContent().build();
     }
 
-    private String ipCliente(HttpHeaders headers) {
-        String ip = headers.getHeaderString("X-Forwarded-For");
-        if (ip == null) {
-            ip = headers.getHeaderString("X-Real-IP");
+    /**
+     * IP del cliente según la conexión. Detrás de un proxy, Quarkus la toma de las cabeceras de reenvío
+     * solo si se activa {@code quarkus.http.proxy.*} (ver application.properties); así no se puede falsificar.
+     */
+    private static String ipCliente(HttpServerRequest httpRequest) {
+        if (httpRequest == null || httpRequest.remoteAddress() == null) {
+            return "unknown";
         }
-        return ip == null ? "unknown" : ip;
+        return httpRequest.remoteAddress().hostAddress();
+    }
+
+    /** 429 con Retry-After si se ha superado el límite de peticiones; null si se permite. */
+    private Response limitar(String operacion, String ip, String email) {
+        Duration espera = limitador.registrar(operacion, ip, email);
+        if (espera.isZero()) {
+            return null;
+        }
+        log.warnf("Límite de peticiones superado en %s desde %s", operacion, ip);
+        return Response.status(Response.Status.TOO_MANY_REQUESTS)
+                .header("Retry-After", Math.max(1, espera.toSeconds()))
+                .entity(new ErrorResponse("Demasiados intentos. Vuelve a intentarlo más tarde"))
+                .build();
     }
 
     // Helper DTOs
