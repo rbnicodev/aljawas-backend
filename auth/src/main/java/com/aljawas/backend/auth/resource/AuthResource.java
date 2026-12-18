@@ -187,7 +187,7 @@ public class AuthResource {
     
     /**
      * POST /api/auth/refresh
-     * Refresca el JWT usando un refresh token
+     * Refresca el JWT y rota el refresh token: la respuesta trae uno nuevo y el enviado deja de valer.
      */
     @POST
     @Path("/refresh")
@@ -198,8 +198,8 @@ public class AuthResource {
                     .build();
         }
         try {
-            String jwt = jwtService.refrescarJwt(request.refreshToken, request.dispositivoId);
-            return Response.ok(new RefreshResponse(jwt)).build();
+            JwtService.Refresco refresco = jwtService.refrescarJwt(request.refreshToken, request.dispositivoId);
+            return Response.ok(new RefreshResponse(refresco.accessToken(), refresco.refreshToken())).build();
         } catch (SecurityException e) {
             return Response.status(Response.Status.UNAUTHORIZED)
                     .entity(new ErrorResponse("Refresh fallido: " + e.getMessage()))
@@ -404,8 +404,13 @@ public class AuthResource {
         @JsonProperty("expires_in")
         public Long expiresIn = 3600L;
 
-        public RefreshResponse(String accessToken) {
+        /** Nuevo refresh token: el enviado en la petición ya no vale. */
+        @JsonProperty("refresh_token")
+        public String refreshToken;
+
+        public RefreshResponse(String accessToken, String refreshToken) {
             this.accessToken = accessToken;
+            this.refreshToken = refreshToken;
         }
     }
 

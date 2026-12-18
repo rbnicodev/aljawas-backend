@@ -156,7 +156,7 @@ public class PasswordAuthService {
         jwtService.crearSesion(usuario.usuarioId(), dispositivoId, userAgent, ipAddress, jwt);
         return new LoginResponse(
                 jwt,
-                refreshToken.token,
+                refreshToken.tokenEnClaro,
                 usuario.usuarioId(),
                 datos.email(),
                 usuario.nombre(),

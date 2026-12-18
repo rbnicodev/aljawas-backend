@@ -3,19 +3,14 @@ package com.aljawas.backend.auth.service;
 import com.aljawas.backend.auth.model.TokenContrasena;
 import com.aljawas.backend.mail.EmailService;
 import com.aljawas.backend.shared.security.PasswordHasher;
+import com.aljawas.backend.shared.security.TokensOpacos;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.LocalDateTime;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.List;
 
 /**
@@ -28,8 +23,6 @@ public class TokenContrasenaService {
     static final String CLAVE_HORAS_VALIDEZ = "usuarios.horas_validez_enlace_contrasena";
     // Mismo valor que ParametrosPorDefecto: auth no puede depender de parametros (ciclo de módulos).
     static final int HORAS_VALIDEZ_POR_DEFECTO = 168;
-
-    private static final SecureRandom RANDOM = new SecureRandom();
 
     @Inject
     EntityManager em;
@@ -109,7 +102,7 @@ public class TokenContrasenaService {
         if (token == null || token.isBlank()) {
             return false;
         }
-        TokenContrasena registro = TokenContrasena.buscarPorHash(sha256(token));
+        TokenContrasena registro = TokenContrasena.buscarPorHash(TokensOpacos.hash(token));
         if (registro == null || registro.usadoEn != null
             || registro.expiraEn.isBefore(LocalDateTime.now())) {
             return false;
@@ -128,7 +121,7 @@ public class TokenContrasenaService {
         registro.usadoEn = LocalDateTime.now();
         // Cierra la sesión en todos los dispositivos: el acceso anterior pudo quedar comprometido.
         jwtService.terminarTodasLasSesionesDelUsuario(registro.usuarioId);
-        jwtService.revocarTodosLosTokelsDelUsuario(registro.usuarioId);
+        jwtService.revocarTodosLosTokensDelUsuario(registro.usuarioId);
         return true;
     }
 
@@ -139,13 +132,11 @@ public class TokenContrasenaService {
         em.createNativeQuery("DELETE FROM tokens_contrasena WHERE usuario_id = :usuarioId AND usado_en IS NULL")
             .setParameter("usuarioId", usuarioId)
             .executeUpdate();
-        byte[] bytes = new byte[32];
-        RANDOM.nextBytes(bytes);
-        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        String token = TokensOpacos.generar();
 
         TokenContrasena registro = new TokenContrasena();
         registro.usuarioId = usuarioId;
-        registro.tokenHash = sha256(token);
+        registro.tokenHash = TokensOpacos.hash(token);
         registro.expiraEn = LocalDateTime.now().plusHours(horasValidez(localId));
         registro.persist();
         return token;
@@ -165,15 +156,6 @@ public class TokenContrasenaService {
 
     private String enlace(String token) {
         return frontendBaseUrl + "/restablecer-contrasena?token=" + token;
-    }
-
-    static String sha256(String valor) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(valor.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 no disponible", e);
-        }
     }
 
     private static String escapar(String texto) {
