@@ -18,6 +18,10 @@
             <artifactId>shared</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.aljawas.backend</groupId>
+            <artifactId>mail</artifactId>
+        </dependency>
+        <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-arc</artifactId>
         </dependency>

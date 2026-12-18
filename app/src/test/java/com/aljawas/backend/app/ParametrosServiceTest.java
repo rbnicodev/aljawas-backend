@@ -3,11 +3,11 @@ package com.aljawas.backend.app;
 import com.aljawas.backend.parametros.model.TipoParametro;
 import com.aljawas.backend.parametros.model.ValorPorDefecto;
 import com.aljawas.backend.parametros.service.ParametrosService;
+import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-import jakarta.transaction.Transactional;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -27,7 +27,7 @@ class ParametrosServiceTest {
     EntityManager em;
 
     @Test
-    @Transactional
+    @TestTransaction
     void inicializaParametroEnTodosLosLocalesConTooltipYTipo() {
         Integer localId = crearLocal("PARAM-INIT");
         Map<String, ValorPorDefecto> valores = Map.of(
@@ -47,7 +47,7 @@ class ParametrosServiceTest {
     }
 
     @Test
-    @Transactional
+    @TestTransaction
     void noSobrescribeValorYaConfiguradoEnElLocal() {
         Integer localId = crearLocal("PARAM-NO-SOBRESCRIBE");
         Map<String, ValorPorDefecto> valores = Map.of(
@@ -64,7 +64,7 @@ class ParametrosServiceTest {
     }
 
     @Test
-    @Transactional
+    @TestTransaction
     void alDarDeAltaUnLocalCreaSusParametrosYNoAfectaAOtros() {
         Integer otroLocalId = crearLocal("PARAM-OTRO");
         Map<String, ValorPorDefecto> valores = Map.of(
@@ -79,7 +79,7 @@ class ParametrosServiceTest {
     }
 
     @Test
-    @Transactional
+    @TestTransaction
     void devuelveVacioSiLaClaveNoExisteParaElLocal() {
         Integer localId = crearLocal("PARAM-VACIO");
 
@@ -89,7 +89,8 @@ class ParametrosServiceTest {
 
     private Integer crearLocal(String codigo) {
         Object id = em.createNativeQuery(
-                "INSERT INTO locales (codigo, nombre) VALUES (:codigo, :codigo) RETURNING id")
+                "INSERT INTO locales (codigo, nombre) VALUES (:codigo, :codigo) "
+                + "ON CONFLICT (codigo) DO UPDATE SET nombre = locales.nombre RETURNING id")
             .setParameter("codigo", codigo)
             .getSingleResult();
         return ((Number) id).intValue();

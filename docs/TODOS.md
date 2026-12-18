@@ -165,6 +165,14 @@ Endpoints:
   - Facturas con cobrado ≥ importe.
   - Autenticación: `payments.listar`
 
+#### 7. Módulo EMAIL y enlaces de contraseña
+Módulo `mail` (`EmailService` sobre `quarkus-mailer`, SMTP configurable con `ALJAWAS_SMTP_*` / `QUARKUS_MAILER_*`) y enlaces de un solo uso (tabla `tokens_contrasena`, V25; solo se guarda el hash SHA-256 del token):
+- [x] Alta de usuario sin contraseña: `POST /api/users` envía un enlace a `<ALJAWAS_FRONTEND_BASE_URL>/restablecer-contrasena` para que el usuario la establezca ✅ COMPLETADO
+- [x] `POST /api/auth/recuperar-contrasena` - Envía el enlace de recuperación. Responde 204 exista o no el email ✅ COMPLETADO
+- [x] `POST /api/auth/restablecer-contrasena` - `{ token, password_nueva }`. Token de un solo uso; revoca los refresh tokens del usuario ✅ COMPLETADO
+- Validez del enlace: parámetro por local `usuarios.horas_validez_enlace_contrasena` (168 h por defecto).
+- Si el envío del email falla, el alta se completa igualmente y el error queda en el log.
+
 ### Estructura de Respuesta Estándar
 
 Todas las APIs deben seguir este patrón:
