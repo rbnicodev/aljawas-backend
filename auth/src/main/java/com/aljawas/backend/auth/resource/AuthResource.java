@@ -374,7 +374,7 @@ public class AuthResource {
 
         public String email;
 
-        /** Nombre para mostrar (el completo si existe) */
+        /** Nombre del socio */
         public String nombre;
 
         @JsonProperty("local_id")

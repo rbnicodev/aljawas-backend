@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-19 · 175 tests en verde (`mvn clean install`)
+**Última revisión**: 2026-12-19 · 182 tests en verde (`mvn clean install`)
 
 ---
 
@@ -75,23 +75,16 @@ Endpoints para gestión de usuarios:
 - [x] `DELETE /api/users/{id}` - Desactivar usuario (baja lógica; no se puede desactivar a uno mismo) ✅ COMPLETADO (`users.eliminar`)
 
 ### 2. Módulo RESERVAS DE DÍAS
-Endpoints para reservar disponibilidad de días:
-- [x] `GET /api/reservations/day` - Listar reservas ✅ COMPLETADO
-  - Response: `[{ id, date, time, userId, userName, localId, status }, ...]`
-  - Parámetros: date, localId, userId (filtros)
-  - Autenticación: `reservations.listar`
-  
-- [x] `POST /api/reservations/day` - Crear reserva ✅ COMPLETADO
-  - Request: `{ date, time, userId, description? }`
-  - Response: `{ id, date, time, userId, status: "pending" }`
-  - Autenticación: `reservations.crear`
-  
-- [x] `PUT /api/reservations/day/{id}` - Actualizar reserva ✅ COMPLETADO
-  - Request: `{ date?, time?, status? }`
-  - Autenticación: `reservations.editar`
-  
-- [x] `DELETE /api/reservations/day/{id}` - Cancelar reserva ✅ COMPLETADO
-  - Autenticación: `reservations.cancelar` + propiedad
+Cada socio reserva el local para un día entero. Como mucho una reserva activa por día y local
+(índice único parcial `uk_reservas_day_local_fecha_activa`, V29).
+- [x] `GET /api/reservations/day?desde=&hasta=`: calendario por rango, ordenado por fecha, con `usuarioNombre`
+- [x] `GET /api/reservations/day/usuario/{id}`, `/local/{id}`, `/fecha/{fecha}`, `/{id}`
+- [x] `POST /api/reservations/day`: sin `usuarioId`/`localId` reserva para uno mismo en su local. `DIA_OCUPADO` (409),
+  `FECHA_INVALIDA` (400) para días pasados
+- [x] `PUT /api/reservations/day/{id}`: solo cambia la descripción
+- [x] `DELETE /api/reservations/day/{id}` (204): solo de hoy en adelante (`RESERVA_PASADA`, 409)
+- [x] Reservar, editar o cancelar para otro socio exige `reservations.editar` (`RESERVA_NO_PROPIA`, 403)
+- [x] Cancelar y volver a reservar el mismo día funciona (la restricción antigua contaba las canceladas)
 
 ### 3. Módulo TABLÓN (News/Bulletin Board)
 Endpoints para noticias y anuncios:

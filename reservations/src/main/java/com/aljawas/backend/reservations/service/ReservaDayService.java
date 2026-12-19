@@ -1,109 +1,118 @@
 package com.aljawas.backend.reservations.service;
 
-import com.aljawas.backend.shared.paginacion.PeticionPagina;
-import com.aljawas.backend.shared.paginacion.Pagina;
-import com.aljawas.backend.shared.paginacion.ConsultaPaginada;
-import com.aljawas.backend.reservations.model.ReservaDay;
 import com.aljawas.backend.reservations.dto.ReservaDayResponseDto;
+import com.aljawas.backend.reservations.model.ReservaDay;
+import com.aljawas.backend.shared.error.ApiException;
+import com.aljawas.backend.shared.paginacion.ConsultaPaginada;
+import com.aljawas.backend.shared.paginacion.Pagina;
+import com.aljawas.backend.shared.paginacion.PeticionPagina;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
-import java.time.LocalDate;
-import java.util.List;
-import java.util.Optional;
-import java.util.stream.Collectors;
+import jakarta.ws.rs.core.Response;
 
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Reservas de día completo. Cada local tiene como mucho una reserva activa (no cancelada) por día;
+ * la base de datos lo garantiza con el índice único parcial uk_reservas_day_local_fecha_activa.
+ */
 @ApplicationScoped
 public class ReservaDayService {
-    
+
     @PersistenceContext
-    private EntityManager em;
-    
+    EntityManager em;
+
     @Transactional
     public ReservaDay crearReserva(Integer usuarioId, Integer localId, LocalDate fechaReserva, String descripcion) {
-        ReservaDay reserva = new ReservaDay(usuarioId, localId, fechaReserva);
-        if (descripcion != null && !descripcion.trim().isEmpty()) {
-            reserva.setDescripcion(descripcion);
+        if (diaOcupado(localId, fechaReserva)) {
+            throw diaOcupado();
         }
-        em.persist(reserva);
+        ReservaDay reserva = new ReservaDay(usuarioId, localId, fechaReserva);
+        if (descripcion != null && !descripcion.isBlank()) {
+            reserva.setDescripcion(descripcion.trim());
+        }
+        try {
+            em.persist(reserva);
+            em.flush();
+        } catch (PersistenceException e) {
+            // Otro socio ha reservado el mismo día a la vez
+            throw diaOcupado();
+        }
         return reserva;
     }
-    
+
     @Transactional
-    public ReservaDay actualizarReserva(Integer id, String descripcion, Boolean confirmada) {
+    public ReservaDay actualizarDescripcion(Integer id, String descripcion) {
         ReservaDay reserva = em.find(ReservaDay.class, id);
         if (reserva == null) {
             return null;
         }
-        
-        if (descripcion != null) {
-            reserva.setDescripcion(descripcion);
-        }
-        if (confirmada != null) {
-            reserva.setConfirmada(confirmada);
-        }
-        
-        em.merge(reserva);
+        reserva.setDescripcion(descripcion == null || descripcion.isBlank() ? null : descripcion.trim());
         return reserva;
     }
-    
+
     @Transactional
-    public boolean cancelarReserva(Integer id, String motivo) {
+    public void cancelarReserva(Integer id, String motivo) {
         ReservaDay reserva = em.find(ReservaDay.class, id);
-        if (reserva == null) {
-            return false;
-        }
-        
         reserva.setCancelada(true);
         reserva.setMotivoCancelacion(motivo);
-        em.merge(reserva);
-        return true;
     }
-    
+
     public Optional<ReservaDay> obtenerPorId(Integer id) {
-        try {
-            ReservaDay reserva = em.find(ReservaDay.class, id);
-            return Optional.ofNullable(reserva);
-        } catch (Exception e) {
-            return Optional.empty();
-        }
+        return Optional.ofNullable(em.find(ReservaDay.class, id));
     }
-    
+
+    /** Usuario activo de ese local, para reservar en su nombre. */
+    public boolean usuarioDelLocal(Integer usuarioId, Integer localId) {
+        return !em.createQuery("SELECT u.id FROM Usuario u WHERE u.id = :id AND u.localId = :local AND u.activo = true")
+            .setParameter("id", usuarioId)
+            .setParameter("local", localId)
+            .getResultList().isEmpty();
+    }
+
     /**
-     * Reservas no canceladas, de la fecha más reciente a la más antigua. Cada filtro null no se aplica
-     * (localId null = todos los locales, solo para el god).
+     * Reservas no canceladas. Cada filtro null no se aplica (localId null = todos los locales, solo para el god).
+     * Con rango de fechas se ordenan por fecha ascendente (calendario); si no, de la más reciente a la más antigua.
      */
-    public Pagina<ReservaDay> pagina(Integer localId, Integer usuarioId, LocalDate fecha, PeticionPagina peticion) {
-        StringBuilder desde = new StringBuilder("FROM ReservaDay r WHERE r.cancelada = false");
-        if (localId != null) {
-            desde.append(" AND r.localId = :localId");
-        }
-        if (usuarioId != null) {
-            desde.append(" AND r.usuarioId = :usuarioId");
-        }
-        if (fecha != null) {
-            desde.append(" AND r.fechaReserva = :fecha");
-        }
-        ConsultaPaginada<ReservaDay> consulta = ConsultaPaginada.de(em, ReservaDay.class, "r", desde.toString())
-            .ordenadaPor("r.fechaReserva DESC, r.id DESC");
-        if (localId != null) {
-            consulta.param("localId", localId);
-        }
-        if (usuarioId != null) {
-            consulta.param("usuarioId", usuarioId);
-        }
-        if (fecha != null) {
-            consulta.param("fecha", fecha);
-        }
+    public Pagina<ReservaDay> pagina(Integer localId, Integer usuarioId, LocalDate fecha,
+                                     LocalDate desde, LocalDate hasta, PeticionPagina peticion) {
+        StringBuilder where = new StringBuilder("FROM ReservaDay r WHERE r.cancelada = false");
+        Map<String, Object> params = new HashMap<>();
+        filtro(where, params, localId, "r.localId = :localId", "localId");
+        filtro(where, params, usuarioId, "r.usuarioId = :usuarioId", "usuarioId");
+        filtro(where, params, fecha, "r.fechaReserva = :fecha", "fecha");
+        filtro(where, params, desde, "r.fechaReserva >= :desde", "desde");
+        filtro(where, params, hasta, "r.fechaReserva <= :hasta", "hasta");
+        boolean rango = desde != null || hasta != null;
+        ConsultaPaginada<ReservaDay> consulta = ConsultaPaginada.de(em, ReservaDay.class, "r", where.toString())
+            .ordenadaPor(rango ? "r.fechaReserva ASC, r.id ASC" : "r.fechaReserva DESC, r.id DESC");
+        params.forEach(consulta::param);
         return consulta.pagina(peticion);
     }
 
-    public ReservaDayResponseDto convertirADto(ReservaDay reserva) {
-        if (reserva == null) {
-            return null;
+    /** Nombres de los socios, por id. */
+    public Map<Integer, String> nombres(Collection<Integer> usuarioIds) {
+        Map<Integer, String> nombres = new HashMap<>();
+        if (usuarioIds.isEmpty()) {
+            return nombres;
         }
-        return new ReservaDayResponseDto(
+        List<Object[]> filas = em.createQuery("SELECT u.id, u.nombre FROM Usuario u WHERE u.id IN :ids", Object[].class)
+            .setParameter("ids", usuarioIds)
+            .getResultList();
+        filas.forEach(f -> nombres.put((Integer) f[0], (String) f[1]));
+        return nombres;
+    }
+
+    public ReservaDayResponseDto convertirADto(ReservaDay reserva, String usuarioNombre) {
+        ReservaDayResponseDto dto = new ReservaDayResponseDto(
             reserva.getId(),
             reserva.getUsuarioId(),
             reserva.getLocalId(),
@@ -115,5 +124,32 @@ public class ReservaDayService {
             reserva.getFechaCreacion(),
             reserva.getFechaActualizacion()
         );
+        dto.setUsuarioNombre(usuarioNombre);
+        return dto;
+    }
+
+    public ReservaDayResponseDto convertirADto(ReservaDay reserva) {
+        return convertirADto(reserva, nombres(List.of(reserva.getUsuarioId())).get(reserva.getUsuarioId()));
+    }
+
+    private boolean diaOcupado(Integer localId, LocalDate fecha) {
+        return !em.createQuery("SELECT r.id FROM ReservaDay r WHERE r.localId = :local AND r.fechaReserva = :fecha "
+                + "AND r.cancelada = false")
+            .setParameter("local", localId)
+            .setParameter("fecha", fecha)
+            .setMaxResults(1)
+            .getResultList().isEmpty();
+    }
+
+    private static ApiException diaOcupado() {
+        return new ApiException(Response.Status.CONFLICT, "DIA_OCUPADO", "Ese día ya está reservado");
+    }
+
+    private static void filtro(StringBuilder where, Map<String, Object> params, Object valor, String condicion,
+                               String nombre) {
+        if (valor != null) {
+            where.append(" AND ").append(condicion);
+            params.put(nombre, valor);
+        }
     }
 }

@@ -16,7 +16,7 @@ public class DatosUsuarioService {
     EntityManager em;
 
     /**
-     * @param nombre      nombre para mostrar: el completo si lo hay, si no el corto
+     * @param nombre      nombre del socio, el mismo que muestra la gestión de usuarios
      * @param localNombre nombre del local, o null si el usuario no tiene
      */
     public record DatosUsuario(Integer usuarioId, String email, Integer localId,
@@ -30,7 +30,7 @@ public class DatosUsuarioService {
     public DatosUsuario datosDe(Integer usuarioId) {
         List<?> filas = em.createNativeQuery("""
                         SELECT u.email, u.local_id, u.es_god, u.activo, u.bloqueado,
-                               COALESCE(NULLIF(trim(u.nombre_completo), ''), u.nombre), l.nombre
+                               u.nombre, l.nombre
                         FROM usuarios u
                         LEFT JOIN locales l ON l.id = u.local_id
                         WHERE u.id = :usuarioId
