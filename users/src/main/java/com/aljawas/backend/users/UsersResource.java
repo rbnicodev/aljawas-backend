@@ -1,9 +1,12 @@
 package com.aljawas.backend.users;
 
+import org.jboss.resteasy.reactive.ResponseStatus;
+import com.aljawas.backend.shared.error.ApiException;
 import com.aljawas.backend.users.service.UsuarioException;
 import com.aljawas.backend.users.service.UsuarioService;
 import com.aljawas.backend.users.dto.ActualizarUsuarioDto;
 import com.aljawas.backend.users.dto.BalanceDto;
+import com.aljawas.backend.users.dto.FacturaPagadaDto;
 import com.aljawas.backend.users.dto.CrearUsuarioDto;
 import com.aljawas.backend.users.dto.UsuarioResponseDto;
 import com.aljawas.backend.shared.ApiResponse;
@@ -48,7 +51,7 @@ public class UsersResource {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {USERS_LISTAR})
-    public Response listarUsuarios(@QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
+    public ApiResponse<List<UsuarioResponseDto>> listarUsuarios(@QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
         JwtSecurityContext.JwtPrincipal solicitante = solicitante();
         List<Usuario> usuarios = usuarioService.obtenerVisiblesPara(
             solicitante.getUserId(), solicitante.getLocalId(),
@@ -56,7 +59,7 @@ public class UsersResource {
         // Paginación en memoria: la visibilidad se decide en Java y un local tiene pocos usuarios
         Pagina<UsuarioResponseDto> pagina = Pagina.de(usuarios, PeticionPagina.de(page, pageSize))
             .map(usuarioService::convertirADto);
-        return Response.ok(ApiResponse.paginada(pagina, "Usuarios obtenidos exitosamente")).build();
+        return ApiResponse.paginada(pagina, "Usuarios obtenidos exitosamente");
     }
     
     /**
@@ -67,19 +70,17 @@ public class UsersResource {
     @Path("/{id}")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {USERS_LISTAR})
-    public Response obtenerUsuario(@PathParam("id") Integer id) {
+    public ApiResponse<UsuarioResponseDto> obtenerUsuario(@PathParam("id") Integer id) {
         JwtSecurityContext.JwtPrincipal solicitante = solicitante();
         Usuario usuario = usuarioService.obtenerPorId(id).orElse(null);
         if (usuario == null || !usuario.getActivo()
             || !usuarioService.esVisiblePara(usuario, solicitante.getUserId(), solicitante.getLocalId(),
                 Boolean.TRUE.equals(solicitante.isGod()), gestionaUsuarios())) {
-            return Response.status(Response.Status.NOT_FOUND)
-                .entity(ApiResponse.error("NO_ENCONTRADO", "Usuario no encontrado"))
-                .build();
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Usuario no encontrado");
         }
         
         UsuarioResponseDto dto = usuarioService.convertirADto(usuario);
-        return Response.ok(ApiResponse.success(dto, "Usuario obtenido exitosamente")).build();
+        return ApiResponse.success(dto, "Usuario obtenido exitosamente");
     }
 
     private JwtSecurityContext.JwtPrincipal solicitante() {
@@ -98,17 +99,12 @@ public class UsersResource {
     @Path("/{id}/balance")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {PAYMENTS_LISTAR})
-    public Response obtenerBalance(@PathParam("id") Integer id) {
-        try {
-            verificarAlcance(usuarioService.cargar(id), solicitante());
-            
-            BalanceDto balanceDto = new BalanceDto(id, usuarioService.deudaPendiente(id), "EUR", LocalDateTime.now());
-            
-            return Response.ok(ApiResponse.success(balanceDto, "Balance obtenido exitosamente")).build();
-            
-        } catch (UsuarioException e) {
-            return error(e);
-        }
+    public ApiResponse<BalanceDto> obtenerBalance(@PathParam("id") Integer id) {
+        verificarAlcance(usuarioService.cargar(id), solicitante());
+        
+        BalanceDto balanceDto = new BalanceDto(id, usuarioService.deudaPendiente(id), "EUR", LocalDateTime.now());
+        
+        return ApiResponse.success(balanceDto, "Balance obtenido exitosamente");
     }
     
     /**
@@ -118,14 +114,10 @@ public class UsersResource {
     @Path("/{id}/balance-history")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {PAYMENTS_LISTAR})
-    public Response historialBalance(@PathParam("id") Integer id) {
-        try {
-            verificarAlcance(usuarioService.cargar(id), solicitante());
-            return Response.ok(ApiResponse.success(usuarioService.facturasPagadas(id),
-                "Historial de facturas pagadas obtenido exitosamente")).build();
-        } catch (UsuarioException e) {
-            return error(e);
-        }
+    public ApiResponse<List<FacturaPagadaDto>> historialBalance(@PathParam("id") Integer id) {
+        verificarAlcance(usuarioService.cargar(id), solicitante());
+        return ApiResponse.success(usuarioService.facturasPagadas(id),
+            "Historial de facturas pagadas obtenido exitosamente");
     }
 
     /**
@@ -135,26 +127,19 @@ public class UsersResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {USERS_CREAR})
-    public Response crearUsuario(CrearUsuarioDto dto) {
-        try {
-            if (dto == null) {
-                return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(ApiResponse.error("BODY_REQUERIDO", "Debe enviar los datos del usuario"))
-                    .build();
-            }
-            Usuario usuario = usuarioService.crearPorAdmin(dto, localDeEscritura(solicitante(), dto.localId()));
-            try {
-                tokenContrasenaService.enviarEnlaceAlta(usuario.getId(), usuario.getNombre(),
-                    usuario.getEmail(), usuario.getLocalId());
-            } catch (EmailException e) {
-                log.error("Usuario creado pero no se pudo enviar el email de alta", e);
-            }
-            return Response.status(Response.Status.CREATED)
-                .entity(ApiResponse.success(usuarioService.convertirADto(usuario), "Usuario creado exitosamente"))
-                .build();
-        } catch (UsuarioException e) {
-            return error(e);
+    @ResponseStatus(201)
+    public ApiResponse<UsuarioResponseDto> crearUsuario(CrearUsuarioDto dto) {
+        if (dto == null) {
+            throw new ApiException(Response.Status.BAD_REQUEST, "BODY_REQUERIDO", "Debe enviar los datos del usuario");
         }
+        Usuario usuario = usuarioService.crearPorAdmin(dto, localDeEscritura(solicitante(), dto.localId()));
+        try {
+            tokenContrasenaService.enviarEnlaceAlta(usuario.getId(), usuario.getNombre(),
+                usuario.getEmail(), usuario.getLocalId());
+        } catch (EmailException e) {
+            log.error("Usuario creado pero no se pudo enviar el email de alta", e);
+        }
+        return ApiResponse.success(usuarioService.convertirADto(usuario), "Usuario creado exitosamente");
     }
 
     /**
@@ -165,25 +150,19 @@ public class UsersResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {USERS_EDITAR})
-    public Response actualizarUsuario(@PathParam("id") Integer id, ActualizarUsuarioDto dto) {
-        try {
-            JwtSecurityContext.JwtPrincipal solicitante = solicitante();
-            verificarAlcance(usuarioService.cargar(id), solicitante);
-            if (dto == null) {
-                return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(ApiResponse.error("BODY_REQUERIDO", "Debe enviar los datos a modificar"))
-                    .build();
-            }
-            if (Boolean.FALSE.equals(dto.activo()) && id.equals(solicitante.getUserId())) {
-                throw new UsuarioException(Response.Status.BAD_REQUEST, "AUTO_DESACTIVACION",
-                    "No puedes desactivar tu propio usuario");
-            }
-            Usuario usuario = usuarioService.actualizarPorAdmin(id, dto);
-            return Response.ok(ApiResponse.success(usuarioService.convertirADto(usuario),
-                "Usuario actualizado exitosamente")).build();
-        } catch (UsuarioException e) {
-            return error(e);
+    public ApiResponse<UsuarioResponseDto> actualizarUsuario(@PathParam("id") Integer id, ActualizarUsuarioDto dto) {
+        JwtSecurityContext.JwtPrincipal solicitante = solicitante();
+        verificarAlcance(usuarioService.cargar(id), solicitante);
+        if (dto == null) {
+            throw new ApiException(Response.Status.BAD_REQUEST, "BODY_REQUERIDO", "Debe enviar los datos a modificar");
         }
+        if (Boolean.FALSE.equals(dto.activo()) && id.equals(solicitante.getUserId())) {
+            throw new UsuarioException(Response.Status.BAD_REQUEST, "AUTO_DESACTIVACION",
+                "No puedes desactivar tu propio usuario");
+        }
+        Usuario usuario = usuarioService.actualizarPorAdmin(id, dto);
+        return ApiResponse.success(usuarioService.convertirADto(usuario),
+            "Usuario actualizado exitosamente");
     }
 
     /**
@@ -193,19 +172,15 @@ public class UsersResource {
     @Path("/{id}")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {USERS_ELIMINAR})
-    public Response eliminarUsuario(@PathParam("id") Integer id) {
-        try {
-            JwtSecurityContext.JwtPrincipal solicitante = solicitante();
-            verificarAlcance(usuarioService.cargar(id), solicitante);
-            if (id.equals(solicitante.getUserId())) {
-                throw new UsuarioException(Response.Status.BAD_REQUEST, "AUTO_ELIMINACION",
-                    "No puedes eliminar tu propio usuario");
-            }
-            usuarioService.desactivar(id);
-            return Response.ok(ApiResponse.success(null, "Usuario eliminado exitosamente")).build();
-        } catch (UsuarioException e) {
-            return error(e);
+    public ApiResponse<Void> eliminarUsuario(@PathParam("id") Integer id) {
+        JwtSecurityContext.JwtPrincipal solicitante = solicitante();
+        verificarAlcance(usuarioService.cargar(id), solicitante);
+        if (id.equals(solicitante.getUserId())) {
+            throw new UsuarioException(Response.Status.BAD_REQUEST, "AUTO_ELIMINACION",
+                "No puedes eliminar tu propio usuario");
         }
+        usuarioService.desactivar(id);
+        return ApiResponse.success(null, "Usuario eliminado exitosamente");
     }
 
     /** Un administrador solo gestiona usuarios de su local; el god indica el localId al crear. */
@@ -232,18 +207,5 @@ public class UsersResource {
         if (solicitante.getLocalId() == null || !solicitante.getLocalId().equals(usuario.getLocalId())) {
             throw new UsuarioException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Usuario no encontrado");
         }
-    }
-
-    private Response error(UsuarioException e) {
-        return Response.status(e.getStatus())
-            .entity(ApiResponse.error(e.getCodigo(), e.getMessage()))
-            .build();
-    }
-
-    @GET
-    @Path("/health")
-    @Produces(MediaType.APPLICATION_JSON)
-    public String health() {
-        return "{\"status\":\"healthy\"}";
     }
 }

@@ -1,5 +1,6 @@
 package com.aljawas.backend.mesas;
 
+import org.jboss.resteasy.reactive.ResponseStatus;
 import com.aljawas.backend.auth.annotation.Secure;
 import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
 import com.aljawas.backend.mesas.dto.ActualizarPlatoMesaRequest;
@@ -70,7 +71,7 @@ public class MesasResource {
 
     @GET
     @Path("/parametros")
-    public Response obtenerParametros(@QueryParam("localId") Integer localId) {
+    public ApiResponse<Map<String,String>> obtenerParametros(@QueryParam("localId") Integer localId) {
         JwtPrincipal p = principal();
         permisos.requerir(p, LISTAR);
         return ok(parametros.obtener(localDe(p, localId)), "Parámetros de mesas");
@@ -78,7 +79,7 @@ public class MesasResource {
 
     @PUT
     @Path("/parametros")
-    public Response actualizarParametros(@QueryParam("localId") Integer localId, Map<String, String> valores) {
+    public ApiResponse<Map<String,String>> actualizarParametros(@QueryParam("localId") Integer localId, Map<String, String> valores) {
         JwtPrincipal p = principal();
         permisos.requerir(p, "admin.parametros");
         parametros.actualizar(localDe(p, localId), valores);
@@ -87,7 +88,7 @@ public class MesasResource {
 
     @GET
     @Path("/plantillas")
-    public Response listarPlantillas(@QueryParam("localId") Integer localId) {
+    public ApiResponse<List<PlantillaTurnoResponse>> listarPlantillas(@QueryParam("localId") Integer localId) {
         JwtPrincipal p = principal();
         permisos.requerir(p, LISTAR);
         List<PlantillaTurnoResponse> data = programas.plantillas(localDe(p, localId)).stream()
@@ -97,7 +98,8 @@ public class MesasResource {
 
     @POST
     @Path("/plantillas")
-    public Response crearPlantilla(@QueryParam("localId") Integer localId, @Valid PlantillaTurnoRequest req) {
+    @ResponseStatus(201)
+    public ApiResponse<PlantillaTurnoResponse> crearPlantilla(@QueryParam("localId") Integer localId, @Valid PlantillaTurnoRequest req) {
         JwtPrincipal p = principal();
         permisos.requerir(p, GESTIONAR);
         var plantilla = programas.crearPlantilla(localDe(p, localId), req.nombre(), req.orden(),
@@ -107,7 +109,7 @@ public class MesasResource {
 
     @GET
     @Path("/programas")
-    public Response listarProgramas(@QueryParam("localId") Integer localId) {
+    public ApiResponse<List<ProgramaMesaResponse>> listarProgramas(@QueryParam("localId") Integer localId) {
         JwtPrincipal p = principal();
         permisos.requerir(p, LISTAR);
         List<ProgramaMesaResponse> data = programas.programas(localDe(p, localId)).stream()
@@ -118,7 +120,8 @@ public class MesasResource {
     /** Crea un programa (p. ej. fiestas) y genera un turno por cada plantilla activa. */
     @POST
     @Path("/programas")
-    public Response crearPrograma(@QueryParam("localId") Integer localId, @Valid ProgramaMesaRequest req) {
+    @ResponseStatus(201)
+    public ApiResponse<ProgramaMesaResponse> crearPrograma(@QueryParam("localId") Integer localId, @Valid ProgramaMesaRequest req) {
         JwtPrincipal p = principal();
         permisos.requerir(p, GESTIONAR);
         var programa = programas.crearPrograma(localDe(p, localId), req.nombre(), req.fechaInicio());
@@ -127,7 +130,7 @@ public class MesasResource {
 
     @GET
     @Path("/programas/{id}/turnos")
-    public Response turnosDePrograma(@PathParam("id") Integer id) {
+    public ApiResponse<List<TurnoMesaResponse>> turnosDePrograma(@PathParam("id") Integer id) {
         JwtPrincipal p = principal();
         permisos.requerir(p, LISTAR);
         var programa = programas.programa(id);
@@ -139,7 +142,7 @@ public class MesasResource {
 
     @GET
     @Path("/turnos/{id}/menu")
-    public Response menuDeTurno(@PathParam("id") Integer id) {
+    public ApiResponse<MenuMesaResponse> menuDeTurno(@PathParam("id") Integer id) {
         JwtPrincipal p = principal();
         permisos.requerir(p, LISTAR);
         verificarLocal(p, turnoAccesible(p, id).getLocalId());
@@ -149,7 +152,8 @@ public class MesasResource {
 
     @POST
     @Path("/turnos/{id}/menu/platos")
-    public Response crearPlato(@PathParam("id") Integer id, @Valid PlatoMesaRequest req) {
+    @ResponseStatus(201)
+    public ApiResponse<PlatoMesaResponse> crearPlato(@PathParam("id") Integer id, @Valid PlatoMesaRequest req) {
         JwtPrincipal p = principal();
         permisos.requerir(p, "menus.crear");
         TurnoMesa turno = turnoAccesible(p, id);
@@ -159,7 +163,7 @@ public class MesasResource {
 
     @PUT
     @Path("/platos/{id}")
-    public Response actualizarPlato(@PathParam("id") Integer id, @Valid ActualizarPlatoMesaRequest req) {
+    public ApiResponse<PlatoMesaResponse> actualizarPlato(@PathParam("id") Integer id, @Valid ActualizarPlatoMesaRequest req) {
         JwtPrincipal p = principal();
         permisos.requerir(p, "menus.editar");
         platoAccesible(p, id);
@@ -169,7 +173,7 @@ public class MesasResource {
 
     @DELETE
     @Path("/platos/{id}")
-    public Response eliminarPlato(@PathParam("id") Integer id) {
+    public ApiResponse<Void> eliminarPlato(@PathParam("id") Integer id) {
         JwtPrincipal p = principal();
         permisos.requerir(p, "menus.eliminar");
         platoAccesible(p, id);
@@ -179,7 +183,7 @@ public class MesasResource {
 
     @PUT
     @Path("/plantillas/{id}")
-    public Response actualizarPlantilla(@PathParam("id") Integer id, @Valid PlantillaTurnoRequest req) {
+    public ApiResponse<PlantillaTurnoResponse> actualizarPlantilla(@PathParam("id") Integer id, @Valid PlantillaTurnoRequest req) {
         JwtPrincipal p = principal();
         permisos.requerir(p, GESTIONAR);
         verificarLocal(p, programas.plantilla(id).getLocalId());
@@ -189,7 +193,7 @@ public class MesasResource {
 
     @DELETE
     @Path("/plantillas/{id}")
-    public Response desactivarPlantilla(@PathParam("id") Integer id) {
+    public ApiResponse<Void> desactivarPlantilla(@PathParam("id") Integer id) {
         JwtPrincipal p = principal();
         permisos.requerir(p, GESTIONAR);
         verificarLocal(p, programas.plantilla(id).getLocalId());
@@ -201,7 +205,7 @@ public class MesasResource {
     /** Horas antes del inicio del turno hasta las que se puede editar (null = global del local). */
     @PUT
     @Path("/turnos/{id}/limite-edicion")
-    public Response actualizarLimiteEdicion(@PathParam("id") Integer id, @Valid LimiteEdicionTurnoRequest req) {
+    public ApiResponse<TurnoMesaResponse> actualizarLimiteEdicion(@PathParam("id") Integer id, @Valid LimiteEdicionTurnoRequest req) {
         JwtPrincipal p = principal();
         permisos.requerir(p, GESTIONAR);
         verificarLocal(p, turnoAccesible(p, id).getLocalId());
@@ -211,7 +215,7 @@ public class MesasResource {
 
     @PUT
     @Path("/turnos/{id}/menu/precios")
-    public Response actualizarPrecios(@PathParam("id") Integer id, @Valid PrecioMenuTurnoRequest req) {
+    public ApiResponse<MenuMesaResponse> actualizarPrecios(@PathParam("id") Integer id, @Valid PrecioMenuTurnoRequest req) {
         JwtPrincipal p = principal();
         permisos.requerir(p, GESTIONAR);
         verificarLocal(p, turnoAccesible(p, id).getLocalId());
@@ -221,7 +225,7 @@ public class MesasResource {
 
     @GET
     @Path("/turnos/{id}/disponibilidad")
-    public Response disponibilidad(@PathParam("id") Integer id) {
+    public ApiResponse<DisponibilidadTurnoResponse> disponibilidad(@PathParam("id") Integer id) {
         JwtPrincipal p = principal();
         permisos.requerir(p, LISTAR);
         DisponibilidadTurnoResponse data = reservas.disponibilidad(p, id);
@@ -230,7 +234,7 @@ public class MesasResource {
 
     @GET
     @Path("/turnos/{id}/reservas")
-    public Response reservasDeTurno(@PathParam("id") Integer id) {
+    public ApiResponse<List<ReservaMesaResponse>> reservasDeTurno(@PathParam("id") Integer id) {
         JwtPrincipal p = principal();
         List<ReservaMesaResponse> data = reservas.reservasDeTurno(p, id);
         return ok(data, "Reservas del turno");
@@ -238,7 +242,8 @@ public class MesasResource {
 
     @POST
     @Path("/turnos/{id}/reservas")
-    public Response reservar(@PathParam("id") Integer id, @Valid ReservaMesaRequest req) {
+    @ResponseStatus(201)
+    public ApiResponse<ReservaMesaResponse> reservar(@PathParam("id") Integer id, @Valid ReservaMesaRequest req) {
         JwtPrincipal p = principal();
         permisos.requerir(p, RESERVAR);
         return created(reservas.crear(p, id, req), "Reserva creada");
@@ -246,7 +251,7 @@ public class MesasResource {
 
     @GET
     @Path("/reservas/mias")
-    public Response misReservas(@QueryParam("localId") Integer localId) {
+    public ApiResponse<List<ReservaMesaResponse>> misReservas(@QueryParam("localId") Integer localId) {
         JwtPrincipal p = principal();
         permisos.requerir(p, RESERVAR);
         List<ReservaMesaResponse> data = reservas.misReservas(p, localId);
@@ -255,7 +260,7 @@ public class MesasResource {
 
     @PUT
     @Path("/reservas/{id}")
-    public Response actualizarReserva(@PathParam("id") Integer id, @Valid ReservaMesaRequest req) {
+    public ApiResponse<ReservaMesaResponse> actualizarReserva(@PathParam("id") Integer id, @Valid ReservaMesaRequest req) {
         JwtPrincipal p = principal();
         permisos.requerir(p, RESERVAR);
         return ok(reservas.actualizar(p, id, req), "Reserva actualizada");
@@ -263,11 +268,11 @@ public class MesasResource {
 
     @DELETE
     @Path("/reservas/{id}")
-    public Response eliminarReserva(@PathParam("id") Integer id) {
+    public ApiResponse<Void> eliminarReserva(@PathParam("id") Integer id) {
         JwtPrincipal p = principal();
         permisos.requerir(p, RESERVAR);
         reservas.eliminar(p, id);
-        return Response.ok(ApiResponse.success(null, "Reserva eliminada")).build();
+        return ApiResponse.success(null, "Reserva eliminada");
     }
 
     private JwtPrincipal principal() {
@@ -308,11 +313,11 @@ public class MesasResource {
         return plato;
     }
 
-    private static <T> Response ok(T data, String mensaje) {
-        return Response.ok(ApiResponse.success(data, mensaje)).build();
+    private static <T> ApiResponse<T> ok(T data, String mensaje) {
+        return ApiResponse.success(data, mensaje);
     }
 
-    private static <T> Response created(T data, String mensaje) {
-        return Response.status(Response.Status.CREATED).entity(ApiResponse.success(data, mensaje)).build();
+    private static <T> ApiResponse<T> created(T data, String mensaje) {
+        return ApiResponse.success(data, mensaje);
     }
 }

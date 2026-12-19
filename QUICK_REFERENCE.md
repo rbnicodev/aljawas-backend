@@ -160,16 +160,12 @@ mvn -version
 ## 🔑 Endpoints Principales
 
 ```
-GET /health                    Quarkus health
+GET /q/health                  Quarkus health
 GET /q/health/live             Liveness probe
 GET /q/health/ready            Readiness probe
 
-GET /auth/health               Auth module
-GET /users/health              Users module
-GET /menus/health              Menus module
-GET /reservations/health       Reservations module
-GET /news/health               News module
-GET /payments/health           Payments module
+GET /openapi.json              Contrato OpenAPI (ver docs/API.md)
+GET /swagger-ui                Explorador de la API
 ```
 
 ## 🎯 Workflow Rápido

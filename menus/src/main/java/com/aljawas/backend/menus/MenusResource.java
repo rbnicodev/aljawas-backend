@@ -1,5 +1,7 @@
 package com.aljawas.backend.menus;
 
+import org.jboss.resteasy.reactive.ResponseStatus;
+import com.aljawas.backend.shared.error.ApiException;
 import com.aljawas.backend.menus.service.MenuService;
 import com.aljawas.backend.menus.dto.MenuResponseDto;
 import com.aljawas.backend.menus.dto.CreateMenuDto;
@@ -32,7 +34,7 @@ public class MenusResource {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {MENUS_LISTAR})
-    public Response listarMenus() {
+    public ApiResponse<List<MenuResponseDto>> listarMenus() {
         JwtPrincipal p = principal();
         List<Menu> menus = menuService.obtenerTodos().stream()
             .filter(m -> p.puedeAccederA(m.getLocalId()))
@@ -41,7 +43,7 @@ public class MenusResource {
             .map(menuService::convertirADto)
             .collect(Collectors.toList());
         
-        return Response.ok(ApiResponse.success(dtos, "Menús obtenidos exitosamente")).build();
+        return ApiResponse.success(dtos, "Menús obtenidos exitosamente");
     }
     
     /**
@@ -51,16 +53,14 @@ public class MenusResource {
     @Path("/{id}")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {MENUS_LISTAR})
-    public Response obtenerMenu(@PathParam("id") Integer id) {
+    public ApiResponse<MenuResponseDto> obtenerMenu(@PathParam("id") Integer id) {
         Menu menu = menuService.obtenerPorId(id).orElse(null);
         if (menu == null || !menu.getDisponible() || !principal().puedeAccederA(menu.getLocalId())) {
-            return Response.status(Response.Status.NOT_FOUND)
-                .entity(ApiResponse.error("NO_ENCONTRADO", "Menú no encontrado"))
-                .build();
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Menú no encontrado");
         }
         
         MenuResponseDto dto = menuService.convertirADto(menu);
-        return Response.ok(ApiResponse.success(dto, "Menú obtenido exitosamente")).build();
+        return ApiResponse.success(dto, "Menú obtenido exitosamente");
     }
     
     /**
@@ -70,18 +70,16 @@ public class MenusResource {
     @Path("/local/{localId}")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {MENUS_LISTAR})
-    public Response obtenerMenusLocal(@PathParam("localId") Integer localId) {
+    public ApiResponse<List<MenuResponseDto>> obtenerMenusLocal(@PathParam("localId") Integer localId) {
         if (!principal().puedeAccederA(localId)) {
-            return Response.status(Response.Status.NOT_FOUND)
-                .entity(ApiResponse.error("NO_ENCONTRADO", "Local no encontrado"))
-                .build();
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Local no encontrado");
         }
         List<Menu> menus = menuService.obtenerDisponiblesPorLocal(localId);
         List<MenuResponseDto> dtos = menus.stream()
             .map(menuService::convertirADto)
             .collect(Collectors.toList());
         
-        return Response.ok(ApiResponse.success(dtos, "Menús del local obtenidos exitosamente")).build();
+        return ApiResponse.success(dtos, "Menús del local obtenidos exitosamente");
     }
     
     /**
@@ -91,23 +89,18 @@ public class MenusResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {MENUS_CREAR})
-    public Response crearMenu(CreateMenuDto dto) {
+    @ResponseStatus(201)
+    public ApiResponse<MenuResponseDto> crearMenu(CreateMenuDto dto) {
         if (dto.getLocalId() == null || dto.getNombre() == null || dto.getPrecio() == null) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                .entity(ApiResponse.error("PETICION_INVALIDA", "localId, nombre y precio son obligatorios"))
-                .build();
+            throw new ApiException(Response.Status.BAD_REQUEST, "PETICION_INVALIDA", "localId, nombre y precio son obligatorios");
         }
 
         if (!principal().puedeAccederA(dto.getLocalId())) {
-            return Response.status(Response.Status.NOT_FOUND)
-                .entity(ApiResponse.error("NO_ENCONTRADO", "Local no encontrado"))
-                .build();
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Local no encontrado");
         }
         
         if (dto.getPrecio().signum() <= 0) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                .entity(ApiResponse.error("PRECIO_INVALIDO", "El precio debe ser mayor a 0"))
-                .build();
+            throw new ApiException(Response.Status.BAD_REQUEST, "PRECIO_INVALIDO", "El precio debe ser mayor a 0");
         }
         
         Menu menu = menuService.crearMenu(
@@ -119,9 +112,7 @@ public class MenusResource {
         );
         
         MenuResponseDto responseDto = menuService.convertirADto(menu);
-        return Response.status(Response.Status.CREATED)
-            .entity(ApiResponse.success(responseDto, "Menú creado exitosamente"))
-            .build();
+        return ApiResponse.success(responseDto, "Menú creado exitosamente");
     }
     
     /**
@@ -132,11 +123,9 @@ public class MenusResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {MENUS_EDITAR})
-    public Response actualizarMenu(@PathParam("id") Integer id, CreateMenuDto dto) {
+    public ApiResponse<MenuResponseDto> actualizarMenu(@PathParam("id") Integer id, CreateMenuDto dto) {
         if (!menuDeLocalDelToken(id)) {
-            return Response.status(Response.Status.NOT_FOUND)
-                .entity(ApiResponse.error("NO_ENCONTRADO", "Menú no encontrado"))
-                .build();
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Menú no encontrado");
         }
         Menu menu = menuService.actualizarMenu(
             id,
@@ -148,13 +137,11 @@ public class MenusResource {
         );
         
         if (menu == null) {
-            return Response.status(Response.Status.NOT_FOUND)
-                .entity(ApiResponse.error("NO_ENCONTRADO", "Menú no encontrado"))
-                .build();
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Menú no encontrado");
         }
         
         MenuResponseDto responseDto = menuService.convertirADto(menu);
-        return Response.ok(ApiResponse.success(responseDto, "Menú actualizado exitosamente")).build();
+        return ApiResponse.success(responseDto, "Menú actualizado exitosamente");
     }
     
     /**
@@ -164,23 +151,14 @@ public class MenusResource {
     @Path("/{id}")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {MENUS_ELIMINAR})
-    public Response eliminarMenu(@PathParam("id") Integer id) {
+    public ApiResponse<Void> eliminarMenu(@PathParam("id") Integer id) {
         boolean eliminado = menuDeLocalDelToken(id) && menuService.eliminarMenu(id);
         
         if (!eliminado) {
-            return Response.status(Response.Status.NOT_FOUND)
-                .entity(ApiResponse.error("NO_ENCONTRADO", "Menú no encontrado"))
-                .build();
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Menú no encontrado");
         }
         
-        return Response.ok(ApiResponse.success(null, "Menú eliminado exitosamente")).build();
-    }
-    
-    @GET
-    @Path("/health")
-    @Produces(MediaType.APPLICATION_JSON)
-    public String health() {
-        return "{\"status\":\"healthy\"}";
+        return ApiResponse.success(null, "Menú eliminado exitosamente");
     }
 
     private JwtPrincipal principal() {

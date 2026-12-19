@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-19 · 162 tests en verde (`mvn clean install`)
+**Última revisión**: 2026-12-19 · 166 tests en verde (`mvn clean install`)
 
 ---
 
@@ -24,16 +24,18 @@ El frontend actual (`reserva-app`) es un prototipo sin backend; se rehará sobre
 - [x] **Formato de error único**: todo error responde `{ "success": false, "error": "CODIGO", "message": "..." }`. Las excepciones de dominio extienden `shared.error.ApiException` (un solo mapper); `ErroresGenericosMapper` cubre 404 de ruta, 405, 415, JSON mal formado (`JSON_INVALIDO`) y excepciones no previstas (500 `ERROR_INTERNO`, con log y sin filtrar detalles internos). `JwtFilter` (401 `NO_AUTENTICADO`, 403 `SIN_PERMISOS`) y auth usan el mismo formato. Códigos genéricos en `CodigosError`; los que estaban en inglés (`NOT_FOUND`, `CONFLICT`...) pasan a español.
 - [x] **Un solo `ApiResponse`**, en `shared`.
 - [x] **Respuestas de éxito de auth envueltas** en `ApiResponse` como el resto de la API: login, callbacks OAuth, refresh, `me` y URL de OAuth devuelven `{ success, data, message }` (los campos de `data` no cambian: `access_token`, `refresh_token`...).
-- [ ] Quitar los `try/catch` de `UsersResource` y `ParametrosResource` que solo convierten su excepción: ya lo hace el mapper.
+- [x] Los recursos ya no traducen excepciones con `try/catch`: lanzan `ApiException` y la convierte el mapper.
 - [x] **Paginación** con `?page=` (desde 1) y `?pageSize=` (20 por defecto, máx. 100; fuera de rango → 400 `PAGINACION_INVALIDA`). La respuesta añade `pagination: { total, page, pageSize, hasMore }`. En BBDD (`ConsultaPaginada`): noticias, reservas de días, cobros y facturas. En memoria (`Pagina.de`): usuarios. `GET /api/news` ya no carga las noticias de todos los locales para filtrarlas en Java.
 - [ ] Paginación en mesas (reservas de un turno, mis reservas) si llegan a crecer.
-- [ ] **OpenAPI como contrato**: documentar DTOs y códigos de error con anotaciones (`quarkus-smallrye-openapi` ya está en `app`) para que el frontend genere su cliente desde `/openapi.json`. Sustituye al `docs/API_CONTRACTS.md` que nunca llegó a existir.
+- [x] **OpenAPI como contrato** (`/openapi.json`, guía en [`docs/API.md`](API.md)). Los endpoints devuelven `ApiResponse<T>` tipado en vez de `Response`, así el spec trae el esquema de cada `data`. `ContratoApiFilter` publica la seguridad de `@Secure` (esquema Bearer, 401/403, permisos), el 201 de `@ResponseStatus`, el esquema de error común `RespuestaError`, una etiqueta por módulo y operationIds cortos. `ContratoOpenApiTest` impide que un endpoint quede sin tipar. Sustituye al `docs/API_CONTRACTS.md` que nunca llegó a existir.
+- [x] Los fallos de Bean Validation (`@Valid`) responden 400 `DATOS_INVALIDOS` con el formato común (antes, el formato propio de Quarkus).
+- [ ] **Mesas comprueba permisos por su cuenta** (`PermisosService.requerir`, consulta a BBDD en cada petición) en vez de `@Secure(permissions)` como el resto. Además no filtra roles inactivos (`roles.activo`), a diferencia de `PermisosUsuarioService`. Pasarlo a `@Secure`: unifica criterio y el spec mostraría sus permisos (hoy solo dice "requiere estar autenticado").
 - [x] **Perfiles fijos por local** (decidido 2026-12-19): Usuario Estándar, Tesorero, Redactor de Noticias, Chef / Gestor de Menús y Administrador Local (`PerfilesInicializador.PERFILES`). Se crean al dar de alta el local, con sus roles copiados de los globales; V28 los sembró en los locales que no tenían (antes solo LOCAL_DEMO: en un local nuevo no se podía dar de alta usuarios). `GET /api/perfiles` incluye los `permisos` de cada perfil. Si un local necesita perfiles propios, se añadiría su CRUD (el modelo ya es por local).
 
 ### P3 - Calidad e infraestructura
 - [ ] **CI** con GitHub Actions: `mvn verify` con un servicio PostgreSQL para la BBDD `aljawas_test`.
 - [ ] Tests de endpoint de rechazo entre locales en mesas (turnos, platos, reservas).
-- [ ] Health checks: cada módulo expone su `/health` propio; ya está `quarkus-smallrye-health` (`/q/health`). Quitar los manuales.
+- [x] Quitados los `/health` manuales de cada módulo: se usa `quarkus-smallrye-health` (`/q/health`, `/q/health/live`, `/q/health/ready`).
 - [ ] Limpiar la documentación de la raíz (unos 20 `.md` de noviembre, varios obsoletos) y los scripts que se solapan.
 
 ---
@@ -207,7 +209,7 @@ Módulo `mail` (`EmailService` sobre `quarkus-mailer`, SMTP configurable con `AL
 
 ## Convenciones vigentes
 
-- **Respuesta de éxito**: `{ "success": true, "data": ..., "message": "..." }` (`ApiResponse`), en todos los endpoints con cuerpo (auth incluido). Las operaciones sin datos que devolver pueden responder 204.
+- **Respuesta de éxito**: `{ "success": true, "data": ..., "message": "..." }`. Los métodos de recurso devuelven `ApiResponse<T>` con su tipo concreto (nunca `Response`); las altas llevan `@ResponseStatus(201)` y las operaciones sin datos son `void` (204). Ver `docs/API.md`.
 - **Errores**: `{ "success": false, "error": "CODIGO", "message": "..." }`. El código es estable, en español y en mayúsculas (`NO_ENCONTRADO`, `FUERA_DE_PLAZO`, `PLATO_EN_USO`...); el frontend decide por `error`, no por `message`. Para un error de negocio, lanzar la excepción del módulo (extiende `ApiException`).
 - **Listados paginados**: `?page=&pageSize=` y `pagination: { total, page, pageSize, hasMore }` junto a `data`. Ordenar siempre con un desempate único (id).
 - 401 sin autenticar, 403 sin permiso, 404 si el recurso no existe **o es de otro local**.

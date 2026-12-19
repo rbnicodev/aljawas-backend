@@ -1,5 +1,7 @@
 package com.aljawas.backend.reservations;
 
+import org.jboss.resteasy.reactive.ResponseStatus;
+import com.aljawas.backend.shared.error.ApiException;
 import com.aljawas.backend.reservations.service.ReservaDayService;
 import com.aljawas.backend.reservations.dto.ReservaDayResponseDto;
 import com.aljawas.backend.reservations.dto.CreateReservaDayDto;
@@ -36,7 +38,7 @@ public class ReservaDayResource {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {RESERVATIONS_LISTAR})
-    public Response listarReservas(@QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
+    public ApiResponse<List<ReservaDayResponseDto>> listarReservas(@QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
         return paginada(reservaDayService.pagina(localDelToken(), null, null, PeticionPagina.de(page, pageSize)),
             "Reservas obtenidas exitosamente");
     }
@@ -48,16 +50,14 @@ public class ReservaDayResource {
     @Path("/{id}")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {RESERVATIONS_LISTAR})
-    public Response obtenerReserva(@PathParam("id") Integer id) {
+    public ApiResponse<ReservaDayResponseDto> obtenerReserva(@PathParam("id") Integer id) {
         ReservaDay reserva = reservaDayService.obtenerPorId(id).orElse(null);
         if (reserva == null || !principal().puedeAccederA(reserva.getLocalId())) {
-            return Response.status(Response.Status.NOT_FOUND)
-                .entity(ApiResponse.error("NO_ENCONTRADO", "Reserva no encontrada"))
-                .build();
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Reserva no encontrada");
         }
         
         ReservaDayResponseDto dto = reservaDayService.convertirADto(reserva);
-        return Response.ok(ApiResponse.success(dto, "Reserva obtenida exitosamente")).build();
+        return ApiResponse.success(dto, "Reserva obtenida exitosamente");
     }
     
     /**
@@ -67,7 +67,7 @@ public class ReservaDayResource {
     @Path("/usuario/{usuarioId}")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {RESERVATIONS_LISTAR})
-    public Response obtenerReservasUsuario(@PathParam("usuarioId") Integer usuarioId,
+    public ApiResponse<List<ReservaDayResponseDto>> obtenerReservasUsuario(@PathParam("usuarioId") Integer usuarioId,
                                            @QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
         return paginada(reservaDayService.pagina(localDelToken(), usuarioId, null, PeticionPagina.de(page, pageSize)),
             "Reservas del usuario obtenidas exitosamente");
@@ -80,12 +80,10 @@ public class ReservaDayResource {
     @Path("/local/{localId}")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {RESERVATIONS_LISTAR})
-    public Response obtenerReservasLocal(@PathParam("localId") Integer localId,
+    public ApiResponse<List<ReservaDayResponseDto>> obtenerReservasLocal(@PathParam("localId") Integer localId,
                                          @QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
         if (!principal().puedeAccederA(localId)) {
-            return Response.status(Response.Status.NOT_FOUND)
-                .entity(ApiResponse.error("NO_ENCONTRADO", "Local no encontrado"))
-                .build();
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Local no encontrado");
         }
         return paginada(reservaDayService.pagina(localId, null, null, PeticionPagina.de(page, pageSize)),
             "Reservas del local obtenidas exitosamente");
@@ -98,15 +96,13 @@ public class ReservaDayResource {
     @Path("/fecha/{fecha}")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {RESERVATIONS_LISTAR})
-    public Response obtenerReservasPorFecha(@PathParam("fecha") String fecha,
+    public ApiResponse<List<ReservaDayResponseDto>> obtenerReservasPorFecha(@PathParam("fecha") String fecha,
                                             @QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
         LocalDate fechaReserva;
         try {
             fechaReserva = LocalDate.parse(fecha);
         } catch (DateTimeParseException e) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                .entity(ApiResponse.error("FECHA_INVALIDA", "Formato de fecha inválido. Usa YYYY-MM-DD"))
-                .build();
+            throw new ApiException(Response.Status.BAD_REQUEST, "FECHA_INVALIDA", "Formato de fecha inválido. Usa YYYY-MM-DD");
         }
         return paginada(reservaDayService.pagina(localDelToken(), null, fechaReserva, PeticionPagina.de(page, pageSize)),
             "Reservas para la fecha obtenidas exitosamente");
@@ -119,23 +115,18 @@ public class ReservaDayResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {RESERVATIONS_CREAR})
-    public Response crearReserva(CreateReservaDayDto dto) {
+    @ResponseStatus(201)
+    public ApiResponse<ReservaDayResponseDto> crearReserva(CreateReservaDayDto dto) {
         if (dto.getUsuarioId() == null || dto.getLocalId() == null || dto.getFechaReserva() == null) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                .entity(ApiResponse.error("PETICION_INVALIDA", "usuarioId, localId y fechaReserva son obligatorios"))
-                .build();
+            throw new ApiException(Response.Status.BAD_REQUEST, "PETICION_INVALIDA", "usuarioId, localId y fechaReserva son obligatorios");
         }
         
         if (!principal().puedeAccederA(dto.getLocalId())) {
-            return Response.status(Response.Status.NOT_FOUND)
-                .entity(ApiResponse.error("NO_ENCONTRADO", "Local no encontrado"))
-                .build();
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Local no encontrado");
         }
 
         if (dto.getFechaReserva().isBefore(LocalDate.now())) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                .entity(ApiResponse.error("FECHA_INVALIDA", "No se pueden crear reservas para fechas pasadas"))
-                .build();
+            throw new ApiException(Response.Status.BAD_REQUEST, "FECHA_INVALIDA", "No se pueden crear reservas para fechas pasadas");
         }
         
         ReservaDay reserva = reservaDayService.crearReserva(
@@ -146,9 +137,7 @@ public class ReservaDayResource {
         );
         
         ReservaDayResponseDto responseDto = reservaDayService.convertirADto(reserva);
-        return Response.status(Response.Status.CREATED)
-            .entity(ApiResponse.success(responseDto, "Reserva creada exitosamente"))
-            .build();
+        return ApiResponse.success(responseDto, "Reserva creada exitosamente");
     }
     
     /**
@@ -159,11 +148,9 @@ public class ReservaDayResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {RESERVATIONS_EDITAR})
-    public Response actualizarReserva(@PathParam("id") Integer id, CreateReservaDayDto dto) {
+    public ApiResponse<ReservaDayResponseDto> actualizarReserva(@PathParam("id") Integer id, CreateReservaDayDto dto) {
         if (!reservaDeLocalDelToken(id)) {
-            return Response.status(Response.Status.NOT_FOUND)
-                .entity(ApiResponse.error("NO_ENCONTRADO", "Reserva no encontrada"))
-                .build();
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Reserva no encontrada");
         }
         ReservaDay reserva = reservaDayService.actualizarReserva(
             id, 
@@ -172,13 +159,11 @@ public class ReservaDayResource {
         );
         
         if (reserva == null) {
-            return Response.status(Response.Status.NOT_FOUND)
-                .entity(ApiResponse.error("NO_ENCONTRADO", "Reserva no encontrada"))
-                .build();
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Reserva no encontrada");
         }
         
         ReservaDayResponseDto responseDto = reservaDayService.convertirADto(reserva);
-        return Response.ok(ApiResponse.success(responseDto, "Reserva actualizada exitosamente")).build();
+        return ApiResponse.success(responseDto, "Reserva actualizada exitosamente");
     }
     
     /**
@@ -188,24 +173,15 @@ public class ReservaDayResource {
     @Path("/{id}")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {RESERVATIONS_CANCELAR})
-    public Response cancelarReserva(@PathParam("id") Integer id, @QueryParam("motivo") String motivo) {
+    public ApiResponse<Void> cancelarReserva(@PathParam("id") Integer id, @QueryParam("motivo") String motivo) {
         boolean cancelada = reservaDeLocalDelToken(id)
             && reservaDayService.cancelarReserva(id, motivo != null ? motivo : "Sin especificar");
         
         if (!cancelada) {
-            return Response.status(Response.Status.NOT_FOUND)
-                .entity(ApiResponse.error("NO_ENCONTRADO", "Reserva no encontrada"))
-                .build();
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Reserva no encontrada");
         }
         
-        return Response.ok(ApiResponse.success(null, "Reserva cancelada exitosamente")).build();
-    }
-    
-    @GET
-    @Path("/health")
-    @Produces(MediaType.APPLICATION_JSON)
-    public String health() {
-        return "{\"status\":\"healthy\"}";
+        return ApiResponse.success(null, "Reserva cancelada exitosamente");
     }
 
     private JwtPrincipal principal() {
@@ -218,8 +194,8 @@ public class ReservaDayResource {
         return Boolean.TRUE.equals(p.isGod()) ? null : p.getLocalId();
     }
 
-    private Response paginada(Pagina<ReservaDay> pagina, String mensaje) {
-        return Response.ok(ApiResponse.paginada(pagina.map(reservaDayService::convertirADto), mensaje)).build();
+    private ApiResponse<List<ReservaDayResponseDto>> paginada(Pagina<ReservaDay> pagina, String mensaje) {
+        return ApiResponse.paginada(pagina.map(reservaDayService::convertirADto), mensaje);
     }
 
     private boolean reservaDeLocalDelToken(Integer id) {

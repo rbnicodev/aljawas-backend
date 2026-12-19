@@ -27,7 +27,7 @@ Este proyecto usa **Git Flow**. Nunca commits directos a `master` o `develop`.
 
 ### 🔗 Para Integración
 - **[docs/FRONTEND_ANALYSIS.md](./docs/FRONTEND_ANALYSIS.md)** - Requisitos del frontend
-- **[docs/API_CONTRACTS.md](./docs/API_CONTRACTS.md)** - Especificación de endpoints
+- **[docs/API.md](./docs/API.md)** - Contrato de la API: formato de respuesta, auth, paginación y códigos de error (el detalle de endpoints está en `/openapi.json`)
 
 ---
 

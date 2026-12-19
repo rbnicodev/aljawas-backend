@@ -1,5 +1,6 @@
 package com.aljawas.backend.payments;
 
+import org.jboss.resteasy.reactive.ResponseStatus;
 import com.aljawas.backend.auth.annotation.Secure;
 import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
 import com.aljawas.backend.payments.dto.CreateFacturaDto;
@@ -47,14 +48,8 @@ public class PaymentsResource {
     SecurityContext securityContext;
 
     @GET
-    @Path("/health")
-    public Response health() {
-        return Response.ok(ApiResponse.success("OK", "Payments module is running")).build();
-    }
-
-    @GET
     @Secure(permissions = {LISTAR})
-    public Response listarPagos(@QueryParam("localId") Integer localId,
+    public ApiResponse<List<PagoResponseDto>> listarPagos(@QueryParam("localId") Integer localId,
                                 @QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
         JwtPrincipal p = principal();
         Pagina<PagoResponseDto> data = pagos.paginaPorLocal(localDe(p, localId), PeticionPagina.de(page, pageSize))
@@ -65,7 +60,7 @@ public class PaymentsResource {
     @GET
     @Path("/{id}")
     @Secure(permissions = {LISTAR})
-    public Response obtenerPago(@PathParam("id") Integer id) {
+    public ApiResponse<PagoResponseDto> obtenerPago(@PathParam("id") Integer id) {
         JwtPrincipal p = principal();
         Pago pago = pagos.obtenerPorId(id).orElseThrow(() -> noEncontrado("Cobro"));
         verificarLocal(p, pago.getLocalId());
@@ -75,7 +70,7 @@ public class PaymentsResource {
     @GET
     @Path("/usuario/{id}")
     @Secure(permissions = {LISTAR})
-    public Response pagosDeUsuario(@PathParam("id") Integer usuarioId,
+    public ApiResponse<List<PagoResponseDto>> pagosDeUsuario(@PathParam("id") Integer usuarioId,
                                    @QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
         JwtPrincipal p = principal();
         Integer local = Boolean.TRUE.equals(p.isGod()) ? null : p.getLocalId();
@@ -86,7 +81,8 @@ public class PaymentsResource {
 
     @POST
     @Secure(permissions = {PROCESAR})
-    public Response registrarPago(@Valid CreatePagoDto req) {
+    @ResponseStatus(201)
+    public ApiResponse<PagoResponseDto> registrarPago(@Valid CreatePagoDto req) {
         JwtPrincipal p = principal();
         verificarLocal(p, req.localId());
         Pago pago = pagos.registrar(req.usuarioId(), req.localId(), req.monto(), req.facturaId(),
@@ -97,7 +93,7 @@ public class PaymentsResource {
     @GET
     @Path("/facturas/local/{localId}")
     @Secure(permissions = {LISTAR})
-    public Response facturasDeLocal(@PathParam("localId") Integer localId,
+    public ApiResponse<List<FacturaResponseDto>> facturasDeLocal(@PathParam("localId") Integer localId,
                                     @QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
         JwtPrincipal p = principal();
         verificarLocal(p, localId);
@@ -109,7 +105,7 @@ public class PaymentsResource {
     @GET
     @Path("/facturas/usuario/{usuarioId}")
     @Secure
-    public Response facturasDeUsuario(@PathParam("usuarioId") Integer usuarioId, @QueryParam("localId") Integer localId,
+    public ApiResponse<List<FacturaResponseDto>> facturasDeUsuario(@PathParam("usuarioId") Integer usuarioId, @QueryParam("localId") Integer localId,
                                       @QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
         JwtPrincipal p = principal();
         if (!puedeVer(p, usuarioId)) {
@@ -124,7 +120,7 @@ public class PaymentsResource {
     @GET
     @Path("/facturas/{id}")
     @Secure(permissions = {LISTAR})
-    public Response obtenerFactura(@PathParam("id") Integer id) {
+    public ApiResponse<FacturaResponseDto> obtenerFactura(@PathParam("id") Integer id) {
         JwtPrincipal p = principal();
         Factura factura = facturas.obtenerPorId(id).orElseThrow(() -> noEncontrado("Factura"));
         verificarLocal(p, factura.getLocalId());
@@ -134,7 +130,8 @@ public class PaymentsResource {
     @POST
     @Path("/facturas")
     @Secure(permissions = {PROCESAR})
-    public Response crearFactura(@Valid CreateFacturaDto req) {
+    @ResponseStatus(201)
+    public ApiResponse<FacturaResponseDto> crearFactura(@Valid CreateFacturaDto req) {
         JwtPrincipal p = principal();
         verificarLocal(p, req.localId());
         Factura factura = facturas.crear(req.localId(), req.usuarioId(), req.concepto(), req.descripcion(), req.importe());
@@ -180,15 +177,15 @@ public class PaymentsResource {
         return new PaymentsException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", recurso + " no encontrado");
     }
 
-    private Response ok(Object data, String mensaje) {
-        return Response.ok(ApiResponse.success(data, mensaje)).build();
+    private <T> ApiResponse<T> ok(T data, String mensaje) {
+        return ApiResponse.success(data, mensaje);
     }
 
-    private <T> Response paginada(Pagina<T> pagina, String mensaje) {
-        return Response.ok(ApiResponse.paginada(pagina, mensaje)).build();
+    private <T> ApiResponse<List<T>> paginada(Pagina<T> pagina, String mensaje) {
+        return ApiResponse.paginada(pagina, mensaje);
     }
 
-    private Response created(Object data, String mensaje) {
-        return Response.status(Response.Status.CREATED).entity(ApiResponse.success(data, mensaje)).build();
+    private <T> ApiResponse<T> created(T data, String mensaje) {
+        return ApiResponse.success(data, mensaje);
     }
 }

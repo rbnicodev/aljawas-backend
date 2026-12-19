@@ -7,7 +7,6 @@ import io.quarkus.arc.profile.IfBuildProfile;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.Response;
 
 import java.time.LocalDateTime;
 
@@ -31,7 +30,7 @@ public class DevAuthResource {
      */
     @GET
     @Path("/test-token")
-    public Response generateTestToken(
+    public ApiResponse<TestTokenResponse> generateTestToken(
             @QueryParam("usuario_id") @DefaultValue("1") Integer usuarioId,
             @QueryParam("email") @DefaultValue("admin@aljawas.local") String email,
             @QueryParam("local_id") @DefaultValue("1") Integer localId,
@@ -45,7 +44,7 @@ public class DevAuthResource {
             "swagger-test-device"
         );
 
-        return Response.ok(ApiResponse.success(new TestTokenResponse(jwt), "Token de prueba generado")).build();
+        return ApiResponse.success(new TestTokenResponse(jwt), "Token de prueba generado");
     }
 
     static class TestTokenResponse {
