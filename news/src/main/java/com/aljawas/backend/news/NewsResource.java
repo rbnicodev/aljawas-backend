@@ -1,189 +1,151 @@
 package com.aljawas.backend.news;
 
-import org.jboss.resteasy.reactive.ResponseStatus;
-import com.aljawas.backend.shared.error.ApiException;
-import com.aljawas.backend.news.service.NoticiaService;
-import com.aljawas.backend.news.dto.NoticiaResponseDto;
-import com.aljawas.backend.news.dto.CreateNoticiaDto;
-import com.aljawas.backend.news.model.Noticia;
-import com.aljawas.backend.shared.ApiResponse;
-import com.aljawas.backend.shared.paginacion.Pagina;
-import com.aljawas.backend.shared.paginacion.PeticionPagina;
 import com.aljawas.backend.auth.annotation.Secure;
 import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
-import static com.aljawas.backend.auth.annotation.Permisos.*;
+import com.aljawas.backend.news.dto.CreateNoticiaDto;
+import com.aljawas.backend.news.dto.NoticiaResponseDto;
+import com.aljawas.backend.news.model.Noticia;
+import com.aljawas.backend.news.service.NoticiaService;
+import com.aljawas.backend.shared.ApiResponse;
+import com.aljawas.backend.shared.error.ApiException;
+import com.aljawas.backend.shared.paginacion.Pagina;
+import com.aljawas.backend.shared.paginacion.PeticionPagina;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.SecurityContext;
-import java.util.List;
-import java.util.stream.Collectors;
+import org.jboss.resteasy.reactive.ResponseStatus;
 
+import java.util.List;
+
+import static com.aljawas.backend.auth.annotation.Permisos.*;
+
+/**
+ * Tablón del local. Todos leen lo publicado (fijadas primero); quien redacta ve además los borradores. El autor es
+ * siempre el usuario del token.
+ */
 @Path("/api/news")
+@Produces(MediaType.APPLICATION_JSON)
+@Consumes(MediaType.APPLICATION_JSON)
 public class NewsResource {
-    
+
     @Inject
-    private NoticiaService noticiaService;
-    
+    NoticiaService noticias;
+
     @Context
-    private SecurityContext securityContext;
-    
-    /**
-     * GET /api/news - Listar todas las noticias publicadas
-     */
+    SecurityContext securityContext;
+
     @GET
-    @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {NEWS_LISTAR})
     public ApiResponse<List<NoticiaResponseDto>> listarNoticias(@QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
         JwtPrincipal p = principal();
         Integer local = Boolean.TRUE.equals(p.isGod()) ? null : p.getLocalId();
-        Pagina<NoticiaResponseDto> pagina = noticiaService.paginaPublicadas(local, PeticionPagina.de(page, pageSize))
-            .map(noticiaService::convertirADto);
-        return ApiResponse.paginada(pagina, "Noticias obtenidas exitosamente");
+        return paginada(noticias.paginaPublicadas(local, PeticionPagina.de(page, pageSize)), "Noticias obtenidas exitosamente");
     }
-    
-    /**
-     * GET /api/news/{id} - Obtener una noticia específica
-     */
+
+    @GET
+    @Path("/borradores")
+    @Secure(permissions = {NEWS_CREAR, NEWS_EDITAR})
+    public ApiResponse<List<NoticiaResponseDto>> borradores(@QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
+        JwtPrincipal p = principal();
+        Integer local = Boolean.TRUE.equals(p.isGod()) ? null : p.getLocalId();
+        return paginada(noticias.paginaBorradores(local, PeticionPagina.de(page, pageSize)), "Borradores");
+    }
+
+    /** Un borrador solo lo ve quien puede redactar. */
     @GET
     @Path("/{id}")
-    @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {NEWS_LISTAR})
     public ApiResponse<NoticiaResponseDto> obtenerNoticia(@PathParam("id") Integer id) {
-        Noticia noticia = noticiaService.obtenerPorId(id).orElse(null);
-        if (noticia == null || !principal().puedeAccederA(noticia.getLocalId())) {
-            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Noticia no encontrada");
+        JwtPrincipal p = principal();
+        Noticia noticia = accesible(id);
+        if (!noticia.getPublicada() && !p.tienePermiso(NEWS_CREAR) && !p.tienePermiso(NEWS_EDITAR)) {
+            throw noEncontrada();
         }
-        
-        NoticiaResponseDto dto = noticiaService.convertirADto(noticia);
-        return ApiResponse.success(dto, "Noticia obtenida exitosamente");
+        return ApiResponse.success(noticias.convertirADto(noticia), "Noticia obtenida exitosamente");
     }
-    
-    /**
-     * GET /api/news/local/{localId} - Obtener noticias publicadas de un local
-     */
+
     @GET
     @Path("/local/{localId}")
-    @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {NEWS_LISTAR})
     public ApiResponse<List<NoticiaResponseDto>> obtenerNoticiasLocal(@PathParam("localId") Integer localId,
                                          @QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
         if (!principal().puedeAccederA(localId)) {
             throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Local no encontrado");
         }
-        Pagina<NoticiaResponseDto> pagina = noticiaService.paginaPublicadas(localId, PeticionPagina.de(page, pageSize))
-            .map(noticiaService::convertirADto);
-        return ApiResponse.paginada(pagina, "Noticias del local obtenidas exitosamente");
+        return paginada(noticias.paginaPublicadas(localId, PeticionPagina.de(page, pageSize)), "Noticias del local obtenidas exitosamente");
     }
-    
-    /**
-     * POST /api/news - Crear una nueva noticia
-     */
-    @POST
-    @Consumes(MediaType.APPLICATION_JSON)
-    @Produces(MediaType.APPLICATION_JSON)
-    @Secure(permissions = {NEWS_CREAR})
-    @ResponseStatus(201)
-    public ApiResponse<NoticiaResponseDto> crearNoticia(CreateNoticiaDto dto) {
-        if (dto.getLocalId() == null || dto.getTitulo() == null || dto.getContenido() == null || dto.getAutorId() == null) {
-            throw new ApiException(Response.Status.BAD_REQUEST, "PETICION_INVALIDA", "localId, titulo, contenido y autorId son obligatorios");
-        }
 
-        if (!principal().puedeAccederA(dto.getLocalId())) {
+    @POST
+    @ResponseStatus(201)
+    @Secure(permissions = {NEWS_CREAR})
+    public ApiResponse<NoticiaResponseDto> crearNoticia(CreateNoticiaDto dto) {
+        JwtPrincipal p = principal();
+        Integer localId = dto.localId() != null ? dto.localId() : p.getLocalId();
+        if (localId == null) {
+            throw new ApiException(Response.Status.BAD_REQUEST, "LOCAL_REQUERIDO", "Indica localId");
+        }
+        if (!p.puedeAccederA(localId)) {
             throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Local no encontrado");
         }
-        
-        Noticia noticia = noticiaService.crearNoticia(
-            dto.getLocalId(),
-            dto.getTitulo(),
-            dto.getSubtitulo(),
-            dto.getContenido(),
-            dto.getPie(),
-            dto.getAutorId(),
-            dto.getImagenUrl()
-        );
-        
-        NoticiaResponseDto responseDto = noticiaService.convertirADto(noticia);
-        return ApiResponse.success(responseDto, "Noticia creada exitosamente");
+        Noticia noticia = noticias.crear(localId, p.getUserId(), dto);
+        return ApiResponse.success(noticias.convertirADto(noticia),
+            noticia.getPublicada() ? "Noticia publicada" : "Borrador guardado");
     }
-    
-    /**
-     * PUT /api/news/{id} - Actualizar una noticia
-     */
+
+    /** Cambia título, textos y si está fijada. Para publicar o retirar, {@code /publish}. */
     @PUT
     @Path("/{id}")
-    @Consumes(MediaType.APPLICATION_JSON)
-    @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {NEWS_EDITAR})
     public ApiResponse<NoticiaResponseDto> actualizarNoticia(@PathParam("id") Integer id, CreateNoticiaDto dto) {
-        if (!noticiaDeLocalDelToken(id)) {
-            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Noticia no encontrada");
-        }
-        Noticia noticia = noticiaService.actualizarNoticia(
-            id,
-            dto.getTitulo(),
-            dto.getSubtitulo(),
-            dto.getContenido(),
-            dto.getPie(),
-            dto.getImagenUrl(),
-            null
-        );
-        
-        if (noticia == null) {
-            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Noticia no encontrada");
-        }
-        
-        NoticiaResponseDto responseDto = noticiaService.convertirADto(noticia);
-        return ApiResponse.success(responseDto, "Noticia actualizada exitosamente");
+        accesible(id);
+        return ApiResponse.success(noticias.convertirADto(noticias.actualizar(id, dto)), "Noticia actualizada exitosamente");
     }
-    
-    /**
-     * PUT /api/news/{id}/publish - Publicar una noticia
-     */
+
     @PUT
     @Path("/{id}/publish")
-    @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {NEWS_EDITAR})
     public ApiResponse<NoticiaResponseDto> publicarNoticia(@PathParam("id") Integer id) {
-        if (!noticiaDeLocalDelToken(id)) {
-            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Noticia no encontrada");
-        }
-        Noticia noticia = noticiaService.actualizarNoticia(id, null, null, null, null, null, true);
-        
-        if (noticia == null) {
-            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Noticia no encontrada");
-        }
-        
-        NoticiaResponseDto responseDto = noticiaService.convertirADto(noticia);
-        return ApiResponse.success(responseDto, "Noticia publicada exitosamente");
+        accesible(id);
+        return ApiResponse.success(noticias.convertirADto(noticias.publicar(id, true)), "Noticia publicada exitosamente");
     }
-    
-    /**
-     * DELETE /api/news/{id} - Eliminar una noticia
-     */
+
+    /** La retira del tablón y vuelve a borradores. */
+    @DELETE
+    @Path("/{id}/publish")
+    @Secure(permissions = {NEWS_EDITAR})
+    public ApiResponse<NoticiaResponseDto> retirarNoticia(@PathParam("id") Integer id) {
+        accesible(id);
+        return ApiResponse.success(noticias.convertirADto(noticias.publicar(id, false)), "Noticia retirada");
+    }
+
     @DELETE
     @Path("/{id}")
-    @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {NEWS_ELIMINAR})
     public ApiResponse<Void> eliminarNoticia(@PathParam("id") Integer id) {
-        boolean eliminada = noticiaDeLocalDelToken(id) && noticiaService.eliminarNoticia(id);
-        
-        if (!eliminada) {
-            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Noticia no encontrada");
-        }
-        
+        accesible(id);
+        noticias.eliminar(id);
         return ApiResponse.success(null, "Noticia eliminada exitosamente");
+    }
+
+    private Noticia accesible(Integer id) {
+        return noticias.obtenerPorId(id)
+            .filter(n -> principal().puedeAccederA(n.getLocalId()))
+            .orElseThrow(NewsResource::noEncontrada);
+    }
+
+    private static ApiException noEncontrada() {
+        return new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Noticia no encontrada");
+    }
+
+    private ApiResponse<List<NoticiaResponseDto>> paginada(Pagina<Noticia> pagina, String mensaje) {
+        List<NoticiaResponseDto> datos = noticias.convertir(pagina.items());
+        return ApiResponse.paginada(new Pagina<>(datos, pagina.total(), pagina.page(), pagina.pageSize()), mensaje);
     }
 
     private JwtPrincipal principal() {
         return (JwtPrincipal) securityContext.getUserPrincipal();
-    }
-
-    private boolean noticiaDeLocalDelToken(Integer id) {
-        return noticiaService.obtenerPorId(id)
-            .map(n -> principal().puedeAccederA(n.getLocalId()))
-            .orElse(false);
     }
 }

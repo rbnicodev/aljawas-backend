@@ -1,116 +1,147 @@
 package com.aljawas.backend.news.service;
 
-import com.aljawas.backend.shared.paginacion.PeticionPagina;
-import com.aljawas.backend.shared.paginacion.Pagina;
-import com.aljawas.backend.shared.paginacion.ConsultaPaginada;
-import com.aljawas.backend.news.model.Noticia;
+import com.aljawas.backend.news.dto.CreateNoticiaDto;
 import com.aljawas.backend.news.dto.NoticiaResponseDto;
+import com.aljawas.backend.news.model.Noticia;
+import com.aljawas.backend.shared.error.ApiException;
+import com.aljawas.backend.shared.paginacion.ConsultaPaginada;
+import com.aljawas.backend.shared.paginacion.Pagina;
+import com.aljawas.backend.shared.paginacion.PeticionPagina;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
-import java.util.List;
-import java.util.Optional;
-import java.util.stream.Collectors;
+import jakarta.ws.rs.core.Response;
 
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/** Tablón del local: avisos y noticias, con borradores y avisos fijados arriba. */
 @ApplicationScoped
 public class NoticiaService {
-    
+
+    static final int MAX_TITULO = 255;
+
     @PersistenceContext
     private EntityManager em;
-    
+
     @Transactional
-    public Noticia crearNoticia(Integer localId, String titulo, String subtitulo, String contenido, String pie,
-                                Integer autorId, String imagenUrl) {
-        Noticia noticia = new Noticia(localId, titulo, contenido, autorId);
-        noticia.setSubtitulo(subtitulo);
-        noticia.setPie(pie);
-        if (imagenUrl != null && !imagenUrl.trim().isEmpty()) {
-            noticia.setImagenUrl(imagenUrl);
-        }
+    public Noticia crear(Integer localId, Integer autorId, CreateNoticiaDto dto) {
+        Noticia noticia = new Noticia(localId, null, null, autorId);
+        aplicar(noticia, dto);
+        noticia.setPublicada(Boolean.TRUE.equals(dto.publicar()));
         em.persist(noticia);
         return noticia;
     }
-    
+
     @Transactional
-    public Noticia actualizarNoticia(Integer id, String titulo, String subtitulo, String contenido, String pie,
-                                     String imagenUrl, Boolean publicada) {
-        Noticia noticia = em.find(Noticia.class, id);
-        if (noticia == null) {
-            return null;
-        }
-        
-        if (titulo != null) {
-            noticia.setTitulo(titulo);
-        }
-        if (subtitulo != null) {
-            noticia.setSubtitulo(subtitulo);
-        }
-        if (contenido != null) {
-            noticia.setContenido(contenido);
-        }
-        if (pie != null) {
-            noticia.setPie(pie);
-        }
-        if (imagenUrl != null) {
-            noticia.setImagenUrl(imagenUrl);
-        }
-        if (publicada != null) {
-            noticia.setPublicada(publicada);
-        }
-        
-        em.merge(noticia);
+    public Noticia actualizar(Integer id, CreateNoticiaDto dto) {
+        Noticia noticia = obtener(id);
+        aplicar(noticia, dto);
         return noticia;
     }
-    
+
+    /** Publicar le pone la fecha de ahora; despublicar la devuelve a borradores. */
     @Transactional
-    public boolean eliminarNoticia(Integer id) {
-        Noticia noticia = em.find(Noticia.class, id);
-        if (noticia == null) {
-            return false;
-        }
-        em.remove(noticia);
-        return true;
+    public Noticia publicar(Integer id, boolean publicada) {
+        Noticia noticia = obtener(id);
+        noticia.setPublicada(publicada);
+        return noticia;
     }
-    
+
+    @Transactional
+    public void eliminar(Integer id) {
+        em.remove(obtener(id));
+    }
+
     public Optional<Noticia> obtenerPorId(Integer id) {
-        try {
-            Noticia noticia = em.find(Noticia.class, id);
-            return Optional.ofNullable(noticia);
-        } catch (Exception e) {
-            return Optional.empty();
-        }
+        return Optional.ofNullable(em.find(Noticia.class, id));
     }
-    
-    /** Noticias publicadas, de la más reciente a la más antigua. localId null = de todos los locales (god). */
+
+    public Noticia obtener(Integer id) {
+        return obtenerPorId(id)
+            .orElseThrow(() -> new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Noticia no encontrada"));
+    }
+
+    /** Publicadas: primero las fijadas y luego de la más reciente a la más antigua. localId null = todos (god). */
     public Pagina<Noticia> paginaPublicadas(Integer localId, PeticionPagina peticion) {
+        return pagina(localId, true, peticion, "n.fijada DESC, n.fechaPublicacion DESC, n.id DESC");
+    }
+
+    /** Borradores del local, los últimos tocados primero. */
+    public Pagina<Noticia> paginaBorradores(Integer localId, PeticionPagina peticion) {
+        return pagina(localId, false, peticion, "n.fechaActualizacion DESC, n.id DESC");
+    }
+
+    private Pagina<Noticia> pagina(Integer localId, boolean publicadas, PeticionPagina peticion, String orden) {
         String filtroLocal = localId == null ? "" : " AND n.localId = :localId";
         ConsultaPaginada<Noticia> consulta = ConsultaPaginada
-            .de(em, Noticia.class, "n", "FROM Noticia n WHERE n.publicada = true" + filtroLocal)
-            .ordenadaPor("n.fechaPublicacion DESC, n.id DESC");
+            .de(em, Noticia.class, "n", "FROM Noticia n WHERE n.publicada = " + publicadas + filtroLocal)
+            .ordenadaPor(orden);
         if (localId != null) {
             consulta.param("localId", localId);
         }
         return consulta.pagina(peticion);
     }
 
-    public NoticiaResponseDto convertirADto(Noticia noticia) {
-        if (noticia == null) {
-            return null;
+    /** Nombres de los autores en una sola consulta. */
+    public Map<Integer, String> nombres(Collection<Integer> usuarioIds) {
+        Map<Integer, String> nombres = new HashMap<>();
+        if (usuarioIds.isEmpty()) {
+            return nombres;
         }
-        return new NoticiaResponseDto(
-            noticia.getId(),
-            noticia.getLocalId(),
-            noticia.getTitulo(),
-            noticia.getSubtitulo(),
-            noticia.getContenido(),
-            noticia.getPie(),
-            noticia.getAutorId(),
-            noticia.getImagenUrl(),
-            noticia.getPublicada(),
-            noticia.getFechaPublicacion(),
-            noticia.getFechaCreacion(),
-            noticia.getFechaActualizacion()
-        );
+        @SuppressWarnings("unchecked")
+        List<Object[]> filas = em.createNativeQuery("SELECT id, nombre FROM usuarios WHERE id IN (:ids)")
+            .setParameter("ids", usuarioIds)
+            .getResultList();
+        filas.forEach(f -> nombres.put(((Number) f[0]).intValue(), (String) f[1]));
+        return nombres;
+    }
+
+    public List<NoticiaResponseDto> convertir(List<Noticia> noticias) {
+        Map<Integer, String> autores = nombres(noticias.stream().map(Noticia::getAutorId).distinct().toList());
+        return noticias.stream().map(n -> convertirADto(n, autores.get(n.getAutorId()))).toList();
+    }
+
+    public NoticiaResponseDto convertirADto(Noticia n) {
+        return convertir(List.of(n)).get(0);
+    }
+
+    private NoticiaResponseDto convertirADto(Noticia n, String autorNombre) {
+        NoticiaResponseDto dto = new NoticiaResponseDto(n.getId(), n.getLocalId(), n.getTitulo(), n.getSubtitulo(),
+            n.getContenido(), n.getPie(), n.getAutorId(), n.getImagenUrl(), n.getPublicada(), n.getFechaPublicacion(),
+            n.getFechaCreacion(), n.getFechaActualizacion());
+        dto.setAutorNombre(autorNombre);
+        dto.setFijada(n.getFijada());
+        return dto;
+    }
+
+    private static void aplicar(Noticia noticia, CreateNoticiaDto dto) {
+        String titulo = limpio(dto.titulo());
+        String contenido = limpio(dto.contenido());
+        if (titulo == null || contenido == null) {
+            throw new ApiException(Response.Status.BAD_REQUEST, "DATOS_INVALIDOS", "Indica título y texto");
+        }
+        if (titulo.length() > MAX_TITULO || longitud(dto.subtitulo()) > MAX_TITULO) {
+            throw new ApiException(Response.Status.BAD_REQUEST, "DATOS_INVALIDOS",
+                "El título y el subtítulo admiten hasta " + MAX_TITULO + " caracteres");
+        }
+        noticia.setTitulo(titulo);
+        noticia.setContenido(contenido);
+        noticia.setSubtitulo(limpio(dto.subtitulo()));
+        noticia.setPie(limpio(dto.pie()));
+        noticia.setImagenUrl(limpio(dto.imagenUrl()));
+        noticia.setFijada(Boolean.TRUE.equals(dto.fijada()));
+    }
+
+    private static String limpio(String texto) {
+        return texto == null || texto.isBlank() ? null : texto.trim();
+    }
+
+    private static int longitud(String texto) {
+        return texto == null ? 0 : texto.trim().length();
     }
 }

@@ -35,6 +35,9 @@ public class Noticia {
     @Column(name = "publicada", nullable = false)
     private Boolean publicada = false;
     
+    @Column(name = "fijada", nullable = false)
+    private Boolean fijada = false;
+
     @Column(name = "fecha_publicacion")
     private LocalDateTime fechaPublicacion;
     
@@ -139,9 +142,19 @@ public class Noticia {
         this.publicada = publicada;
         if (publicada && this.fechaPublicacion == null) {
             this.fechaPublicacion = LocalDateTime.now();
+        } else if (!publicada) {
+            this.fechaPublicacion = null;
         }
     }
     
+    public Boolean getFijada() {
+        return fijada;
+    }
+
+    public void setFijada(Boolean fijada) {
+        this.fijada = fijada;
+    }
+
     public LocalDateTime getFechaPublicacion() {
         return fechaPublicacion;
     }

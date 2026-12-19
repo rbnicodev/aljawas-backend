@@ -13,6 +13,8 @@ public class NoticiaResponseDto {
     private String contenido;
     private String pie;
     private Integer autorId;
+    private String autorNombre;
+    private Boolean fijada;
     private String imagenUrl;
     private Boolean publicada;
     private LocalDateTime fechaPublicacion;
@@ -60,6 +62,12 @@ public class NoticiaResponseDto {
     public String getPie() { return pie; }
     public void setPie(String pie) { this.pie = pie; }
     
+    public String getAutorNombre() { return autorNombre; }
+    public void setAutorNombre(String autorNombre) { this.autorNombre = autorNombre; }
+
+    public Boolean getFijada() { return fijada; }
+    public void setFijada(Boolean fijada) { this.fijada = fijada; }
+
     public Integer getAutorId() { return autorId; }
     public void setAutorId(Integer autorId) { this.autorId = autorId; }
     
