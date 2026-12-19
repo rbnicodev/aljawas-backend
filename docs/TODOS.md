@@ -89,24 +89,16 @@ Cada socio reserva el local para un día entero. Como mucho una reserva activa p
   Los ve quien ve las reservas; los marca y quita quien tiene `reservations.editar`. No se marca un día ya reservado
   (`DIA_OCUPADO`): hay que cancelar antes esa reserva
 
-### 3. Módulo TABLÓN (News/Bulletin Board)
-Endpoints para noticias y anuncios:
-- [x] `GET /api/news` - Listar noticias ✅ COMPLETADO
-  - Response: `[{ id, title, content, createdAt, updatedAt, author }, ...]`
-  - Parámetros: localId (auto-filtrar por local del usuario)
-  - Autenticación: `news.listar`
-  
-- [x] `POST /api/news` - Crear noticia (solo admin) ✅ COMPLETADO
-  - Request: `{ titulo, subtitulo?, contenido, pie?, ... }`
-  - Response: `{ id, titulo, subtitulo, contenido, pie, autorId, publicada, fechaCreacion, fechaActualizacion }`
-  - Autenticación: `news.crear`
-  
-- [x] `PUT /api/news/{id}` - Actualizar noticia ✅ COMPLETADO
-  - Request: `{ titulo?, subtitulo?, contenido?, pie?, publicada? }`
-  - Autenticación: `news.editar`
-  
-- [x] `DELETE /api/news/{id}` - Eliminar noticia ✅ COMPLETADO
-  - Autenticación: `news.eliminar`
+### 3. Módulo TABLÓN (`/api/news`)
+- [x] `GET /api/news` - Publicadas del local del token: primero las fijadas y luego de la más reciente (`news.listar`)
+- [x] `GET /api/news/borradores` - Borradores del local (`news.crear` o `news.editar`)
+- [x] `GET /api/news/{id}` - Un borrador solo lo ve quien puede redactar; para el resto, 404
+- [x] `POST /api/news` - `{ titulo, contenido, subtitulo?, pie?, imagenUrl?, fijada?, publicar? }` (`news.crear`). El
+  autor es siempre el usuario del token y el local, el suyo (el god indica `localId`). Sin `publicar` queda en borrador
+- [x] `PUT /api/news/{id}` - Título, textos y `fijada` (`news.editar`)
+- [x] `PUT /api/news/{id}/publish` publica (fecha de ahora) y `DELETE /api/news/{id}/publish` la retira a borradores
+- [x] `DELETE /api/news/{id}` (`news.eliminar`)
+- Respuesta con `autorNombre` y `fijada` (V33). Título y subtítulo hasta 255 caracteres (`DATOS_INVALIDOS`)
 
 ### 4. Módulo MESAS M&C
 Reservas de mesa para comer/cenar por turno (módulo `mesas`, migraciones V12, V13 y V14):
