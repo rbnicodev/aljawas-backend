@@ -13,7 +13,8 @@ public final class ParametrosPorDefecto {
         "mesas.aforo_ninos_por_turno", new ValorPorDefecto("0", TipoParametro.INTEGER),
         "mesas.horas_limite_edicion", new ValorPorDefecto("24", TipoParametro.INTEGER),
         "mesas.horas_limite_borrado", new ValorPorDefecto("24", TipoParametro.INTEGER),
-        "usuarios.horas_validez_enlace_contrasena", new ValorPorDefecto("168", TipoParametro.INTEGER)
+        "usuarios.horas_validez_enlace_contrasena", new ValorPorDefecto("168", TipoParametro.INTEGER),
+        "tesoreria.cuota_mensual", new ValorPorDefecto("0", TipoParametro.DECIMAL)
     );
 
     private ParametrosPorDefecto() {

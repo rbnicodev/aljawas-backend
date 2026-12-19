@@ -5,6 +5,7 @@ import com.aljawas.backend.locales.dto.DatosLocalDto;
 import com.aljawas.backend.locales.dto.LocalResponseDto;
 import com.aljawas.backend.locales.model.Local;
 import com.aljawas.backend.parametros.service.ParametrosInicializador;
+import com.aljawas.backend.payments.service.TesoreriaService;
 import com.aljawas.backend.users.service.PerfilesInicializador;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -26,6 +27,9 @@ public class LocalService {
 
     @Inject
     PerfilesInicializador perfilesInicializador;
+
+    @Inject
+    TesoreriaService tesoreria;
 
     public List<Local> obtenerTodos() {
         return em.createQuery("SELECT l FROM Local l ORDER BY l.id", Local.class).getResultList();
@@ -55,6 +59,7 @@ public class LocalService {
         em.persist(local);
         parametrosInicializador.inicializarLocal(local.getId());
         perfilesInicializador.inicializarLocal(local.getId());
+        tesoreria.crearCajaInicial(local.getId());
         return local;
     }
 

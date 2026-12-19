@@ -15,7 +15,7 @@ npx @openapitools/openapi-generator-cli generate -i http://localhost:8080/openap
 ```
 
 Cada endpoint tiene un `operationId` corto y estable (el nombre del método Java, prefijado con el módulo si
-se repite) y una única etiqueta por módulo: Auth, Usuarios, Perfiles, Locales, Noticias, Pagos,
+se repite) y una única etiqueta por módulo: Auth, Usuarios, Perfiles, Locales, Noticias, Tesoreria,
 Mesas, Reservas, Parametros.
 
 ## Formato de respuesta
@@ -47,7 +47,7 @@ Añaden:
 ```
 
 Si los valores no son válidos, la respuesta es 400 `PAGINACION_INVALIDA`.
-Son paginados: usuarios, noticias, reservas de día, cobros y facturas.
+Son paginados: usuarios, noticias, reservas de día y movimientos de tesorería.
 
 ## Autenticación
 
@@ -94,7 +94,7 @@ exige. `GET /api/auth/me` devuelve los permisos actuales, para mostrar u ocultar
 | `PAGINACION_INVALIDA` | 400 | `page` o `pageSize` fuera de rango |
 | `NO_AUTENTICADO` | 401 | Falta el token, ha caducado o no es válido |
 | `SIN_PERMISOS` | 403 | El token no tiene el permiso que exige el endpoint |
-| `PERMISO_DENEGADO` | 403 | Comprobación de permiso dentro de la operación (facturas de otro usuario) |
+| `PERMISO_DENEGADO` | 403 | Comprobación de permiso dentro de la operación |
 | `NO_ENCONTRADO` | 404 | El recurso no existe o es de otro local |
 | `METODO_NO_PERMITIDO` | 405 | Verbo HTTP no soportado en esa ruta |
 | `CONFLICTO` | 409 | Choca con el estado actual (p. ej. duplicado) |
@@ -111,7 +111,7 @@ exige. `GET /api/auth/me` devuelve los permisos actuales, para mostrar u ocultar
 | Parámetros | `CLAVE_INVALIDA` (400), `TIPO_INVALIDO` (400), `VALOR_INVALIDO` (400), `PARAMETRO_SISTEMA` (409), `LOCAL_NO_PERMITIDO` (403) |
 | Menús | `PRECIO_INVALIDO` (400) |
 | Reservas de día | `FECHA_INVALIDA` (400), `DIA_OCUPADO` (409), `DIA_COMUN` (409), `RESERVA_PASADA` (409), `RESERVA_NO_PROPIA` (403) |
-| Pagos | `FACTURA_NO_ENCONTRADA` (404), `FACTURA_DUPLICADA` (409), `FACTURA_OTRO_LOCAL` (400), `FACTURA_OTRO_USUARIO` (400), `COBRO_SUPERIOR_PENDIENTE` (409), `IMPORTE_INFERIOR_COBRADO` (409) |
+| Tesorería | `CUENTA_DUPLICADA` (409), `CUENTA_CON_SALDO` (409), `CUENTA_CERRADA` (409), `CATEGORIA_COMUN` (409), `YA_ANULADO` (409), `NO_PENDIENTE` (409), `SIN_CUOTA` (409), `SIN_LOCAL` (403), `LOCAL_REQUERIDO` (400) |
 | Mesas | `FUERA_DE_PLAZO` (409), `TURNO_INICIADO` (409), `SIN_AFORO` (409), `RESERVA_EXISTENTE` (409), `NO_REDUCIR_COMENSALES` (409), `RESERVA_NO_PROPIA` (403), `SIN_LOCAL` (403), `LOCAL_AJENO` (403), `SIN_PLANTILLAS` (409), `PLATO_DUPLICADO` (409), `PLATO_EN_USO` (409), `PLATO_INVALIDO` (400), `PLATO_PRINCIPAL_OBLIGATORIO` (400), `PARAMETROS_VACIOS` (400), `PARAMETRO_DESCONOCIDO` (400), `PARAMETRO_INVALIDO` (400), `PARAMETRO_NO_CONFIGURADO` (409), `PARAMETRO_NO_EXISTE` (404), `PROGRAMA_NO_ENCONTRADO`, `TURNO_NO_ENCONTRADO`, `MENU_NO_ENCONTRADO`, `PLATO_NO_ENCONTRADO`, `PLANTILLA_NO_ENCONTRADA`, `RESERVA_NO_ENCONTRADA` (404) |
 
 ## Reglas para endpoints nuevos (backend)

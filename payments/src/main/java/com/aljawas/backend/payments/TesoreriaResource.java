@@ -1,0 +1,313 @@
+package com.aljawas.backend.payments;
+
+import static com.aljawas.backend.auth.annotation.Permisos.PAYMENTS_LISTAR;
+import static com.aljawas.backend.auth.annotation.Permisos.PAYMENTS_PROCESAR;
+
+import com.aljawas.backend.auth.annotation.Secure;
+import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
+import com.aljawas.backend.payments.dto.AprobarGastoRequest;
+import com.aljawas.backend.payments.dto.CargoMasivoRequest;
+import com.aljawas.backend.payments.dto.CargoMasivoResponse;
+import com.aljawas.backend.payments.dto.CategoriaRequest;
+import com.aljawas.backend.payments.dto.CategoriaResponse;
+import com.aljawas.backend.payments.dto.CuentaRequest;
+import com.aljawas.backend.payments.dto.CuentaResponse;
+import com.aljawas.backend.payments.dto.CuotaRequest;
+import com.aljawas.backend.payments.dto.ExencionRequest;
+import com.aljawas.backend.payments.dto.GastoSocioRequest;
+import com.aljawas.backend.payments.dto.GenerarCuotasRequest;
+import com.aljawas.backend.payments.dto.GenerarCuotasResponse;
+import com.aljawas.backend.payments.dto.MiCuentaResponse;
+import com.aljawas.backend.payments.dto.MotivoRequest;
+import com.aljawas.backend.payments.dto.MovimientoRequest;
+import com.aljawas.backend.payments.dto.MovimientoResponse;
+import com.aljawas.backend.payments.dto.ResumenResponse;
+import com.aljawas.backend.payments.dto.SocioSaldoResponse;
+import com.aljawas.backend.payments.service.CuotasService;
+import com.aljawas.backend.payments.service.FiltroMovimientos;
+import com.aljawas.backend.payments.service.TesoreriaException;
+import com.aljawas.backend.payments.service.TesoreriaService;
+import com.aljawas.backend.payments.model.Movimiento;
+import com.aljawas.backend.shared.ApiResponse;
+import com.aljawas.backend.shared.paginacion.PeticionPagina;
+import jakarta.inject.Inject;
+import jakarta.validation.Valid;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.SecurityContext;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.List;
+import org.jboss.resteasy.reactive.ResponseStatus;
+
+/**
+ * Tesorería del local. Cada socio ve su cuenta y comunica los gastos que adelanta; el libro, las cuentas de
+ * dinero y el resumen son solo para quien tiene {@code payments.listar} (tesorero y junta), y apuntar o revisar
+ * exige {@code payments.procesar}.
+ */
+@Path("/api/tesoreria")
+@Produces(MediaType.APPLICATION_JSON)
+@Consumes(MediaType.APPLICATION_JSON)
+public class TesoreriaResource {
+
+    @Inject
+    TesoreriaService tesoreria;
+
+    @Inject
+    CuotasService cuotas;
+
+    @Context
+    SecurityContext securityContext;
+
+    // ========== MI CUENTA (cualquier socio) ==========
+
+    @GET
+    @Path("/mi-cuenta")
+    @Secure
+    public ApiResponse<MiCuentaResponse> miCuenta() {
+        JwtPrincipal p = principal();
+        Integer local = localPropio(p);
+        return ApiResponse.success(new MiCuentaResponse(tesoreria.saldoSocio(local, p.getUserId()), cuotas.cuota(local),
+            tesoreria.exentoCuota(p.getUserId()), tesoreria.gastosPendientes(local, p.getUserId())), "Tu cuenta");
+    }
+
+    @GET
+    @Path("/mi-cuenta/movimientos")
+    @Secure
+    public ApiResponse<List<MovimientoResponse>> misMovimientos(@QueryParam("page") Integer page,
+                                                                 @QueryParam("pageSize") Integer pageSize) {
+        JwtPrincipal p = principal();
+        return ApiResponse.paginada(tesoreria.movimientos(localPropio(p), FiltroMovimientos.deSocio(p.getUserId()),
+            PeticionPagina.de(page, pageSize)), "Tus movimientos");
+    }
+
+    /** Comunicar un gasto pagado de su bolsillo; queda pendiente de que lo apruebe el tesorero. */
+    @POST
+    @Path("/mi-cuenta/gastos")
+    @ResponseStatus(201)
+    @Secure
+    public ApiResponse<MovimientoResponse> comunicarGasto(@Valid GastoSocioRequest req) {
+        JwtPrincipal p = principal();
+        return ApiResponse.success(tesoreria.registrarGastoSocio(localPropio(p), p.getUserId(), req),
+            "Gasto enviado al tesorero");
+    }
+
+    @DELETE
+    @Path("/mi-cuenta/gastos/{id}")
+    @Secure
+    public void retirarGasto(@PathParam("id") Integer id) {
+        JwtPrincipal p = principal();
+        tesoreria.retirarGasto(localPropio(p), id, p.getUserId());
+    }
+
+    @GET
+    @Path("/categorias")
+    @Secure
+    public ApiResponse<List<CategoriaResponse>> categorias(@QueryParam("localId") Integer localId) {
+        return ApiResponse.success(tesoreria.categorias(local(localId)), "Categorías");
+    }
+
+    // ========== RESUMEN Y CUENTAS DE DINERO ==========
+
+    @GET
+    @Path("/resumen")
+    @Secure(permissions = {PAYMENTS_LISTAR})
+    public ApiResponse<ResumenResponse> resumen(@QueryParam("anio") Integer anio, @QueryParam("localId") Integer localId) {
+        Integer local = local(localId);
+        int ejercicio = anio == null ? LocalDate.now().getYear() : anio;
+        return ApiResponse.success(tesoreria.resumen(local, ejercicio, cuotas.cuota(local)), "Resumen de tesorería");
+    }
+
+    @GET
+    @Path("/cuentas")
+    @Secure(permissions = {PAYMENTS_LISTAR})
+    public ApiResponse<List<CuentaResponse>> cuentas(@QueryParam("localId") Integer localId) {
+        return ApiResponse.success(tesoreria.cuentas(local(localId)), "Cuentas");
+    }
+
+    @POST
+    @Path("/cuentas")
+    @ResponseStatus(201)
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public ApiResponse<CuentaResponse> crearCuenta(@Valid CuentaRequest req, @QueryParam("localId") Integer localId) {
+        return ApiResponse.success(tesoreria.crearCuenta(local(localId), req), "Cuenta creada");
+    }
+
+    @PUT
+    @Path("/cuentas/{id}")
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public ApiResponse<CuentaResponse> actualizarCuenta(@PathParam("id") Integer id, @Valid CuentaRequest req,
+                                                        @QueryParam("localId") Integer localId) {
+        return ApiResponse.success(tesoreria.actualizarCuenta(local(localId), id, req), "Cuenta actualizada");
+    }
+
+    @POST
+    @Path("/categorias")
+    @ResponseStatus(201)
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public ApiResponse<CategoriaResponse> crearCategoria(@Valid CategoriaRequest req, @QueryParam("localId") Integer localId) {
+        return ApiResponse.success(tesoreria.crearCategoria(local(localId), req), "Categoría creada");
+    }
+
+    @PUT
+    @Path("/categorias/{id}")
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public ApiResponse<CategoriaResponse> actualizarCategoria(@PathParam("id") Integer id, @Valid CategoriaRequest req,
+                                                              @QueryParam("localId") Integer localId) {
+        return ApiResponse.success(tesoreria.actualizarCategoria(local(localId), id, req), "Categoría actualizada");
+    }
+
+    // ========== LIBRO DE MOVIMIENTOS ==========
+
+    @GET
+    @Path("/movimientos")
+    @Secure(permissions = {PAYMENTS_LISTAR})
+    public ApiResponse<List<MovimientoResponse>> movimientos(
+            @QueryParam("desde") LocalDate desde, @QueryParam("hasta") LocalDate hasta,
+            @QueryParam("tipo") String tipo, @QueryParam("estado") String estado,
+            @QueryParam("cuentaId") Integer cuentaId, @QueryParam("categoriaId") Integer categoriaId,
+            @QueryParam("usuarioId") Integer usuarioId, @QueryParam("anulados") Boolean anulados,
+            @QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize,
+            @QueryParam("localId") Integer localId) {
+        FiltroMovimientos filtro = new FiltroMovimientos(desde, hasta, tipo, cuentaId, categoriaId, usuarioId, estado,
+            Boolean.TRUE.equals(anulados));
+        return ApiResponse.paginada(tesoreria.movimientos(local(localId), filtro, PeticionPagina.de(page, pageSize)),
+            "Movimientos");
+    }
+
+    /** Un movimiento: el tesorero ve cualquiera; un socio, solo los suyos. */
+    @GET
+    @Path("/movimientos/{id}")
+    @Secure
+    public ApiResponse<MovimientoResponse> movimiento(@PathParam("id") Integer id, @QueryParam("localId") Integer localId) {
+        JwtPrincipal p = principal();
+        Movimiento m = tesoreria.movimiento(local(localId), id);
+        if (!p.tienePermiso(PAYMENTS_LISTAR) && !p.getUserId().equals(m.getUsuarioId())) {
+            throw TesoreriaException.noEncontrado("Movimiento");
+        }
+        return ApiResponse.success(tesoreria.aDto(m), "Movimiento");
+    }
+
+    @POST
+    @Path("/movimientos")
+    @ResponseStatus(201)
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public ApiResponse<MovimientoResponse> registrar(@Valid MovimientoRequest req, @QueryParam("localId") Integer localId) {
+        return ApiResponse.success(tesoreria.registrar(local(localId), principal().getUserId(), req), "Movimiento apuntado");
+    }
+
+    /** Pago puntual cargado a varios socios (o a todos). */
+    @POST
+    @Path("/cargos")
+    @ResponseStatus(201)
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public ApiResponse<CargoMasivoResponse> cargarASocios(@Valid CargoMasivoRequest req, @QueryParam("localId") Integer localId) {
+        return ApiResponse.success(tesoreria.cargarASocios(local(localId), principal().getUserId(), req), "Cargos creados");
+    }
+
+    @POST
+    @Path("/movimientos/{id}/anular")
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public ApiResponse<MovimientoResponse> anular(@PathParam("id") Integer id, @Valid MotivoRequest req,
+                                                  @QueryParam("localId") Integer localId) {
+        return ApiResponse.success(tesoreria.anular(local(localId), id, principal().getUserId(), req.motivo()),
+            "Movimiento anulado");
+    }
+
+    @POST
+    @Path("/movimientos/{id}/aprobar")
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public ApiResponse<MovimientoResponse> aprobarGasto(@PathParam("id") Integer id, @Valid AprobarGastoRequest req,
+                                                        @QueryParam("localId") Integer localId) {
+        return ApiResponse.success(tesoreria.aprobar(local(localId), id, principal().getUserId(), req), "Gasto aprobado");
+    }
+
+    @POST
+    @Path("/movimientos/{id}/rechazar")
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public ApiResponse<MovimientoResponse> rechazarGasto(@PathParam("id") Integer id, @Valid MotivoRequest req,
+                                                         @QueryParam("localId") Integer localId) {
+        return ApiResponse.success(tesoreria.rechazar(local(localId), id, principal().getUserId(), req.motivo()),
+            "Gasto rechazado");
+    }
+
+    // ========== SOCIOS Y CUOTAS ==========
+
+    @GET
+    @Path("/socios")
+    @Secure(permissions = {PAYMENTS_LISTAR})
+    public ApiResponse<List<SocioSaldoResponse>> socios(@QueryParam("localId") Integer localId) {
+        return ApiResponse.success(tesoreria.socios(local(localId), null), "Saldos de socios");
+    }
+
+    @GET
+    @Path("/socios/{id}")
+    @Secure(permissions = {PAYMENTS_LISTAR})
+    public ApiResponse<SocioSaldoResponse> socio(@PathParam("id") Integer id, @QueryParam("localId") Integer localId) {
+        return ApiResponse.success(tesoreria.socio(local(localId), id), "Saldo del socio");
+    }
+
+    @PUT
+    @Path("/socios/{id}/exencion")
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public ApiResponse<SocioSaldoResponse> fijarExencion(@PathParam("id") Integer id, @Valid ExencionRequest req,
+                                                         @QueryParam("localId") Integer localId) {
+        Integer local = local(localId);
+        tesoreria.fijarExencion(local, id, req.exento());
+        return ApiResponse.success(tesoreria.socio(local, id), req.exento() ? "Socio exento de cuota" : "Socio con cuota");
+    }
+
+    @PUT
+    @Path("/cuota")
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public ApiResponse<BigDecimal> fijarCuota(@Valid CuotaRequest req, @QueryParam("localId") Integer localId) {
+        return ApiResponse.success(cuotas.fijarCuota(local(localId), req.importe()), "Cuota mensual actualizada");
+    }
+
+    /** Genera a mano las cuotas de un mes (también lo hace cada día el servidor con el mes en curso). */
+    @POST
+    @Path("/cuotas/generar")
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public ApiResponse<GenerarCuotasResponse> generarCuotas(@Valid GenerarCuotasRequest req,
+                                                            @QueryParam("localId") Integer localId) {
+        int creadas = cuotas.generar(local(localId), YearMonth.parse(req.periodo()), principal().getUserId());
+        return ApiResponse.success(new GenerarCuotasResponse(req.periodo(), creadas), "Cuotas generadas");
+    }
+
+    // ========== AUXILIARES ==========
+
+    private JwtPrincipal principal() {
+        return (JwtPrincipal) securityContext.getUserPrincipal();
+    }
+
+    /** Local sobre el que opera: el del token; el god debe indicarlo. */
+    private Integer local(Integer localId) {
+        JwtPrincipal p = principal();
+        if (Boolean.TRUE.equals(p.isGod())) {
+            if (localId == null) {
+                throw new TesoreriaException(Response.Status.BAD_REQUEST, "LOCAL_REQUERIDO", "Indica localId");
+            }
+            return localId;
+        }
+        return localPropio(p);
+    }
+
+    /** La cuenta personal solo tiene sentido para un socio con local. */
+    private static Integer localPropio(JwtPrincipal p) {
+        if (p.getLocalId() == null) {
+            throw new TesoreriaException(Response.Status.FORBIDDEN, "SIN_LOCAL", "El usuario no tiene local asignado");
+        }
+        return p.getLocalId();
+    }
+}

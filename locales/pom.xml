@@ -30,6 +30,10 @@
             <artifactId>parametros</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.aljawas.backend</groupId>
+            <artifactId>payments</artifactId>
+        </dependency>
+        <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-arc</artifactId>
         </dependency>

@@ -13,7 +13,7 @@ import com.aljawas.backend.mesas.model.PlatoMesa;
 import com.aljawas.backend.mesas.model.ReservaMesa;
 import com.aljawas.backend.mesas.model.ReservaMesaComensal;
 import com.aljawas.backend.mesas.model.TurnoMesa;
-import com.aljawas.backend.payments.service.FacturaService;
+import com.aljawas.backend.payments.service.CargosMenuService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
@@ -31,15 +31,13 @@ import java.util.Objects;
 
 /**
  * Reservas de mesa por turno. El turno se bloquea (PESSIMISTIC_WRITE) en cada mutación para que el aforo
- * no pueda sobrepasarse con reservas concurrentes. Todas las reservas de un usuario en un local alimentan
- * una única factura (concepto menus_mesa) cuyo importe es la suma de sus menús.
+ * no pueda sobrepasarse con reservas concurrentes. Cada reserva con importe genera un cargo de menús en la cuenta
+ * del socio (tesorería), que se ajusta al modificarla y se anula al borrarla.
  */
 @ApplicationScoped
 public class ReservaMesaService {
 
     public static final String PERMISO_GESTIONAR = com.aljawas.backend.auth.annotation.Permisos.MESAS_GESTIONAR;
-    static final String CONCEPTO_FACTURA = "menus_mesa";
-    private static final String DESCRIPCION_FACTURA = "Menús de mesas (turnos)";
 
     @PersistenceContext
     private EntityManager em;
@@ -49,7 +47,7 @@ public class ReservaMesaService {
     ParametrosMesaService parametros;
 
     @Inject
-    FacturaService facturas;
+    CargosMenuService cargos;
 
     @Transactional
     public ReservaMesaResponse crear(JwtPrincipal principal, Integer turnoId, ReservaMesaRequest req) {
@@ -100,7 +98,7 @@ public class ReservaMesaService {
         em.persist(reserva);
         em.flush();
         guardarComensales(reserva.getId(), req.comensales());
-        reserva.setFacturaId(sincronizarFactura(reserva.getLocalId(), reserva.getUsuarioId(), false));
+        sincronizarCargo(reserva, turno);
         return respuesta(reserva);
     }
 
@@ -123,8 +121,7 @@ public class ReservaMesaService {
             .executeUpdate();
         aplicar(reserva, calculo);
         guardarComensales(reserva.getId(), req.comensales());
-        reserva.setFacturaId(sincronizarFactura(reserva.getLocalId(), reserva.getUsuarioId(),
-            reserva.getFacturaId() != null));
+        sincronizarCargo(reserva, turno);
         return respuesta(reserva);
     }
 
@@ -136,12 +133,11 @@ public class ReservaMesaService {
         boolean gestor = principal.tienePermiso(PERMISO_GESTIONAR);
         verificarAcceso(principal, reserva, turno, gestor, true);
 
-        boolean teniaFactura = reserva.getFacturaId() != null;
         em.createQuery("DELETE FROM ReservaMesaComensal c WHERE c.reservaId = :reservaId")
             .setParameter("reservaId", reserva.getId())
             .executeUpdate();
         em.remove(reserva);
-        sincronizarFactura(turno.getLocalId(), reserva.getUsuarioId(), teniaFactura);
+        cargos.anular(reserva.getId());
     }
 
     public List<ReservaMesaResponse> misReservas(JwtPrincipal principal, Integer localId) {
@@ -338,23 +334,12 @@ public class ReservaMesaService {
         }).toList();
     }
 
-    /**
-     * Mantiene la factura de menús del usuario en el local con la suma de sus reservas. Devuelve su id, o null
-     * si no hay importe que facturar y nunca hubo factura. Si la factura ya tiene cobros por encima del nuevo
-     * importe, {@link FacturaService#fijarImporte} lo rechaza.
-     */
-    private Integer sincronizarFactura(Integer localId, Integer usuarioId, boolean tieneFactura) {
-        em.flush();
-        BigDecimal total = em.createQuery(
-                "SELECT COALESCE(SUM(r.precioTotal), 0) FROM ReservaMesa r WHERE r.localId = :localId AND r.usuarioId = :usuarioId",
-                BigDecimal.class)
-            .setParameter("localId", localId)
-            .setParameter("usuarioId", usuarioId)
-            .getSingleResult();
-        if (total.signum() > 0 || tieneFactura) {
-            return facturas.fijarImporte(localId, usuarioId, CONCEPTO_FACTURA, DESCRIPCION_FACTURA, total).getId();
-        }
-        return null;
+    /** Lo que debe el socio por la reserva: «Menú · Comida del sábado (2 adultos, 1 niño)». */
+    private void sincronizarCargo(ReservaMesa reserva, TurnoMesa turno) {
+        String personas = reserva.getComensales() + (reserva.getComensales() == 1 ? " adulto" : " adultos")
+            + (reserva.getNinos() > 0 ? ", " + reserva.getNinos() + (reserva.getNinos() == 1 ? " niño" : " niños") : "");
+        cargos.sincronizar(reserva.getLocalId(), reserva.getUsuarioId(), reserva.getId(), turno.getFecha(),
+            "Menú · " + turno.getNombre() + " (" + personas + ")", reserva.getPrecioTotal());
     }
 
     /** Suma de adultos y niños ya reservados en el turno, excluyendo {@code excluirReservaId}. */
@@ -429,7 +414,7 @@ public class ReservaMesaService {
         String nombre = em.createQuery("SELECT u.nombre FROM Usuario u WHERE u.id = :id", String.class)
             .setParameter("id", reserva.getUsuarioId()).getResultStream().findFirst().orElse(null);
         return new ReservaMesaResponse(reserva.getId(), reserva.getLocalId(), reserva.getTurnoId(), reserva.getUsuarioId(),
-            nombre, reserva.getComensales(), reserva.getNinos(), reserva.getPrecioTotal(), reserva.getFacturaId(), detalle);
+            nombre, reserva.getComensales(), reserva.getNinos(), reserva.getPrecioTotal(), detalle);
     }
 
     private record Calculo(int adultos, int ninos, BigDecimal precio) {}

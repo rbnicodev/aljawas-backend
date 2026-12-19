@@ -13,9 +13,9 @@ Proyecto Maven multimódulo. `app` es la única aplicación Quarkus desplegable 
 | `locales` | Alta y gestión de locales (solo god). Al crear un local se siembran sus parámetros y perfiles |
 | `parametros` | Parámetros configurables por local (`ParametrosService` para leerlos desde otros módulos) |
 | `reservations` | Reservas de días |
-| `mesas` | Reservas de mesa por turnos: plantillas, programas, turnos, menú del turno, aforo, plazos y facturación |
+| `mesas` | Reservas de mesa por turnos: plantillas, programas, turnos, menú del turno, aforo, plazos y cargo de menús en tesorería |
 | `news` | Tablón de noticias |
-| `payments` | Facturas (obligaciones de pago) y cobros |
+| `payments` | Tesorería: cuentas de dinero, categorías, libro de movimientos, cuenta de cada socio y cuotas mensuales |
 | `app` | Configuración, migraciones Flyway, `ContratoApiFilter` (OpenAPI), `ValidacionMapper` y tests de integración |
 
 Los módulos no dependen entre sí salvo de `shared` y `auth` (y `users`/`mail` donde hace falta). La

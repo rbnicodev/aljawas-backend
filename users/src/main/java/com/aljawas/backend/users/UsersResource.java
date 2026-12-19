@@ -5,8 +5,6 @@ import com.aljawas.backend.shared.error.ApiException;
 import com.aljawas.backend.users.service.UsuarioException;
 import com.aljawas.backend.users.service.UsuarioService;
 import com.aljawas.backend.users.dto.ActualizarUsuarioDto;
-import com.aljawas.backend.users.dto.BalanceDto;
-import com.aljawas.backend.users.dto.FacturaPagadaDto;
 import com.aljawas.backend.users.dto.CrearUsuarioDto;
 import com.aljawas.backend.users.dto.UsuarioResponseDto;
 import com.aljawas.backend.shared.ApiResponse;
@@ -27,7 +25,6 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.SecurityContext;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -92,35 +89,6 @@ public class UsersResource {
     }
     
     /**
-     * GET /api/users/{id}/balance - Deuda pendiente del usuario (para módulo PAGOS).
-     * Requiere payments.listar; solo sobre usuarios de su local (god: cualquiera).
-     */
-    @GET
-    @Path("/{id}/balance")
-    @Produces(MediaType.APPLICATION_JSON)
-    @Secure(permissions = {PAYMENTS_LISTAR})
-    public ApiResponse<BalanceDto> obtenerBalance(@PathParam("id") Integer id) {
-        verificarAlcance(usuarioService.cargar(id), solicitante());
-        
-        BalanceDto balanceDto = new BalanceDto(id, usuarioService.deudaPendiente(id), "EUR", LocalDateTime.now());
-        
-        return ApiResponse.success(balanceDto, "Balance obtenido exitosamente");
-    }
-    
-    /**
-     * GET /api/users/{id}/balance-history - Facturas del usuario ya pagadas por completo
-     */
-    @GET
-    @Path("/{id}/balance-history")
-    @Produces(MediaType.APPLICATION_JSON)
-    @Secure(permissions = {PAYMENTS_LISTAR})
-    public ApiResponse<List<FacturaPagadaDto>> historialBalance(@PathParam("id") Integer id) {
-        verificarAlcance(usuarioService.cargar(id), solicitante());
-        return ApiResponse.success(usuarioService.facturasPagadas(id),
-            "Historial de facturas pagadas obtenido exitosamente");
-    }
-
-    /**
      * POST /api/users - Alta de usuario. Un administrador crea en su local; el god debe indicar localId.
      */
     @POST
@@ -166,7 +134,7 @@ public class UsersResource {
     }
 
     /**
-     * DELETE /api/users/{id} - Baja lógica (activo = false). Conserva facturas y pagos.
+     * DELETE /api/users/{id} - Baja lógica (activo = false). Conserva sus movimientos de tesorería.
      */
     @DELETE
     @Path("/{id}")
