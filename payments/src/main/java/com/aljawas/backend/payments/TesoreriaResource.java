@@ -25,6 +25,10 @@ import com.aljawas.backend.payments.dto.MovimientoResponse;
 import com.aljawas.backend.payments.dto.ResumenResponse;
 import com.aljawas.backend.payments.dto.SocioSaldoResponse;
 import com.aljawas.backend.payments.service.CuotasService;
+import com.aljawas.backend.payments.service.ExportadorExcel;
+import com.aljawas.backend.payments.service.ExportadorPdf;
+import com.aljawas.backend.payments.service.InformeContable;
+import com.aljawas.backend.payments.service.InformeContableService;
 import com.aljawas.backend.payments.service.FiltroMovimientos;
 import com.aljawas.backend.payments.service.TesoreriaException;
 import com.aljawas.backend.payments.service.TesoreriaService;
@@ -67,6 +71,9 @@ public class TesoreriaResource {
 
     @Inject
     CuotasService cuotas;
+
+    @Inject
+    InformeContableService informes;
 
     @Context
     SecurityContext securityContext;
@@ -167,6 +174,37 @@ public class TesoreriaResource {
     public ApiResponse<CategoriaResponse> actualizarCategoria(@PathParam("id") Integer id, @Valid CategoriaRequest req,
                                                               @QueryParam("localId") Integer localId) {
         return ApiResponse.success(tesoreria.actualizarCategoria(local(localId), id, req), "Categoría actualizada");
+    }
+
+    // ========== EXPORTAR PARA LA GESTORÍA ==========
+
+    private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+    /**
+     * Contabilidad de un periodo en Excel ({@code formato=xlsx}) o PDF ({@code formato=pdf}). Sin fechas, el año
+     * en curso.
+     */
+    @GET
+    @Path("/exportar")
+    @Produces({XLSX, "application/pdf"})
+    @Secure(permissions = {PAYMENTS_LISTAR})
+    public Response exportar(@QueryParam("formato") String formato, @QueryParam("desde") LocalDate desde,
+                             @QueryParam("hasta") LocalDate hasta, @QueryParam("localId") Integer localId) {
+        String extension = formato == null ? "" : formato.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!extension.equals("xlsx") && !extension.equals("pdf")) {
+            throw new TesoreriaException(Response.Status.BAD_REQUEST, "FORMATO_INVALIDO", "El formato debe ser xlsx o pdf");
+        }
+        LocalDate hoy = LocalDate.now();
+        LocalDate inicio = desde != null ? desde : LocalDate.of(hoy.getYear(), 1, 1);
+        LocalDate fin = hasta != null ? hasta : LocalDate.of(inicio.getYear(), 12, 31);
+        InformeContable informe = informes.generar(local(localId), inicio, fin, principal().getUserId());
+        boolean excel = extension.equals("xlsx");
+        byte[] contenido = excel ? ExportadorExcel.generar(informe) : ExportadorPdf.generar(informe);
+        String nombre = "contabilidad-" + inicio + "-a-" + fin + "." + extension;
+        return Response.ok(contenido, excel ? XLSX : "application/pdf")
+            .header("Content-Disposition", "attachment; filename=\"" + nombre + "\"")
+            .header("Cache-Control", "no-store")
+            .build();
     }
 
     // ========== LIBRO DE MOVIMIENTOS ==========

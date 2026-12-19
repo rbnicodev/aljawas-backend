@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-19 · 200 tests en verde (`mvn clean install`)
+**Última revisión**: 2026-12-19 · 203 tests en verde (`mvn clean install`)
 
 ---
 
@@ -212,7 +212,12 @@ Endpoints (`payments.listar` para leer, `payments.procesar` para apuntar; god co
 Pendiente:
 - [x] Justificantes: `adjuntoId` en `POST /movimientos` y `/mi-cuenta/gastos` (el socio solo puede usar los que subió
   él) y `PUT /movimientos/{id}/adjunto` para añadirlo o cambiarlo después.
-- [ ] Exportar el libro y el resumen anual para la gestoría.
+- [x] `GET /exportar?formato=xlsx|pdf&desde=&hasta=` (`payments.listar`; sin fechas, el año en curso) - Contabilidad
+  del periodo para la gestoría (`InformeContableService`): datos de la asociación, resultado por categorías, dinero de
+  cada cuenta (al empezar, entradas, salidas, al acabar), libro diario (solo confirmados y no anulados; columnas
+  ingreso / gasto / otros) y saldos de socios al cierre. Excel con Apache POI (`ExportadorExcel`: hojas Resumen, Libro
+  diario con autofiltro y Socios; totales como fórmulas ya calculadas) y PDF con OpenPDF (`ExportadorPdf`, A4).
+  `FORMATO_INVALIDO` y `RANGO_INVALIDO` (inicio posterior al fin o más de ~10 años).
 
 ### 6b. Módulo ADJUNTOS (`/api/adjuntos`, V35)
 - [x] `POST /api/adjuntos` (multipart: `archivo`, `ambito` TESORERIA por defecto o TABLON) → `{ id, nombre, tipoMime, tamano }`.
