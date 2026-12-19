@@ -1,6 +1,7 @@
 package com.aljawas.backend.users.model;
 
 import jakarta.persistence.*;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
@@ -55,8 +56,68 @@ public class Usuario {
     @Column(name = "fecha_actualizacion")
     private LocalDateTime fechaActualizacion;
     
+    // ===== Datos del libro de socios =====
+
+    @Column(name = "numero_socio")
+    private Integer numeroSocio;
+
+    @Column(name = "telefono", length = 30)
+    private String telefono;
+
+    @Column(name = "dni", length = 20)
+    private String dni;
+
+    @Column(name = "direccion")
+    private String direccion;
+
+    @Column(name = "codigo_postal", length = 10)
+    private String codigoPostal;
+
+    @Column(name = "localidad", length = 100)
+    private String localidad;
+
+    @Column(name = "provincia", length = 100)
+    private String provincia;
+
+    @Column(name = "fecha_nacimiento")
+    private LocalDate fechaNacimiento;
+
+    @Column(name = "fecha_alta")
+    private LocalDate fechaAlta;
+
+    @Column(name = "fecha_baja")
+    private LocalDate fechaBaja;
+
+    @Column(name = "ultimo_acceso", insertable = false, updatable = false)
+    private LocalDateTime ultimoAcceso;
+
+    public Integer getNumeroSocio() { return numeroSocio; }
+    public void setNumeroSocio(Integer numeroSocio) { this.numeroSocio = numeroSocio; }
+    public String getTelefono() { return telefono; }
+    public void setTelefono(String telefono) { this.telefono = telefono; }
+    public String getDni() { return dni; }
+    public void setDni(String dni) { this.dni = dni; }
+    public String getDireccion() { return direccion; }
+    public void setDireccion(String direccion) { this.direccion = direccion; }
+    public String getCodigoPostal() { return codigoPostal; }
+    public void setCodigoPostal(String codigoPostal) { this.codigoPostal = codigoPostal; }
+    public String getLocalidad() { return localidad; }
+    public void setLocalidad(String localidad) { this.localidad = localidad; }
+    public String getProvincia() { return provincia; }
+    public void setProvincia(String provincia) { this.provincia = provincia; }
+    public LocalDate getFechaNacimiento() { return fechaNacimiento; }
+    public void setFechaNacimiento(LocalDate fechaNacimiento) { this.fechaNacimiento = fechaNacimiento; }
+    public LocalDate getFechaAlta() { return fechaAlta; }
+    public void setFechaAlta(LocalDate fechaAlta) { this.fechaAlta = fechaAlta; }
+    public LocalDate getFechaBaja() { return fechaBaja; }
+    public void setFechaBaja(LocalDate fechaBaja) { this.fechaBaja = fechaBaja; }
+    public LocalDateTime getUltimoAcceso() { return ultimoAcceso; }
+
     @PrePersist
     protected void onCreate() {
+        if (fechaAlta == null && localId != null) {
+            fechaAlta = LocalDate.now();
+        }
         fechaCreacion = LocalDateTime.now();
         fechaActualizacion = LocalDateTime.now();
     }

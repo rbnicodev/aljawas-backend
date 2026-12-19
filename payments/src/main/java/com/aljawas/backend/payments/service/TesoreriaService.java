@@ -57,7 +57,7 @@ public class TesoreriaService {
         + "WHEN m.tipo = 'GASTO_SOCIO' AND m.estado = 'CONFIRMADO' THEN -m.importe ELSE 0 END";
 
     /** Nombre visible de un socio (SQL; alias u). */
-    static final String NOMBRE_SOCIO = "COALESCE(NULLIF(u.nombre_completo, ''), u.nombre)";
+    static final String NOMBRE_SOCIO = "u.nombre";
 
     private static final Set<Tipo> CON_CUENTA = EnumSet.of(Tipo.INGRESO, Tipo.GASTO, Tipo.TRASPASO, Tipo.COBRO, Tipo.PAGO_SOCIO);
     private static final Set<Tipo> CON_CATEGORIA = EnumSet.of(Tipo.INGRESO, Tipo.GASTO, Tipo.CARGO, Tipo.GASTO_SOCIO);

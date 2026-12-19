@@ -48,15 +48,17 @@ public class UsersResource {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {USERS_LISTAR})
-    public ApiResponse<List<UsuarioResponseDto>> listarUsuarios(@QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
+    public ApiResponse<List<UsuarioResponseDto>> listarUsuarios(@QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize,
+                                                                @QueryParam("bajas") Boolean bajas, @QueryParam("localId") Integer localId) {
         JwtSecurityContext.JwtPrincipal solicitante = solicitante();
+        boolean god = Boolean.TRUE.equals(solicitante.isGod());
         List<Usuario> usuarios = usuarioService.obtenerVisiblesPara(
-            solicitante.getUserId(), solicitante.getLocalId(),
-            Boolean.TRUE.equals(solicitante.isGod()), gestionaUsuarios());
+            solicitante.getUserId(), god ? localId : solicitante.getLocalId(), god, gestionaUsuarios(),
+            !Boolean.TRUE.equals(bajas));
         // Paginación en memoria: la visibilidad se decide en Java y un local tiene pocos usuarios
-        Pagina<UsuarioResponseDto> pagina = Pagina.de(usuarios, PeticionPagina.de(page, pageSize))
-            .map(usuarioService::convertirADto);
-        return ApiResponse.paginada(pagina, "Usuarios obtenidos exitosamente");
+        Pagina<Usuario> pagina = Pagina.de(usuarios, PeticionPagina.de(page, pageSize));
+        return ApiResponse.paginada(new Pagina<>(usuarioService.convertirADtos(pagina.items()), pagina.total(),
+            pagina.page(), pagina.pageSize()), "Usuarios obtenidos exitosamente");
     }
     
     /**
@@ -70,7 +72,8 @@ public class UsersResource {
     public ApiResponse<UsuarioResponseDto> obtenerUsuario(@PathParam("id") Integer id) {
         JwtSecurityContext.JwtPrincipal solicitante = solicitante();
         Usuario usuario = usuarioService.obtenerPorId(id).orElse(null);
-        if (usuario == null || !usuario.getActivo()
+        // Un dado de baja solo lo ve quien gestiona usuarios (para consultarlo o readmitirlo)
+        if (usuario == null || (!usuario.getActivo() && !gestionaUsuarios() && !Boolean.TRUE.equals(solicitante.isGod()))
             || !usuarioService.esVisiblePara(usuario, solicitante.getUserId(), solicitante.getLocalId(),
                 Boolean.TRUE.equals(solicitante.isGod()), gestionaUsuarios())) {
             throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Usuario no encontrado");
@@ -149,6 +152,29 @@ public class UsersResource {
         }
         usuarioService.desactivar(id);
         return ApiResponse.success(null, "Usuario eliminado exitosamente");
+    }
+
+    /**
+     * POST /api/users/{id}/enlace-acceso - Vuelve a enviar el email para que el socio ponga su contraseña
+     * (si no le llegó o caducó el enlace). Vale también para recuperar el acceso.
+     */
+    @POST
+    @Path("/{id}/enlace-acceso")
+    @Secure(permissions = {USERS_CREAR, USERS_EDITAR})
+    public void reenviarEnlace(@PathParam("id") Integer id) {
+        Usuario usuario = usuarioService.cargar(id);
+        verificarAlcance(usuario, solicitante());
+        if (!usuario.getActivo()) {
+            throw new UsuarioException(Response.Status.CONFLICT, "USUARIO_DE_BAJA", "El socio está dado de baja");
+        }
+        try {
+            tokenContrasenaService.enviarEnlaceAlta(usuario.getId(), usuario.getNombre(), usuario.getEmail(),
+                usuario.getLocalId());
+        } catch (EmailException e) {
+            log.error("No se pudo reenviar el enlace de acceso", e);
+            throw new UsuarioException(Response.Status.SERVICE_UNAVAILABLE, "EMAIL_NO_ENVIADO",
+                "No se ha podido enviar el email. Inténtalo más tarde.");
+        }
     }
 
     /** Un administrador solo gestiona usuarios de su local; el god indica el localId al crear. */
