@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-19 · 135 tests en verde (`mvn clean install`)
+**Última revisión**: 2026-12-19 · 145 tests en verde (`mvn clean install`)
 
 ---
 
@@ -14,7 +14,10 @@ Documento vivo: qué está implementado y qué queda pendiente, por prioridad. S
 - [x] **Bloqueo/desbloqueo por un administrador**: `PUT /api/users/{id}` acepta `bloqueado` (true bloquea sin caducidad; false levanta también el temporal). La respuesta de usuario incluye `bloqueado` y `bloqueadoHasta`.
 - [x] La IP del cliente se toma de la conexión; `X-Forwarded-For` solo se usa con `ALJAWAS_DETRAS_DE_PROXY=true`.
 - [x] **Refresh tokens hasheados y rotados** (V27). En BBDD solo su SHA-256 (`TokensOpacos`). `POST /api/auth/refresh` devuelve un `refresh_token` nuevo y el anterior deja de valer. Presentar un token ya rotado: en los 30 s siguientes se rechaza sin más (refrescos simultáneos); después se asume robado y se cierra la sesión del dispositivo. **El cliente debe guardar el nuevo `refresh_token` de cada respuesta.**
-- [ ] **Validar el `state` de OAuth** en los callbacks. Hoy `AuthResource` lo genera y lo devuelve al cliente, pero el servidor no lo guarda ni lo comprueba (CSRF en el login OAuth).
+- [x] **`state` de OAuth validado** (`EstadosOAuth`): `GET /api/auth/oauth/{proveedor}/login?dispositivo_id=...` (obligatorio) emite un state de un solo uso, válido 10 min y ligado al proveedor y al dispositivo. El callback debe traer ese `state` y el mismo `dispositivo_id`; si no, 400. En memoria, como el limitador.
+- [x] Los clientes REST de OAuth no tenían URL base: el login OAuth fallaba siempre con 500. Configurados (`quarkus.rest-client.*-oauth.url`); Google usa dos clientes (token y userinfo OIDC están en hosts distintos).
+- [ ] **Probar el login OAuth con cuentas reales** de cada proveedor: nunca se ha podido ejecutar de extremo a extremo.
+- [ ] **Apple**: con el scope `email` Apple exige `response_mode=form_post` (POST al `redirect_uri`), que una SPA no puede recibir. Hace falta un endpoint del backend que reciba ese POST y redirija al frontend. Además, el client secret de Apple es un JWT firmado con la clave de la cuenta que caduca (máx. 6 meses): generarlo en el backend en vez de configurarlo fijo.
 
 ### P2 - Contrato de la API para el nuevo frontend
 El frontend actual (`reserva-app`) es un prototipo sin backend; se rehará sobre esta API. Antes conviene fijar el contrato:
