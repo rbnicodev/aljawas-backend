@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-19 · 195 tests en verde (`mvn clean install`)
+**Última revisión**: 2026-12-19 · 197 tests en verde (`mvn clean install`)
 
 ---
 
@@ -56,7 +56,16 @@ El frontend actual (`reserva-app`) es un prototipo sin backend; se rehará sobre
 ### Locales (solo god)
 - `GET/POST /api/locales`, `GET/PUT/DELETE /api/locales/{id}`. Al crear un local se siembran sus parámetros desde `ParametrosPorDefecto`.
 
-### 1. Módulo USUARIOS
+### 1. Módulo USUARIOS (socios)
+Libro de socios (V36, decidido 2026-12-19: todo socio tiene email y cuenta en la app). `nombre` es el nombre y
+apellidos (ya no es único: se entra con el email; `nombre_completo` se unificó en él). Datos: `numeroSocio`
+(correlativo por local si no se indica; único), `telefono`, `dni` (DNI o NIE con letra comprobada, único en el local),
+`direccion`, `codigoPostal`, `localidad`, `provincia`, `fechaNacimiento`, `fechaAlta` (hoy por defecto) y `fechaBaja`
+(se pone al dar de baja y se borra al readmitir). La respuesta trae además `perfilNombre`, `ultimoAcceso` y
+`accesoPendiente` (no ha puesto contraseña ni vinculado Google/Apple). En los PUT, un texto vacío borra el dato.
+- [x] `GET /api/users?bajas=true` - Socios dados de baja (solo quien gestiona usuarios); `GET /{id}` también los devuelve.
+- [x] `POST /api/users/{id}/enlace-acceso` - Reenvía el email para poner contraseña (`users.crear` o `users.editar`; 409 `USUARIO_DE_BAJA`).
+
 Endpoints para gestión de usuarios:
 - [x] `GET /api/users` - Listar usuarios ✅ COMPLETADO
   - Response: `[{ id, name, email, photo?, localId }, ...]`
@@ -221,6 +230,6 @@ Módulo `mail` (`EmailService` sobre `quarkus-mailer`, SMTP configurable con `AL
 - 401 sin autenticar, 403 sin permiso, 404 si el recurso no existe **o es de otro local**.
 - **Permisos**: un permiso nuevo se crea en una migración y se concede por nombre de rol (`WHERE r.nombre IN (...)`), así llega al rol global y a sus copias en cada local.
 - Parámetros configurables por local en la tabla `parametros`; los nuevos se añaden a `ParametrosPorDefecto` y su tooltip a `parametros.properties`.
-- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V35).
+- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V36).
 - Tests: los módulos usan H2 en memoria; `app` usa la BBDD PostgreSQL `aljawas_test` (ver README).
 - Git Flow (ver `AGENTS.md`).

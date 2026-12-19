@@ -95,7 +95,7 @@ class ProteccionLoginTest {
         for (int i = 0; i < 5; i++) {
             passwordAuth.autenticar(email, "mala");
         }
-        assertTrue(usuarios.convertirADto(usuarios.cargar(idDe(email))).getBloqueadoHasta() != null);
+        assertTrue(usuarios.convertirADto(usuarios.cargar(idDe(email))).bloqueadoHasta() != null);
 
         usuarios.actualizarPorAdmin(idDe(email), new ActualizarUsuarioDto(null, null, null, null, null, false));
         em.flush();

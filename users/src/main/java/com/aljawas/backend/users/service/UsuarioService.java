@@ -10,10 +10,12 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.core.Response;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -79,15 +81,16 @@ public class UsuarioService {
     }
     
     public List<Usuario> obtenerPorLocal(Integer localId) {
-        try {
-            return em.createQuery(
-                "SELECT u FROM Usuario u WHERE u.localId = :localId AND u.activo = true ORDER BY u.nombre",
-                Usuario.class
-            ).setParameter("localId", localId)
+        return obtenerPorLocal(localId, true);
+    }
+
+    /** Socios del local por número de socio: los activos, o los dados de baja. */
+    public List<Usuario> obtenerPorLocal(Integer localId, boolean activos) {
+        return em.createQuery("SELECT u FROM Usuario u WHERE u.localId = :localId AND u.activo = :activos "
+                + "ORDER BY u.numeroSocio NULLS LAST, u.nombre", Usuario.class)
+            .setParameter("localId", localId)
+            .setParameter("activos", activos)
             .getResultList();
-        } catch (Exception e) {
-            return List.of();
-        }
     }
     
     public List<Usuario> obtenerTodos() {
@@ -107,11 +110,20 @@ public class UsuarioService {
      */
     public List<Usuario> obtenerVisiblesPara(Integer solicitanteId, Integer solicitanteLocalId,
                                              boolean esGod, boolean gestionaUsuarios) {
-        if (esGod) {
-            return obtenerTodos();
+        return obtenerVisiblesPara(solicitanteId, solicitanteLocalId, esGod, gestionaUsuarios, true);
+    }
+
+    /** Como el anterior; con activos = false, los dados de baja (solo para quien gestiona usuarios). */
+    public List<Usuario> obtenerVisiblesPara(Integer solicitanteId, Integer solicitanteLocalId,
+                                             boolean esGod, boolean gestionaUsuarios, boolean activos) {
+        if (esGod && solicitanteLocalId == null) {
+            return activos ? obtenerTodos() : List.of();
         }
-        if (gestionaUsuarios) {
-            return solicitanteLocalId == null ? List.of() : obtenerPorLocal(solicitanteLocalId);
+        if (esGod || gestionaUsuarios) {
+            return solicitanteLocalId == null ? List.of() : obtenerPorLocal(solicitanteLocalId, activos);
+        }
+        if (!activos) {
+            return List.of();
         }
         return obtenerPorId(solicitanteId)
             .filter(Usuario::getActivo)
@@ -142,12 +154,22 @@ public class UsuarioService {
         }
         validarLocal(localId);
         validarPerfil(dto.perfilId(), localId);
-        validarUnicidad(dto.nombre(), dto.email(), null);
+        validarUnicidad(dto.email(), null);
 
-        Usuario usuario = new Usuario(dto.nombre(), dto.email(), localId);
+        Usuario usuario = new Usuario(dto.nombre().trim(), dto.email().trim().toLowerCase(Locale.ROOT), localId);
         usuario.setFotoUrl(dto.fotoUrl());
         usuario.setPerfilId(dto.perfilId());
         usuario.setRequiereCambioContrasena(true);
+        usuario.setNumeroSocio(dto.numeroSocio() != null ? dto.numeroSocio() : siguienteNumero(localId));
+        usuario.setTelefono(texto(dto.telefono()));
+        usuario.setDni(dni(dto.dni()));
+        usuario.setDireccion(texto(dto.direccion()));
+        usuario.setCodigoPostal(texto(dto.codigoPostal()));
+        usuario.setLocalidad(texto(dto.localidad()));
+        usuario.setProvincia(texto(dto.provincia()));
+        usuario.setFechaNacimiento(dto.fechaNacimiento());
+        usuario.setFechaAlta(dto.fechaAlta() != null ? dto.fechaAlta() : LocalDate.now());
+        validarDatosDeSocio(usuario, null);
         em.persist(usuario);
         return usuario;
     }
@@ -158,11 +180,11 @@ public class UsuarioService {
     @Transactional
     public Usuario actualizarPorAdmin(Integer id, ActualizarUsuarioDto dto) {
         Usuario usuario = cargar(id);
-        String nombre = dto.nombre() != null ? dto.nombre() : usuario.getNombre();
-        String email = dto.email() != null ? dto.email() : usuario.getEmail();
+        String nombre = dto.nombre() != null ? dto.nombre().trim() : usuario.getNombre();
+        String email = dto.email() != null ? dto.email().trim().toLowerCase(Locale.ROOT) : usuario.getEmail();
         requerirTexto(nombre, "nombre");
         requerirTexto(email, "email");
-        validarUnicidad(nombre, email, id);
+        validarUnicidad(email, id);
 
         if (dto.perfilId() != null) {
             validarPerfil(dto.perfilId(), usuario.getLocalId());
@@ -173,9 +195,38 @@ public class UsuarioService {
         if (dto.fotoUrl() != null) {
             usuario.setFotoUrl(dto.fotoUrl());
         }
-        if (dto.activo() != null) {
+        if (dto.activo() != null && !dto.activo().equals(usuario.getActivo())) {
             usuario.setActivo(dto.activo());
+            usuario.setFechaBaja(dto.activo() ? null : LocalDate.now());
         }
+        if (dto.numeroSocio() != null) {
+            usuario.setNumeroSocio(dto.numeroSocio());
+        }
+        if (dto.telefono() != null) {
+            usuario.setTelefono(texto(dto.telefono()));
+        }
+        if (dto.dni() != null) {
+            usuario.setDni(dni(dto.dni()));
+        }
+        if (dto.direccion() != null) {
+            usuario.setDireccion(texto(dto.direccion()));
+        }
+        if (dto.codigoPostal() != null) {
+            usuario.setCodigoPostal(texto(dto.codigoPostal()));
+        }
+        if (dto.localidad() != null) {
+            usuario.setLocalidad(texto(dto.localidad()));
+        }
+        if (dto.provincia() != null) {
+            usuario.setProvincia(texto(dto.provincia()));
+        }
+        if (dto.fechaNacimiento() != null) {
+            usuario.setFechaNacimiento(dto.fechaNacimiento());
+        }
+        if (dto.fechaAlta() != null) {
+            usuario.setFechaAlta(dto.fechaAlta());
+        }
+        validarDatosDeSocio(usuario, id);
         if (Boolean.TRUE.equals(dto.bloqueado())) {
             usuario.setBloqueado(true);
         } else if (Boolean.FALSE.equals(dto.bloqueado())) {
@@ -184,10 +235,72 @@ public class UsuarioService {
         return usuario;
     }
 
-    /** Baja lógica: el usuario deja de estar activo y se conserva su histórico de facturas y pagos. */
+    /** Baja lógica: deja de estar activo (no puede entrar ni se le cargan cuotas) y se conserva su histórico. */
     @Transactional
     public void desactivar(Integer id) {
-        cargar(id).setActivo(false);
+        Usuario usuario = cargar(id);
+        if (usuario.getActivo()) {
+            usuario.setActivo(false);
+            usuario.setFechaBaja(LocalDate.now());
+        }
+    }
+
+    /** Siguiente número de socio libre del local. */
+    public int siguienteNumero(Integer localId) {
+        Object max = em.createNativeQuery("SELECT COALESCE(MAX(numero_socio), 0) FROM usuarios WHERE local_id = :l")
+            .setParameter("l", localId).getSingleResult();
+        return ((Number) max).intValue() + 1;
+    }
+
+    private void validarDatosDeSocio(Usuario u, Integer excluirId) {
+        if (u.getNumeroSocio() != null) {
+            if (u.getNumeroSocio() <= 0) {
+                throw new UsuarioException(Response.Status.BAD_REQUEST, "NUMERO_SOCIO_INVALIDO",
+                    "El número de socio debe ser mayor que cero");
+            }
+            if (repetido("numero_socio", u.getNumeroSocio(), u.getLocalId(), excluirId)) {
+                throw new UsuarioException(Response.Status.CONFLICT, "NUMERO_SOCIO_DUPLICADO",
+                    "Ya hay un socio con el número " + u.getNumeroSocio());
+            }
+        }
+        if (u.getDni() != null && repetido("dni", u.getDni(), u.getLocalId(), excluirId)) {
+            throw new UsuarioException(Response.Status.CONFLICT, "DNI_DUPLICADO", "Ya hay un socio con ese DNI");
+        }
+        if (u.getFechaNacimiento() != null && u.getFechaNacimiento().isAfter(LocalDate.now())) {
+            throw new UsuarioException(Response.Status.BAD_REQUEST, "FECHA_INVALIDA", "La fecha de nacimiento no puede ser futura");
+        }
+    }
+
+    private boolean repetido(String columna, Object valor, Integer localId, Integer excluirId) {
+        Object n = em.createNativeQuery("SELECT COUNT(*) FROM usuarios WHERE local_id = :l AND " + columna + " = :v "
+                + "AND id <> :id")
+            .setParameter("l", localId).setParameter("v", valor).setParameter("id", excluirId == null ? -1 : excluirId)
+            .getSingleResult();
+        return ((Number) n).longValue() > 0;
+    }
+
+    private static String texto(String valor) {
+        return valor == null || valor.isBlank() ? null : valor.trim();
+    }
+
+    private static final String LETRAS_DNI = "TRWAGMYFPDXBNJZSQVHLCKE";
+
+    /** DNI o NIE normalizado (mayúsculas, sin espacios ni guiones) y con la letra comprobada. Vacío = sin DNI. */
+    static String dni(String valor) {
+        String limpio = texto(valor);
+        if (limpio == null) {
+            return null;
+        }
+        limpio = limpio.replaceAll("[\\s.-]", "").toUpperCase(Locale.ROOT);
+        if (!limpio.matches("[XYZ0-9][0-9]{7}[A-Z]")) {
+            throw new UsuarioException(Response.Status.BAD_REQUEST, "DNI_INVALIDO", "El DNI o NIE no tiene un formato válido");
+        }
+        String numero = "XYZ".indexOf(limpio.charAt(0)) >= 0
+            ? "XYZ".indexOf(limpio.charAt(0)) + limpio.substring(1, 8) : limpio.substring(0, 8);
+        if (LETRAS_DNI.charAt(Integer.parseInt(numero) % 23) != limpio.charAt(8)) {
+            throw new UsuarioException(Response.Status.BAD_REQUEST, "DNI_INVALIDO", "La letra del DNI o NIE no es correcta");
+        }
+        return limpio;
     }
 
     /** Usuario activo o no, lanza 404 si no existe. */
@@ -259,41 +372,49 @@ public class UsuarioService {
         return resultado instanceof Number num ? num.longValue() : 0L;
     }
 
-    private void validarUnicidad(String nombre, String email, Integer excluirId) {
-        String jpql = "SELECT COUNT(u) FROM Usuario u WHERE (u.email = :email OR u.nombre = :nombre)";
+    private void validarUnicidad(String email, Integer excluirId) {
+        String jpql = "SELECT COUNT(u) FROM Usuario u WHERE lower(u.email) = :email";
         if (excluirId != null) {
             jpql += " AND u.id <> :excluirId";
         }
-        var consulta = em.createQuery(jpql, Long.class)
-            .setParameter("email", email)
-            .setParameter("nombre", nombre);
+        var consulta = em.createQuery(jpql, Long.class).setParameter("email", email.toLowerCase(Locale.ROOT));
         if (excluirId != null) {
             consulta.setParameter("excluirId", excluirId);
         }
         if (consulta.getSingleResult() > 0) {
-            throw new UsuarioException(Response.Status.CONFLICT, "USUARIO_DUPLICADO",
-                "Ya existe un usuario con ese nombre o email");
+            throw new UsuarioException(Response.Status.CONFLICT, "USUARIO_DUPLICADO", "Ya hay un usuario con ese email");
         }
     }
 
     public UsuarioResponseDto convertirADto(Usuario usuario) {
-        if (usuario == null) {
-            return null;
+        return usuario == null ? null : convertirADtos(List.of(usuario)).getFirst();
+    }
+
+    /** Con el nombre del perfil y si ya ha entrado alguna vez (contraseña puesta o cuenta Google/Apple vinculada). */
+    @SuppressWarnings("unchecked")
+    public List<UsuarioResponseDto> convertirADtos(List<Usuario> usuarios) {
+        if (usuarios.isEmpty()) {
+            return List.of();
         }
-        UsuarioResponseDto dto = new UsuarioResponseDto(
-            usuario.getId(),
-            usuario.getNombre(),
-            usuario.getEmail(),
-            usuario.getFotoUrl(),
-            usuario.getLocalId(),
-            usuario.getEsGod(),
-            usuario.getActivo(),
-            usuario.getFechaCreacion(),
-            usuario.getPerfilId()
-        );
-        dto.setBloqueado(Boolean.TRUE.equals(usuario.getBloqueado()));
-        LocalDateTime hasta = usuario.getBloqueadoHasta();
-        dto.setBloqueadoHasta(hasta != null && hasta.isAfter(LocalDateTime.now()) ? hasta : null);
-        return dto;
+        List<Integer> ids = usuarios.stream().map(Usuario::getId).toList();
+        Map<Integer, String> perfiles = new HashMap<>();
+        List<Integer> perfilIds = usuarios.stream().map(Usuario::getPerfilId).filter(java.util.Objects::nonNull).distinct().toList();
+        if (!perfilIds.isEmpty()) {
+            ((List<Object[]>) em.createNativeQuery("SELECT id, nombre FROM perfiles WHERE id IN (:ids)")
+                .setParameter("ids", perfilIds).getResultList())
+                .forEach(f -> perfiles.put(((Number) f[0]).intValue(), (String) f[1]));
+        }
+        java.util.Set<Integer> conOAuth = new java.util.HashSet<>();
+        ((List<Number>) em.createNativeQuery("SELECT DISTINCT usuario_id FROM oauth_tokens WHERE usuario_id IN (:ids)")
+            .setParameter("ids", ids).getResultList())
+            .forEach(n -> conOAuth.add(n.intValue()));
+        LocalDateTime ahora = LocalDateTime.now();
+        return usuarios.stream().map(u -> new UsuarioResponseDto(u.getId(), u.getNombre(), u.getEmail(), u.getFotoUrl(),
+            u.getLocalId(), u.getEsGod(), u.getActivo(), u.getFechaCreacion(), u.getPerfilId(), perfiles.get(u.getPerfilId()),
+            Boolean.TRUE.equals(u.getBloqueado()),
+            u.getBloqueadoHasta() != null && u.getBloqueadoHasta().isAfter(ahora) ? u.getBloqueadoHasta() : null,
+            u.getNumeroSocio(), u.getTelefono(), u.getDni(), u.getDireccion(), u.getCodigoPostal(), u.getLocalidad(),
+            u.getProvincia(), u.getFechaNacimiento(), u.getFechaAlta(), u.getFechaBaja(), u.getUltimoAcceso(),
+            u.getContrasenaHash() == null && !conOAuth.contains(u.getId()))).toList();
     }
 }
