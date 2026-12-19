@@ -1,5 +1,6 @@
 package com.aljawas.backend.auth.resource;
 
+import com.aljawas.backend.shared.error.ApiException;
 import com.aljawas.backend.auth.dto.CambiarContrasenaRequest;
 import com.aljawas.backend.auth.dto.LoginPasswordRequest;
 import com.aljawas.backend.auth.dto.LoginResponse;
@@ -77,13 +78,13 @@ public class AuthResource {
      */
     @GET
     @Path("/oauth/google/login")
-    public Response loginGoogle(@QueryParam("dispositivo_id") String dispositivoId) {
+    public ApiResponse<LoginUrlResponse> loginGoogle(@QueryParam("dispositivo_id") String dispositivoId) {
         if (dispositivoId == null || dispositivoId.isBlank()) {
-            return dispositivoRequerido();
+            throw dispositivoRequerido();
         }
         String state = estadosOAuth.emitir("google", dispositivoId);
-        return Response.ok(ApiResponse.success(
-                new LoginUrlResponse(oauthService.generarUrlLoginGoogle(state), state), "URL de login generada")).build();
+        return ApiResponse.success(
+                new LoginUrlResponse(oauthService.generarUrlLoginGoogle(state), state), "URL de login generada");
     }
     
     /**
@@ -91,13 +92,13 @@ public class AuthResource {
      */
     @GET
     @Path("/oauth/facebook/login")
-    public Response loginFacebook(@QueryParam("dispositivo_id") String dispositivoId) {
+    public ApiResponse<LoginUrlResponse> loginFacebook(@QueryParam("dispositivo_id") String dispositivoId) {
         if (dispositivoId == null || dispositivoId.isBlank()) {
-            return dispositivoRequerido();
+            throw dispositivoRequerido();
         }
         String state = estadosOAuth.emitir("facebook", dispositivoId);
-        return Response.ok(ApiResponse.success(
-                new LoginUrlResponse(oauthService.generarUrlLoginFacebook(state), state), "URL de login generada")).build();
+        return ApiResponse.success(
+                new LoginUrlResponse(oauthService.generarUrlLoginFacebook(state), state), "URL de login generada");
     }
     
     /**
@@ -105,13 +106,13 @@ public class AuthResource {
      */
     @GET
     @Path("/oauth/apple/login")
-    public Response loginApple(@QueryParam("dispositivo_id") String dispositivoId) {
+    public ApiResponse<LoginUrlResponse> loginApple(@QueryParam("dispositivo_id") String dispositivoId) {
         if (dispositivoId == null || dispositivoId.isBlank()) {
-            return dispositivoRequerido();
+            throw dispositivoRequerido();
         }
         String state = estadosOAuth.emitir("apple", dispositivoId);
-        return Response.ok(ApiResponse.success(
-                new LoginUrlResponse(oauthService.generarUrlLoginApple(state), state), "URL de login generada")).build();
+        return ApiResponse.success(
+                new LoginUrlResponse(oauthService.generarUrlLoginApple(state), state), "URL de login generada");
     }
     
     /**
@@ -120,13 +121,10 @@ public class AuthResource {
      */
     @POST
     @Path("/oauth/google/callback")
-    public Response callbackGoogle(OAuthCallbackRequest request,
+    public ApiResponse<LoginResponse> callbackGoogle(OAuthCallbackRequest request,
                                    @Context HttpHeaders headers,
                                    @Context HttpServerRequest httpRequest) {
-        Response stateInvalido = validarState(request, "google");
-        if (stateInvalido != null) {
-            return stateInvalido;
-        }
+        validarState(request, "google");
         try {
             String userAgent = headers.getHeaderString("User-Agent");
             String ipAddress = ipCliente(httpRequest);
@@ -138,12 +136,10 @@ public class AuthResource {
                 ipAddress
             );
             
-            return Response.ok(ApiResponse.success(response, "Sesión iniciada")).build();
+            return ApiResponse.success(response, "Sesión iniciada");
         } catch (Exception e) {
             log.warn("Login OAuth fallido", e);
-            return Response.status(Response.Status.UNAUTHORIZED)
-                    .entity(ApiResponse.error("OAUTH_FALLIDO", "No se pudo iniciar sesión con el proveedor"))
-                    .build();
+            throw new ApiException(Response.Status.UNAUTHORIZED, "OAUTH_FALLIDO", "No se pudo iniciar sesión con el proveedor");
         }
     }
     
@@ -152,13 +148,10 @@ public class AuthResource {
      */
     @POST
     @Path("/oauth/facebook/callback")
-    public Response callbackFacebook(OAuthCallbackRequest request,
+    public ApiResponse<LoginResponse> callbackFacebook(OAuthCallbackRequest request,
                                      @Context HttpHeaders headers,
                                      @Context HttpServerRequest httpRequest) {
-        Response stateInvalido = validarState(request, "facebook");
-        if (stateInvalido != null) {
-            return stateInvalido;
-        }
+        validarState(request, "facebook");
         try {
             String userAgent = headers.getHeaderString("User-Agent");
             String ipAddress = ipCliente(httpRequest);
@@ -170,12 +163,10 @@ public class AuthResource {
                 ipAddress
             );
             
-            return Response.ok(ApiResponse.success(response, "Sesión iniciada")).build();
+            return ApiResponse.success(response, "Sesión iniciada");
         } catch (Exception e) {
             log.warn("Login OAuth fallido", e);
-            return Response.status(Response.Status.UNAUTHORIZED)
-                    .entity(ApiResponse.error("OAUTH_FALLIDO", "No se pudo iniciar sesión con el proveedor"))
-                    .build();
+            throw new ApiException(Response.Status.UNAUTHORIZED, "OAUTH_FALLIDO", "No se pudo iniciar sesión con el proveedor");
         }
     }
     
@@ -184,13 +175,10 @@ public class AuthResource {
      */
     @POST
     @Path("/oauth/apple/callback")
-    public Response callbackApple(OAuthCallbackRequest request,
+    public ApiResponse<LoginResponse> callbackApple(OAuthCallbackRequest request,
                                   @Context HttpHeaders headers,
                                   @Context HttpServerRequest httpRequest) {
-        Response stateInvalido = validarState(request, "apple");
-        if (stateInvalido != null) {
-            return stateInvalido;
-        }
+        validarState(request, "apple");
         try {
             String userAgent = headers.getHeaderString("User-Agent");
             String ipAddress = ipCliente(httpRequest);
@@ -202,12 +190,10 @@ public class AuthResource {
                 ipAddress
             );
             
-            return Response.ok(ApiResponse.success(response, "Sesión iniciada")).build();
+            return ApiResponse.success(response, "Sesión iniciada");
         } catch (Exception e) {
             log.warn("Login OAuth fallido", e);
-            return Response.status(Response.Status.UNAUTHORIZED)
-                    .entity(ApiResponse.error("OAUTH_FALLIDO", "No se pudo iniciar sesión con el proveedor"))
-                    .build();
+            throw new ApiException(Response.Status.UNAUTHORIZED, "OAUTH_FALLIDO", "No se pudo iniciar sesión con el proveedor");
         }
     }
     
@@ -217,20 +203,16 @@ public class AuthResource {
      */
     @POST
     @Path("/refresh")
-    public Response refresh(RefreshTokenRequest request) {
+    public ApiResponse<RefreshResponse> refresh(RefreshTokenRequest request) {
         if (request.refreshToken == null || request.dispositivoId == null) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(ApiResponse.error("CAMPO_REQUERIDO", "refresh_token y dispositivo_id requeridos"))
-                    .build();
+            throw new ApiException(Response.Status.BAD_REQUEST, "CAMPO_REQUERIDO", "refresh_token y dispositivo_id requeridos");
         }
         try {
             JwtService.Refresco refresco = jwtService.refrescarJwt(request.refreshToken, request.dispositivoId);
-            return Response.ok(ApiResponse.success(
-                    new RefreshResponse(refresco.accessToken(), refresco.refreshToken()), "Token refrescado")).build();
+            return ApiResponse.success(
+                    new RefreshResponse(refresco.accessToken(), refresco.refreshToken()), "Token refrescado");
         } catch (SecurityException e) {
-            return Response.status(Response.Status.UNAUTHORIZED)
-                    .entity(ApiResponse.error("REFRESH_INVALIDO", "Refresh fallido: " + e.getMessage()))
-                    .build();
+            throw new ApiException(Response.Status.UNAUTHORIZED, "REFRESH_INVALIDO", "Refresh fallido: " + e.getMessage());
         }
     }
     
@@ -241,16 +223,13 @@ public class AuthResource {
     @POST
     @Path("/logout")
     @Secure(permissions = {AUTH_LOGOUT})
-    public Response logout(@Context SecurityContext securityContext) {
+    public void logout(@Context SecurityContext securityContext) {
         JwtPrincipal principal = (JwtPrincipal) securityContext.getUserPrincipal();
         String dispositivoId = principal.getPayload().dispositivo_id;
         if (dispositivoId == null) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(ApiResponse.error("PETICION_INVALIDA", "El token no tiene dispositivo_id"))
-                    .build();
+            throw new ApiException(Response.Status.BAD_REQUEST, "PETICION_INVALIDA", "El token no tiene dispositivo_id");
         }
         jwtService.cerrarSesionDispositivo(principal.getUserId(), dispositivoId);
-        return Response.noContent().build();
     }
 
     /**
@@ -260,20 +239,18 @@ public class AuthResource {
     @GET
     @Path("/me")
     @Secure
-    public Response me(@Context SecurityContext securityContext) {
+    public ApiResponse<MeResponse> me(@Context SecurityContext securityContext) {
         JwtPrincipal principal = (JwtPrincipal) securityContext.getUserPrincipal();
         DatosUsuario usuario = datosUsuarioService.datosDe(principal.getUserId());
         if (usuario == null || !usuario.activo() || usuario.bloqueado()) {
-            return Response.status(Response.Status.UNAUTHORIZED)
-                    .entity(ApiResponse.error("USUARIO_NO_DISPONIBLE", "Usuario no disponible"))
-                    .build();
+            throw new ApiException(Response.Status.UNAUTHORIZED, "USUARIO_NO_DISPONIBLE", "Usuario no disponible");
         }
-        return Response.ok(ApiResponse.success(new MeResponse(
+        return ApiResponse.success(new MeResponse(
                 usuario.usuarioId(),
                 usuario.email(),
                 usuario.localId(),
                 usuario.esGod(),
-                permisosUsuarioService.permisosDe(usuario.usuarioId())), "Usuario autenticado")).build();
+                permisosUsuarioService.permisosDe(usuario.usuarioId())), "Usuario autenticado");
     }
     
     /**
@@ -282,27 +259,20 @@ public class AuthResource {
      */
     @POST
     @Path("/login")
-    public Response loginPassword(LoginPasswordRequest request, @Context HttpHeaders headers,
+    public ApiResponse<LoginResponse> loginPassword(LoginPasswordRequest request, @Context HttpHeaders headers,
                                   @Context HttpServerRequest httpRequest) {
         if (request == null || request.email == null || request.password == null || request.dispositivoId == null) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(ApiResponse.error("CAMPO_REQUERIDO", "email, password y dispositivo_id requeridos"))
-                    .build();
+            throw new ApiException(Response.Status.BAD_REQUEST, "CAMPO_REQUERIDO", "email, password y dispositivo_id requeridos");
         }
         String ip = ipCliente(httpRequest);
-        Response limitado = limitar("login", ip, request.email);
-        if (limitado != null) {
-            return limitado;
-        }
+        limitar("login", ip, request.email);
         return passwordAuthService.autenticar(request.email, request.password)
-                .map(usuario -> Response.ok(ApiResponse.success(passwordAuthService.abrirSesion(
+                .map(usuario -> ApiResponse.success(passwordAuthService.abrirSesion(
                         usuario,
                         request.dispositivoId,
                         headers.getHeaderString("User-Agent"),
-                        ip), "Sesión iniciada")).build())
-                .orElseGet(() -> Response.status(Response.Status.UNAUTHORIZED)
-                        .entity(ApiResponse.error("CREDENCIALES_INCORRECTAS", "Credenciales incorrectas"))
-                        .build());
+                        ip), "Sesión iniciada"))
+                .orElseThrow(() -> new ApiException(Response.Status.UNAUTHORIZED, "CREDENCIALES_INCORRECTAS", "Credenciales incorrectas"));
     }
 
     /**
@@ -311,22 +281,16 @@ public class AuthResource {
      */
     @POST
     @Path("/recuperar-contrasena")
-    public Response recuperarContrasena(RecuperarContrasenaRequest request, @Context HttpServerRequest httpRequest) {
+    public void recuperarContrasena(RecuperarContrasenaRequest request, @Context HttpServerRequest httpRequest) {
         if (request == null || request.email == null || request.email.isBlank()) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(ApiResponse.error("CAMPO_REQUERIDO", "email requerido"))
-                    .build();
+            throw new ApiException(Response.Status.BAD_REQUEST, "CAMPO_REQUERIDO", "email requerido");
         }
-        Response limitado = limitar("recuperar-contrasena", ipCliente(httpRequest), request.email);
-        if (limitado != null) {
-            return limitado;
-        }
+        limitar("recuperar-contrasena", ipCliente(httpRequest), request.email);
         try {
             tokenContrasenaService.solicitarRecuperacion(request.email);
         } catch (EmailException e) {
             log.error("No se pudo enviar el enlace de recuperación de contraseña", e);
         }
-        return Response.noContent().build();
     }
 
     /**
@@ -335,27 +299,17 @@ public class AuthResource {
      */
     @POST
     @Path("/restablecer-contrasena")
-    public Response restablecerContrasena(RestablecerContrasenaRequest request, @Context HttpServerRequest httpRequest) {
-        Response limitado = limitar("restablecer-contrasena", ipCliente(httpRequest), null);
-        if (limitado != null) {
-            return limitado;
-        }
+    public void restablecerContrasena(RestablecerContrasenaRequest request, @Context HttpServerRequest httpRequest) {
+        limitar("restablecer-contrasena", ipCliente(httpRequest), null);
         if (request == null || request.token == null || request.passwordNueva == null) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(ApiResponse.error("CAMPO_REQUERIDO", "token y password_nueva requeridos"))
-                    .build();
+            throw new ApiException(Response.Status.BAD_REQUEST, "CAMPO_REQUERIDO", "token y password_nueva requeridos");
         }
         if (request.passwordNueva.length() < PasswordHasher.LONGITUD_MINIMA) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(ApiResponse.error("CONTRASENA_CORTA", "La contraseña debe tener al menos " + PasswordHasher.LONGITUD_MINIMA + " caracteres"))
-                    .build();
+            throw new ApiException(Response.Status.BAD_REQUEST, "CONTRASENA_CORTA", "La contraseña debe tener al menos " + PasswordHasher.LONGITUD_MINIMA + " caracteres");
         }
         if (!tokenContrasenaService.restablecer(request.token, request.passwordNueva)) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(ApiResponse.error("ENLACE_INVALIDO", "El enlace no es válido o ha caducado"))
-                    .build();
+            throw new ApiException(Response.Status.BAD_REQUEST, "ENLACE_INVALIDO", "El enlace no es válido o ha caducado");
         }
-        return Response.noContent().build();
     }
 
     /**
@@ -365,24 +319,17 @@ public class AuthResource {
     @PUT
     @Path("/password")
     @Secure
-    public Response cambiarContrasena(CambiarContrasenaRequest request, @Context SecurityContext securityContext) {
+    public void cambiarContrasena(CambiarContrasenaRequest request, @Context SecurityContext securityContext) {
         if (request == null || request.passwordActual == null || request.passwordNueva == null) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(ApiResponse.error("CAMPO_REQUERIDO", "password_actual y password_nueva requeridos"))
-                    .build();
+            throw new ApiException(Response.Status.BAD_REQUEST, "CAMPO_REQUERIDO", "password_actual y password_nueva requeridos");
         }
         if (request.passwordNueva.length() < PasswordHasher.LONGITUD_MINIMA) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(ApiResponse.error("CONTRASENA_CORTA", "La contraseña debe tener al menos " + PasswordHasher.LONGITUD_MINIMA + " caracteres"))
-                    .build();
+            throw new ApiException(Response.Status.BAD_REQUEST, "CONTRASENA_CORTA", "La contraseña debe tener al menos " + PasswordHasher.LONGITUD_MINIMA + " caracteres");
         }
         JwtPrincipal principal = (JwtPrincipal) securityContext.getUserPrincipal();
         if (!passwordAuthService.cambiarContrasena(principal.getUserId(), request.passwordActual, request.passwordNueva)) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(ApiResponse.error("CONTRASENA_INCORRECTA", "La contraseña actual no es correcta"))
-                    .build();
+            throw new ApiException(Response.Status.BAD_REQUEST, "CONTRASENA_INCORRECTA", "La contraseña actual no es correcta");
         }
-        return Response.noContent().build();
     }
 
     /**
@@ -396,42 +343,34 @@ public class AuthResource {
         return httpRequest.remoteAddress().hostAddress();
     }
 
-    private static Response dispositivoRequerido() {
-        return Response.status(Response.Status.BAD_REQUEST)
-                .entity(ApiResponse.error("CAMPO_REQUERIDO", "dispositivo_id requerido"))
-                .build();
+    private static ApiException dispositivoRequerido() {
+        return new ApiException(Response.Status.BAD_REQUEST, "CAMPO_REQUERIDO", "dispositivo_id requerido");
     }
 
     /**
      * Comprueba que el callback trae el state que emitimos para ese proveedor y dispositivo (protección CSRF).
-     * Devuelve la respuesta de error, o null si es válido.
+     * Lanza 400 si no es válido.
      */
-    private Response validarState(OAuthCallbackRequest request, String proveedor) {
+    private void validarState(OAuthCallbackRequest request, String proveedor) {
         if (request == null || request.code == null || request.dispositivoId == null) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(ApiResponse.error("CAMPO_REQUERIDO", "code, state y dispositivo_id requeridos"))
-                    .build();
+            throw new ApiException(Response.Status.BAD_REQUEST, "CAMPO_REQUERIDO", "code, state y dispositivo_id requeridos");
         }
         if (!estadosOAuth.consumir(request.state, proveedor, request.dispositivoId)) {
             log.warnf("Callback OAuth de %s con state inválido o caducado", proveedor);
-            return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(ApiResponse.error("STATE_INVALIDO", "El inicio de sesión ha caducado o no es válido. Vuelve a intentarlo"))
-                    .build();
+            throw new ApiException(Response.Status.BAD_REQUEST, "STATE_INVALIDO", "El inicio de sesión ha caducado o no es válido. Vuelve a intentarlo");
         }
-        return null;
     }
 
-    /** 429 con Retry-After si se ha superado el límite de peticiones; null si se permite. */
-    private Response limitar(String operacion, String ip, String email) {
+    /** Lanza 429 con Retry-After si se ha superado el límite de peticiones. */
+    private void limitar(String operacion, String ip, String email) {
         Duration espera = limitador.registrar(operacion, ip, email);
         if (espera.isZero()) {
-            return null;
+            return;
         }
         log.warnf("Límite de peticiones superado en %s desde %s", operacion, ip);
-        return Response.status(Response.Status.TOO_MANY_REQUESTS)
-                .header("Retry-After", Math.max(1, espera.toSeconds()))
-                .entity(ApiResponse.error("DEMASIADAS_PETICIONES", "Demasiados intentos. Vuelve a intentarlo más tarde"))
-                .build();
+        throw new ApiException(Response.Status.TOO_MANY_REQUESTS, "DEMASIADAS_PETICIONES",
+                "Demasiados intentos. Vuelve a intentarlo más tarde")
+                .conCabecera("Retry-After", Math.max(1, espera.toSeconds()));
     }
 
     // Helper DTOs

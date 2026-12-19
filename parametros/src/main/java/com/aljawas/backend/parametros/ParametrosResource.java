@@ -1,5 +1,8 @@
 package com.aljawas.backend.parametros;
 
+import java.util.List;
+import org.jboss.resteasy.reactive.ResponseStatus;
+import com.aljawas.backend.shared.error.ApiException;
 import com.aljawas.backend.auth.annotation.Secure;
 import com.aljawas.backend.auth.filter.JwtSecurityContext;
 import com.aljawas.backend.parametros.dto.ActualizarParametroDto;
@@ -33,49 +36,34 @@ public class ParametrosResource {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {ADMIN_PARAMETROS})
-    public Response listar(@QueryParam("localId") Integer localId) {
-        try {
-            Integer ambito = localDeAmbito(localId);
-            return Response.ok(ApiResponse.success(parametrosService.listar(ambito),
-                "Parámetros obtenidos exitosamente")).build();
-        } catch (ParametroException e) {
-            return error(e);
-        }
+    public ApiResponse<List<ParametroDto>> listar(@QueryParam("localId") Integer localId) {
+        Integer ambito = localDeAmbito(localId);
+        return ApiResponse.success(parametrosService.listar(ambito),
+            "Parámetros obtenidos exitosamente");
     }
 
     @GET
     @Path("/{clave}")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {ADMIN_PARAMETROS})
-    public Response obtener(@PathParam("clave") String clave, @QueryParam("localId") Integer localId) {
-        try {
-            Integer ambito = localDeAmbito(localId);
-            return parametrosService.obtener(ambito, clave)
-                .map(p -> Response.ok(ApiResponse.success(p, "Parámetro obtenido exitosamente")).build())
-                .orElseGet(() -> noEncontrado(clave));
-        } catch (ParametroException e) {
-            return error(e);
-        }
+    public ApiResponse<ParametroDto> obtener(@PathParam("clave") String clave, @QueryParam("localId") Integer localId) {
+        Integer ambito = localDeAmbito(localId);
+        return parametrosService.obtener(ambito, clave)
+            .map(p -> ApiResponse.success(p, "Parámetro obtenido exitosamente"))
+            .orElseThrow(() -> noEncontrado(clave));
     }
 
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {ADMIN_PARAMETROS})
-    public Response crear(CrearParametroDto dto, @QueryParam("localId") Integer localId) {
-        try {
-            if (dto == null) {
-                return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(ApiResponse.error("BODY_REQUERIDO", "Debe enviar los datos del parámetro"))
-                    .build();
-            }
-            ParametroDto creado = parametrosService.crear(localDeAmbito(localId), dto);
-            return Response.status(Response.Status.CREATED)
-                .entity(ApiResponse.success(creado, "Parámetro creado exitosamente"))
-                .build();
-        } catch (ParametroException e) {
-            return error(e);
+    @ResponseStatus(201)
+    public ApiResponse<ParametroDto> crear(CrearParametroDto dto, @QueryParam("localId") Integer localId) {
+        if (dto == null) {
+            throw new ApiException(Response.Status.BAD_REQUEST, "BODY_REQUERIDO", "Debe enviar los datos del parámetro");
         }
+        ParametroDto creado = parametrosService.crear(localDeAmbito(localId), dto);
+        return ApiResponse.success(creado, "Parámetro creado exitosamente");
     }
 
     @PUT
@@ -83,35 +71,25 @@ public class ParametrosResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {ADMIN_PARAMETROS})
-    public Response actualizar(@PathParam("clave") String clave, ActualizarParametroDto dto,
+    public ApiResponse<ParametroDto> actualizar(@PathParam("clave") String clave, ActualizarParametroDto dto,
                                @QueryParam("localId") Integer localId) {
-        try {
-            if (dto == null) {
-                return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(ApiResponse.error("BODY_REQUERIDO", "Debe enviar los datos a modificar"))
-                    .build();
-            }
-            return parametrosService.actualizar(localDeAmbito(localId), clave, dto)
-                .map(p -> Response.ok(ApiResponse.success(p, "Parámetro actualizado exitosamente")).build())
-                .orElseGet(() -> noEncontrado(clave));
-        } catch (ParametroException e) {
-            return error(e);
+        if (dto == null) {
+            throw new ApiException(Response.Status.BAD_REQUEST, "BODY_REQUERIDO", "Debe enviar los datos a modificar");
         }
+        return parametrosService.actualizar(localDeAmbito(localId), clave, dto)
+            .map(p -> ApiResponse.success(p, "Parámetro actualizado exitosamente"))
+            .orElseThrow(() -> noEncontrado(clave));
     }
 
     @DELETE
     @Path("/{clave}")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {ADMIN_PARAMETROS})
-    public Response eliminar(@PathParam("clave") String clave, @QueryParam("localId") Integer localId) {
-        try {
-            if (!parametrosService.eliminar(localDeAmbito(localId), clave)) {
-                return noEncontrado(clave);
-            }
-            return Response.ok(ApiResponse.success(null, "Parámetro eliminado exitosamente")).build();
-        } catch (ParametroException e) {
-            return error(e);
+    public ApiResponse<Void> eliminar(@PathParam("clave") String clave, @QueryParam("localId") Integer localId) {
+        if (!parametrosService.eliminar(localDeAmbito(localId), clave)) {
+            throw noEncontrado(clave);
         }
+        return ApiResponse.success(null, "Parámetro eliminado exitosamente");
     }
 
     /** El admin trabaja siempre sobre su local; el god debe indicar localId. */
@@ -132,15 +110,7 @@ public class ParametrosResource {
         return solicitante.getLocalId();
     }
 
-    private Response noEncontrado(String clave) {
-        return Response.status(Response.Status.NOT_FOUND)
-            .entity(ApiResponse.error("NO_ENCONTRADO", "Parámetro no encontrado: " + clave))
-            .build();
-    }
-
-    private Response error(ParametroException e) {
-        return Response.status(e.getStatus())
-            .entity(ApiResponse.error(e.getCodigo(), e.getMessage()))
-            .build();
+    private ApiException noEncontrado(String clave) {
+        return new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Parámetro no encontrado: " + clave);
     }
 }

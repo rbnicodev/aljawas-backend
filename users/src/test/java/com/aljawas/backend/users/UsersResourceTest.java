@@ -92,17 +92,6 @@ class UsersResourceTest {
     }
 
     @Test
-    @DisplayName("GET /api/users/health debe retornar status healthy")
-    void testHealth() {
-        given()
-            .when()
-            .get("/api/users/health")
-            .then()
-            .statusCode(200)
-            .body("status", equalTo("healthy"));
-    }
-    
-    @Test
     @DisplayName("Usuario debe tener campos requeridos en lista")
     void testUsuarioTieneCamposRequeridos() {
         given()

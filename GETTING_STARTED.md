@@ -216,35 +216,13 @@ git push origin feature/nombre-feature
 
 ```bash
 # Quarkus health
-curl http://localhost:8080/health
+curl http://localhost:8080/q/health
 
 # Liveness probe
 curl http://localhost:8080/q/health/live
 
 # Readiness probe
 curl http://localhost:8080/q/health/ready
-```
-
-### Módulos
-
-```bash
-# Auth
-curl http://localhost:8080/auth/health
-
-# Users
-curl http://localhost:8080/users/health
-
-# Menus
-curl http://localhost:8080/menus/health
-
-# Reservations
-curl http://localhost:8080/reservations/health
-
-# News
-curl http://localhost:8080/news/health
-
-# Payments
-curl http://localhost:8080/payments/health
 ```
 
 ## 🐛 Debugging

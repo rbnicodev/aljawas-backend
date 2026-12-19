@@ -1,5 +1,7 @@
 package com.aljawas.backend.news;
 
+import org.jboss.resteasy.reactive.ResponseStatus;
+import com.aljawas.backend.shared.error.ApiException;
 import com.aljawas.backend.news.service.NoticiaService;
 import com.aljawas.backend.news.dto.NoticiaResponseDto;
 import com.aljawas.backend.news.dto.CreateNoticiaDto;
@@ -34,12 +36,12 @@ public class NewsResource {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {NEWS_LISTAR})
-    public Response listarNoticias(@QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
+    public ApiResponse<List<NoticiaResponseDto>> listarNoticias(@QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
         JwtPrincipal p = principal();
         Integer local = Boolean.TRUE.equals(p.isGod()) ? null : p.getLocalId();
         Pagina<NoticiaResponseDto> pagina = noticiaService.paginaPublicadas(local, PeticionPagina.de(page, pageSize))
             .map(noticiaService::convertirADto);
-        return Response.ok(ApiResponse.paginada(pagina, "Noticias obtenidas exitosamente")).build();
+        return ApiResponse.paginada(pagina, "Noticias obtenidas exitosamente");
     }
     
     /**
@@ -49,16 +51,14 @@ public class NewsResource {
     @Path("/{id}")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {NEWS_LISTAR})
-    public Response obtenerNoticia(@PathParam("id") Integer id) {
+    public ApiResponse<NoticiaResponseDto> obtenerNoticia(@PathParam("id") Integer id) {
         Noticia noticia = noticiaService.obtenerPorId(id).orElse(null);
         if (noticia == null || !principal().puedeAccederA(noticia.getLocalId())) {
-            return Response.status(Response.Status.NOT_FOUND)
-                .entity(ApiResponse.error("NO_ENCONTRADO", "Noticia no encontrada"))
-                .build();
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Noticia no encontrada");
         }
         
         NoticiaResponseDto dto = noticiaService.convertirADto(noticia);
-        return Response.ok(ApiResponse.success(dto, "Noticia obtenida exitosamente")).build();
+        return ApiResponse.success(dto, "Noticia obtenida exitosamente");
     }
     
     /**
@@ -68,16 +68,14 @@ public class NewsResource {
     @Path("/local/{localId}")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {NEWS_LISTAR})
-    public Response obtenerNoticiasLocal(@PathParam("localId") Integer localId,
+    public ApiResponse<List<NoticiaResponseDto>> obtenerNoticiasLocal(@PathParam("localId") Integer localId,
                                          @QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
         if (!principal().puedeAccederA(localId)) {
-            return Response.status(Response.Status.NOT_FOUND)
-                .entity(ApiResponse.error("NO_ENCONTRADO", "Local no encontrado"))
-                .build();
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Local no encontrado");
         }
         Pagina<NoticiaResponseDto> pagina = noticiaService.paginaPublicadas(localId, PeticionPagina.de(page, pageSize))
             .map(noticiaService::convertirADto);
-        return Response.ok(ApiResponse.paginada(pagina, "Noticias del local obtenidas exitosamente")).build();
+        return ApiResponse.paginada(pagina, "Noticias del local obtenidas exitosamente");
     }
     
     /**
@@ -87,17 +85,14 @@ public class NewsResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {NEWS_CREAR})
-    public Response crearNoticia(CreateNoticiaDto dto) {
+    @ResponseStatus(201)
+    public ApiResponse<NoticiaResponseDto> crearNoticia(CreateNoticiaDto dto) {
         if (dto.getLocalId() == null || dto.getTitulo() == null || dto.getContenido() == null || dto.getAutorId() == null) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                .entity(ApiResponse.error("PETICION_INVALIDA", "localId, titulo, contenido y autorId son obligatorios"))
-                .build();
+            throw new ApiException(Response.Status.BAD_REQUEST, "PETICION_INVALIDA", "localId, titulo, contenido y autorId son obligatorios");
         }
 
         if (!principal().puedeAccederA(dto.getLocalId())) {
-            return Response.status(Response.Status.NOT_FOUND)
-                .entity(ApiResponse.error("NO_ENCONTRADO", "Local no encontrado"))
-                .build();
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Local no encontrado");
         }
         
         Noticia noticia = noticiaService.crearNoticia(
@@ -111,9 +106,7 @@ public class NewsResource {
         );
         
         NoticiaResponseDto responseDto = noticiaService.convertirADto(noticia);
-        return Response.status(Response.Status.CREATED)
-            .entity(ApiResponse.success(responseDto, "Noticia creada exitosamente"))
-            .build();
+        return ApiResponse.success(responseDto, "Noticia creada exitosamente");
     }
     
     /**
@@ -124,11 +117,9 @@ public class NewsResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {NEWS_EDITAR})
-    public Response actualizarNoticia(@PathParam("id") Integer id, CreateNoticiaDto dto) {
+    public ApiResponse<NoticiaResponseDto> actualizarNoticia(@PathParam("id") Integer id, CreateNoticiaDto dto) {
         if (!noticiaDeLocalDelToken(id)) {
-            return Response.status(Response.Status.NOT_FOUND)
-                .entity(ApiResponse.error("NO_ENCONTRADO", "Noticia no encontrada"))
-                .build();
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Noticia no encontrada");
         }
         Noticia noticia = noticiaService.actualizarNoticia(
             id,
@@ -141,13 +132,11 @@ public class NewsResource {
         );
         
         if (noticia == null) {
-            return Response.status(Response.Status.NOT_FOUND)
-                .entity(ApiResponse.error("NO_ENCONTRADO", "Noticia no encontrada"))
-                .build();
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Noticia no encontrada");
         }
         
         NoticiaResponseDto responseDto = noticiaService.convertirADto(noticia);
-        return Response.ok(ApiResponse.success(responseDto, "Noticia actualizada exitosamente")).build();
+        return ApiResponse.success(responseDto, "Noticia actualizada exitosamente");
     }
     
     /**
@@ -157,22 +146,18 @@ public class NewsResource {
     @Path("/{id}/publish")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {NEWS_EDITAR})
-    public Response publicarNoticia(@PathParam("id") Integer id) {
+    public ApiResponse<NoticiaResponseDto> publicarNoticia(@PathParam("id") Integer id) {
         if (!noticiaDeLocalDelToken(id)) {
-            return Response.status(Response.Status.NOT_FOUND)
-                .entity(ApiResponse.error("NO_ENCONTRADO", "Noticia no encontrada"))
-                .build();
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Noticia no encontrada");
         }
         Noticia noticia = noticiaService.actualizarNoticia(id, null, null, null, null, null, true);
         
         if (noticia == null) {
-            return Response.status(Response.Status.NOT_FOUND)
-                .entity(ApiResponse.error("NO_ENCONTRADO", "Noticia no encontrada"))
-                .build();
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Noticia no encontrada");
         }
         
         NoticiaResponseDto responseDto = noticiaService.convertirADto(noticia);
-        return Response.ok(ApiResponse.success(responseDto, "Noticia publicada exitosamente")).build();
+        return ApiResponse.success(responseDto, "Noticia publicada exitosamente");
     }
     
     /**
@@ -182,23 +167,14 @@ public class NewsResource {
     @Path("/{id}")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {NEWS_ELIMINAR})
-    public Response eliminarNoticia(@PathParam("id") Integer id) {
+    public ApiResponse<Void> eliminarNoticia(@PathParam("id") Integer id) {
         boolean eliminada = noticiaDeLocalDelToken(id) && noticiaService.eliminarNoticia(id);
         
         if (!eliminada) {
-            return Response.status(Response.Status.NOT_FOUND)
-                .entity(ApiResponse.error("NO_ENCONTRADO", "Noticia no encontrada"))
-                .build();
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Noticia no encontrada");
         }
         
-        return Response.ok(ApiResponse.success(null, "Noticia eliminada exitosamente")).build();
-    }
-    
-    @GET
-    @Path("/health")
-    @Produces(MediaType.APPLICATION_JSON)
-    public String health() {
-        return "{\"status\":\"healthy\"}";
+        return ApiResponse.success(null, "Noticia eliminada exitosamente");
     }
 
     private JwtPrincipal principal() {

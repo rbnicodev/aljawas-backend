@@ -1,5 +1,7 @@
 package com.aljawas.backend.locales;
 
+import org.jboss.resteasy.reactive.ResponseStatus;
+import com.aljawas.backend.shared.error.ApiException;
 import com.aljawas.backend.auth.annotation.Secure;
 import com.aljawas.backend.locales.dto.CreateLocalDto;
 import com.aljawas.backend.locales.dto.DatosLocalDto;
@@ -28,38 +30,35 @@ public class LocalResource {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(godOnly = true)
-    public Response listarLocales() {
+    public ApiResponse<List<LocalResponseDto>> listarLocales() {
         List<LocalResponseDto> dtos = localService.obtenerTodos().stream()
             .map(localService::convertirADto)
             .collect(Collectors.toList());
-        return Response.ok(ApiResponse.success(dtos, "Locales obtenidos exitosamente")).build();
+        return ApiResponse.success(dtos, "Locales obtenidos exitosamente");
     }
 
     @GET
     @Path("/{id}")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(godOnly = true)
-    public Response obtenerLocal(@PathParam("id") Integer id) {
+    public ApiResponse<LocalResponseDto> obtenerLocal(@PathParam("id") Integer id) {
         return localService.obtenerPorId(id)
-            .map(local -> Response.ok(ApiResponse.success(
-                localService.convertirADto(local), "Local obtenido exitosamente")).build())
-            .orElseGet(() -> noEncontrado(id));
+            .map(local -> ApiResponse.success(
+                localService.convertirADto(local), "Local obtenido exitosamente"))
+            .orElseThrow(() -> noEncontrado(id));
     }
 
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(godOnly = true)
-    public Response crearLocal(@Valid CreateLocalDto dto) {
+    @ResponseStatus(201)
+    public ApiResponse<LocalResponseDto> crearLocal(@Valid CreateLocalDto dto) {
         try {
             Local local = localService.crear(dto);
-            return Response.status(Response.Status.CREATED)
-                .entity(ApiResponse.success(localService.convertirADto(local), "Local creado exitosamente"))
-                .build();
+            return ApiResponse.success(localService.convertirADto(local), "Local creado exitosamente");
         } catch (IllegalStateException e) {
-            return Response.status(Response.Status.CONFLICT)
-                .entity(ApiResponse.error("CONFLICTO", e.getMessage()))
-                .build();
+            throw new ApiException(Response.Status.CONFLICT, "CONFLICTO", e.getMessage());
         }
     }
 
@@ -68,27 +67,25 @@ public class LocalResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(godOnly = true)
-    public Response actualizarLocal(@PathParam("id") Integer id, @Valid DatosLocalDto dto) {
+    public ApiResponse<LocalResponseDto> actualizarLocal(@PathParam("id") Integer id, @Valid DatosLocalDto dto) {
         return localService.actualizar(id, dto)
-            .map(local -> Response.ok(ApiResponse.success(
-                localService.convertirADto(local), "Local actualizado exitosamente")).build())
-            .orElseGet(() -> noEncontrado(id));
+            .map(local -> ApiResponse.success(
+                localService.convertirADto(local), "Local actualizado exitosamente"))
+            .orElseThrow(() -> noEncontrado(id));
     }
 
     @DELETE
     @Path("/{id}")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(godOnly = true)
-    public Response desactivarLocal(@PathParam("id") Integer id) {
+    public ApiResponse<Void> desactivarLocal(@PathParam("id") Integer id) {
         if (!localService.desactivar(id)) {
-            return noEncontrado(id);
+            throw noEncontrado(id);
         }
-        return Response.ok(ApiResponse.success(null, "Local desactivado exitosamente")).build();
+        return ApiResponse.success(null, "Local desactivado exitosamente");
     }
 
-    private Response noEncontrado(Integer id) {
-        return Response.status(Response.Status.NOT_FOUND)
-            .entity(ApiResponse.error("NO_ENCONTRADO", "Local no encontrado: " + id))
-            .build();
+    private ApiException noEncontrado(Integer id) {
+        return new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Local no encontrado: " + id);
     }
 }

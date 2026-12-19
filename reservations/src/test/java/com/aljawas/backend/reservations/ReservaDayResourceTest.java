@@ -29,15 +29,6 @@ public class ReservaDayResourceTest {
     }
     
     @Test
-    public void testHealthEndpoint() {
-        given()
-            .when().get("/api/reservations/day/health")
-            .then()
-            .statusCode(200)
-            .body("status", is("healthy"));
-    }
-    
-    @Test
     public void testListarReservasVacia() {
         given()
             .header("Authorization", "Bearer " + tokenGod())

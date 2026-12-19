@@ -1,5 +1,6 @@
 package com.aljawas.backend.users;
 
+import java.util.List;
 import com.aljawas.backend.auth.annotation.Secure;
 import com.aljawas.backend.auth.filter.JwtSecurityContext;
 import com.aljawas.backend.shared.ApiResponse;
@@ -34,18 +35,12 @@ public class PerfilesResource {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {ADMIN_USUARIOS})
-    public Response listar(@QueryParam("localId") Integer localId) {
-        try {
-            JwtSecurityContext.JwtPrincipal solicitante =
-                (JwtSecurityContext.JwtPrincipal) securityContext.getUserPrincipal();
-            Integer ambito = localDeAmbito(solicitante, localId);
-            return Response.ok(ApiResponse.success(usuarioService.listarPerfiles(ambito),
-                "Perfiles obtenidos exitosamente")).build();
-        } catch (UsuarioException e) {
-            return Response.status(e.getStatus())
-                .entity(ApiResponse.error(e.getCodigo(), e.getMessage()))
-                .build();
-        }
+    public ApiResponse<List<PerfilDto>> listar(@QueryParam("localId") Integer localId) {
+        JwtSecurityContext.JwtPrincipal solicitante =
+            (JwtSecurityContext.JwtPrincipal) securityContext.getUserPrincipal();
+        Integer ambito = localDeAmbito(solicitante, localId);
+        return ApiResponse.success(usuarioService.listarPerfiles(ambito),
+            "Perfiles obtenidos exitosamente");
     }
 
     private Integer localDeAmbito(JwtSecurityContext.JwtPrincipal solicitante, Integer localIdSolicitado) {
