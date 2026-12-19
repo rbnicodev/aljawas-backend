@@ -15,7 +15,7 @@ npx @openapitools/openapi-generator-cli generate -i http://localhost:8080/openap
 ```
 
 Cada endpoint tiene un `operationId` corto y estable (el nombre del método Java, prefijado con el módulo si
-se repite) y una única etiqueta por módulo: Auth, Usuarios, Perfiles, Locales, Menus, Noticias, Pagos,
+se repite) y una única etiqueta por módulo: Auth, Usuarios, Perfiles, Locales, Noticias, Pagos,
 Mesas, Reservas, Parametros.
 
 ## Formato de respuesta

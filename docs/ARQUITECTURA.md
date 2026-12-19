@@ -14,7 +14,6 @@ Proyecto Maven multimódulo. `app` es la única aplicación Quarkus desplegable 
 | `parametros` | Parámetros configurables por local (`ParametrosService` para leerlos desde otros módulos) |
 | `reservations` | Reservas de días |
 | `mesas` | Reservas de mesa por turnos: plantillas, programas, turnos, menú del turno, aforo, plazos y facturación |
-| `menus` | Menús |
 | `news` | Tablón de noticias |
 | `payments` | Facturas (obligaciones de pago) y cobros |
 | `app` | Configuración, migraciones Flyway, `ContratoApiFilter` (OpenAPI), `ValidacionMapper` y tests de integración |

@@ -31,10 +31,6 @@
         </dependency>
         <dependency>
             <groupId>com.aljawas.backend</groupId>
-            <artifactId>menus</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.aljawas.backend</groupId>
             <artifactId>news</artifactId>
         </dependency>
         <dependency>

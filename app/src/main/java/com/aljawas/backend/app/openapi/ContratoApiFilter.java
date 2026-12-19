@@ -48,7 +48,6 @@ public class ContratoApiFilter implements OASFilter {
         Map.entry("UsersResource", "Usuarios"),
         Map.entry("PerfilesResource", "Perfiles"),
         Map.entry("LocalResource", "Locales"),
-        Map.entry("MenusResource", "Menus"),
         Map.entry("NewsResource", "Noticias"),
         Map.entry("PaymentsResource", "Pagos"),
         Map.entry("MesasResource", "Mesas"),
