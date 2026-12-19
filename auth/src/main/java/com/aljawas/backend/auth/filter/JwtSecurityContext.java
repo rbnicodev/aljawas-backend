@@ -74,6 +74,12 @@ public class JwtSecurityContext implements SecurityContext {
                 || (localId != null && localId.equals(payload.local_id));
         }
         
+        /** Permiso del token (el god los tiene todos), con el mismo criterio que {@code @Secure}. */
+        public boolean tienePermiso(String permiso) {
+            return Boolean.TRUE.equals(payload.es_god)
+                || (payload.permissions != null && payload.permissions.contains(permiso));
+        }
+
         public JwtPayload getPayload() {
             return payload;
         }

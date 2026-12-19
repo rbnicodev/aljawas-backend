@@ -74,6 +74,7 @@ class ContratoOpenApiTest {
         assertTrue(ops.get("GET /api/mesas/plantillas").containsKey("security"), "@Secure a nivel de clase");
         assertTrue(!ops.get("POST /api/auth/login").containsKey("security"), "login es público");
         assertTrue(((String) ops.get("GET /api/users").get("description")).contains("users.listar"));
+        assertTrue(((String) ops.get("GET /api/mesas/plantillas").get("description")).contains("mesas.listar"));
     }
 
     @Test
