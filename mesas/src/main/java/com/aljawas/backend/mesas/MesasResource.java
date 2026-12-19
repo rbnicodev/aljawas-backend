@@ -5,6 +5,8 @@ import com.aljawas.backend.auth.annotation.Secure;
 import static com.aljawas.backend.auth.annotation.Permisos.*;
 import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
 import com.aljawas.backend.mesas.dto.TurnoProximoResponse;
+import com.aljawas.backend.mesas.dto.TurnoMesaRequest;
+import com.aljawas.backend.mesas.dto.CopiarMenuRequest;
 import com.aljawas.backend.mesas.dto.ActualizarPlatoMesaRequest;
 import com.aljawas.backend.mesas.dto.DisponibilidadTurnoResponse;
 import com.aljawas.backend.mesas.dto.PlantillaTurnoRequest;
@@ -134,6 +136,69 @@ public class MesasResource {
         List<TurnoMesaResponse> data = programas.turnosDePrograma(id).stream()
             .map(TurnoMesaResponse::from).toList();
         return ok(data, "Turnos del programa");
+    }
+
+    /** Cambia el nombre o la fecha de inicio (mueve todos los turnos). */
+    @PUT
+    @Path("/programas/{id}")
+    @Secure(permissions = {MESAS_GESTIONAR})
+    public ApiResponse<ProgramaMesaResponse> actualizarPrograma(@PathParam("id") Integer id, @Valid ProgramaMesaRequest req) {
+        JwtPrincipal p = principal();
+        verificarLocal(p, programas.programa(id).getLocalId());
+        var programa = programas.actualizarPrograma(id, req.nombre(), req.fechaInicio());
+        return ok(ProgramaMesaResponse.from(programa), "Programa actualizado");
+    }
+
+    @DELETE
+    @Path("/programas/{id}")
+    @Secure(permissions = {MESAS_GESTIONAR})
+    public void eliminarPrograma(@PathParam("id") Integer id) {
+        JwtPrincipal p = principal();
+        verificarLocal(p, programas.programa(id).getLocalId());
+        programas.eliminarPrograma(id);
+    }
+
+    /** Añade un turno suelto al programa, con el menú vacío. */
+    @POST
+    @Path("/programas/{id}/turnos")
+    @ResponseStatus(201)
+    @Secure(permissions = {MESAS_GESTIONAR})
+    public ApiResponse<TurnoMesaResponse> crearTurno(@PathParam("id") Integer id, @Valid TurnoMesaRequest req) {
+        JwtPrincipal p = principal();
+        verificarLocal(p, programas.programa(id).getLocalId());
+        var turno = programas.crearTurno(id, req.nombre(), req.fecha(), req.horaInicio());
+        return created(TurnoMesaResponse.from(turno), "Turno añadido");
+    }
+
+    @PUT
+    @Path("/turnos/{id}")
+    @Secure(permissions = {MESAS_GESTIONAR})
+    public ApiResponse<TurnoMesaResponse> actualizarTurno(@PathParam("id") Integer id, @Valid TurnoMesaRequest req) {
+        JwtPrincipal p = principal();
+        turnoAccesible(p, id);
+        var turno = programas.actualizarTurno(id, req.nombre(), req.fecha(), req.horaInicio());
+        return ok(TurnoMesaResponse.from(turno), "Turno actualizado");
+    }
+
+    @DELETE
+    @Path("/turnos/{id}")
+    @Secure(permissions = {MESAS_GESTIONAR})
+    public void eliminarTurno(@PathParam("id") Integer id) {
+        JwtPrincipal p = principal();
+        turnoAccesible(p, id);
+        programas.eliminarTurno(id);
+    }
+
+    /** Copia precios y platos de otro turno (los platos con el mismo nombre no se duplican). */
+    @POST
+    @Path("/turnos/{id}/menu/copiar")
+    @Secure(permissions = {MESAS_GESTIONAR})
+    public ApiResponse<MenuMesaResponse> copiarMenu(@PathParam("id") Integer id, @Valid CopiarMenuRequest req) {
+        JwtPrincipal p = principal();
+        turnoAccesible(p, id);
+        turnoAccesible(p, req.turnoOrigenId());
+        var menu = programas.copiarMenu(id, req.turnoOrigenId());
+        return ok(MenuMesaResponse.from(menu, programas.platosDeMenu(menu.getId())), "Menú copiado");
     }
 
     /**

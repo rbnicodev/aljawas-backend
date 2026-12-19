@@ -17,6 +17,7 @@ import java.util.Set;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
@@ -41,6 +42,7 @@ class MesasCuarteleroTest {
     private Integer local;
     private Integer ana;
     private Integer luis;
+    private Integer programa;
     private Integer turno;
     private Integer principal;
 
@@ -58,7 +60,7 @@ class MesasCuarteleroTest {
         como(god()).contentType(ContentType.JSON)
             .body(Map.of("nombre", "Sábado comida", "orden", 1, "diasDesdeInicio", 0, "horaInicio", "14:00:00"))
             .post("/api/mesas/plantillas?localId=" + local).then().statusCode(201);
-        Integer programa = como(god()).contentType(ContentType.JSON)
+        programa = como(god()).contentType(ContentType.JSON)
             .body(Map.of("nombre", "Fiestas", "fechaInicio", LocalDate.now().plusDays(30).toString()))
             .post("/api/mesas/programas?localId=" + local).then().statusCode(201).extract().path("data.id");
         turno = como(god()).get("/api/mesas/programas/" + programa + "/turnos")
@@ -134,6 +136,50 @@ class MesasCuarteleroTest {
                 WHERE pf.local_id = :local AND pf.nombre = 'Cuartelero'
                 """).setParameter("local", local).getResultList());
         assertTrue(permisos.containsAll(List.of("mesas.gestionar", "menus.editar", "mesas.reservar")), permisos.toString());
+    }
+
+    @Test
+    void elCuarteleroGestionaProgramasYTurnos() {
+        LocalDate inicio = LocalDate.now().plusDays(30);
+        Map<String, String> cenaExtra = Map.of("nombre", "Cena extra", "fecha", inicio.toString(), "horaInicio", "21:30:00");
+        como(socio(ana)).contentType(ContentType.JSON).body(cenaExtra)
+            .post("/api/mesas/programas/" + programa + "/turnos").then().statusCode(403);
+        Integer extra = como(cuartelero(luis)).contentType(ContentType.JSON).body(cenaExtra)
+            .post("/api/mesas/programas/" + programa + "/turnos").then().statusCode(201)
+            .body("data.orden", equalTo(2)).extract().path("data.id");
+
+        // Copiar el menú dos veces no duplica platos
+        for (int i = 0; i < 2; i++) {
+            como(cuartelero(luis)).contentType(ContentType.JSON).body(Map.of("turnoOrigenId", turno))
+                .post("/api/mesas/turnos/" + extra + "/menu/copiar").then().statusCode(200)
+                .body("data.precioAdulto", equalTo(18.0f))
+                .body("data.platos.size()", equalTo(1));
+        }
+
+        // Mover el programa una semana mueve todos sus turnos
+        como(cuartelero(luis)).contentType(ContentType.JSON)
+            .body(Map.of("nombre", "Fiestas 2027", "fechaInicio", inicio.plusDays(7).toString()))
+            .put("/api/mesas/programas/" + programa).then().statusCode(200).body("data.nombre", equalTo("Fiestas 2027"));
+        como(socio(ana)).get("/api/mesas/programas/" + programa + "/turnos").then().statusCode(200)
+            .body("data.fecha", everyItem(equalTo(inicio.plusDays(7).toString())));
+        como(cuartelero(luis)).contentType(ContentType.JSON)
+            .body(Map.of("nombre", "Fiestas", "fechaInicio", LocalDate.now().minusDays(1).toString()))
+            .put("/api/mesas/programas/" + programa).then().statusCode(400).body("error", equalTo("FECHA_INVALIDA"));
+
+        como(cuartelero(luis)).contentType(ContentType.JSON)
+            .body(Map.of("nombre", "Cena de gala", "fecha", inicio.plusDays(8).toString(), "horaInicio", "22:00:00"))
+            .put("/api/mesas/turnos/" + extra).then().statusCode(200).body("data.nombre", equalTo("Cena de gala"));
+
+        // Con reservas no se borra ni el turno ni el programa
+        Integer reserva = reservar(socio(ana), Map.of("comensales", List.of(Map.of("principalId", principal))))
+            .then().statusCode(201).extract().path("data.id");
+        como(cuartelero(luis)).delete("/api/mesas/turnos/" + turno).then().statusCode(409).body("error", equalTo("TURNO_CON_RESERVAS"));
+        como(cuartelero(luis)).delete("/api/mesas/programas/" + programa).then().statusCode(409).body("error", equalTo("PROGRAMA_CON_RESERVAS"));
+
+        como(cuartelero(luis)).delete("/api/mesas/turnos/" + extra).then().statusCode(204);
+        como(cuartelero(luis)).delete("/api/mesas/reservas/" + reserva).then().statusCode(200);
+        como(cuartelero(luis)).delete("/api/mesas/programas/" + programa).then().statusCode(204);
+        como(socio(ana)).get("/api/mesas/programas").then().statusCode(200).body("data.size()", equalTo(0));
     }
 
     private io.restassured.response.Response reservar(String token, Map<String, ?> cuerpo) {
