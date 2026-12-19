@@ -20,12 +20,12 @@ class OAuthStateTest {
     void elLoginDevuelveUnStateQueVaEnLaUrl() {
         String state = given().queryParam("dispositivo_id", "disp-1")
             .when().get("/api/auth/oauth/google/login")
-            .then().statusCode(200).body("state", notNullValue())
-            .extract().path("state");
+            .then().statusCode(200).body("data.state", notNullValue())
+            .extract().path("data.state");
 
         given().queryParam("dispositivo_id", "disp-1")
             .when().get("/api/auth/oauth/facebook/login")
-            .then().statusCode(200).body("login_url", containsString("state="));
+            .then().statusCode(200).body("data.login_url", containsString("state="));
         org.junit.jupiter.api.Assertions.assertFalse(state.isBlank());
     }
 
@@ -41,7 +41,7 @@ class OAuthStateTest {
     void unStateDeOtroDispositivoSeRechaza() {
         String state = given().queryParam("dispositivo_id", "disp-atacante")
             .when().get("/api/auth/oauth/apple/login")
-            .then().statusCode(200).extract().path("state");
+            .then().statusCode(200).extract().path("data.state");
 
         given().contentType(ContentType.JSON)
             .body("{\"code\":\"x\",\"state\":\"" + state + "\",\"dispositivo_id\":\"disp-victima\"}")
@@ -53,7 +53,7 @@ class OAuthStateTest {
     void conStateValidoSePasaAlProveedor() {
         String state = given().queryParam("dispositivo_id", "disp-ok")
             .when().get("/api/auth/oauth/google/login")
-            .then().statusCode(200).extract().path("state");
+            .then().statusCode(200).extract().path("data.state");
 
         // Sin credenciales de Google en tests el intercambio del code falla: 401, no 400 de state
         given().contentType(ContentType.JSON)
