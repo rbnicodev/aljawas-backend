@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-19 · 182 tests en verde (`mvn clean install`)
+**Última revisión**: 2026-12-19 · 184 tests en verde (`mvn clean install`)
 
 ---
 
@@ -85,6 +85,9 @@ Cada socio reserva el local para un día entero. Como mucho una reserva activa p
 - [x] `DELETE /api/reservations/day/{id}` (204): solo de hoy en adelante (`RESERVA_PASADA`, 409)
 - [x] Reservar, editar o cancelar para otro socio exige `reservations.editar` (`RESERVA_NO_PROPIA`, 403)
 - [x] Cancelar y volver a reservar el mismo día funciona (la restricción antigua contaba las canceladas)
+- [x] Días comunes (`/api/reservations/dias-comunes`, V30): fiestas, reuniones… que nadie puede reservar (`DIA_COMUN`, 409).
+  Los ve quien ve las reservas; los marca y quita quien tiene `reservations.editar`. No se marca un día ya reservado
+  (`DIA_OCUPADO`): hay que cancelar antes esa reserva
 
 ### 3. Módulo TABLÓN (News/Bulletin Board)
 Endpoints para noticias y anuncios:

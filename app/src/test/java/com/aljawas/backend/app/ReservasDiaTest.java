@@ -129,6 +129,40 @@ class ReservasDiaTest {
             .then().statusCode(409).body("error", equalTo("RESERVA_PASADA"));
     }
 
+    @Test
+    void losDiasComunesNoSePuedenReservar() {
+        String gestor = token(luis, Set.of("reservations.listar", "reservations.editar"));
+        como(socio(ana)).contentType(ContentType.JSON)
+            .body(Map.of("fecha", manana.toString(), "titulo", "Fiestas"))
+            .post("/api/reservations/dias-comunes")
+            .then().statusCode(403);
+
+        Integer id = como(gestor).contentType(ContentType.JSON)
+            .body(Map.of("fecha", manana.toString(), "titulo", "  Fiestas patronales "))
+            .post("/api/reservations/dias-comunes")
+            .then().statusCode(201).body("data.titulo", equalTo("Fiestas patronales")).extract().path("data.id");
+
+        reservar(ana, manana).then().statusCode(409).body("error", equalTo("DIA_COMUN"));
+        como(socio(ana)).get("/api/reservations/dias-comunes?desde=" + manana + "&hasta=" + manana)
+            .then().statusCode(200).body("data.titulo", contains("Fiestas patronales"));
+        como(gestor).contentType(ContentType.JSON)
+            .body(Map.of("fecha", manana.toString(), "titulo", "Otra"))
+            .post("/api/reservations/dias-comunes")
+            .then().statusCode(409).body("error", equalTo("DIA_COMUN"));
+
+        como(gestor).delete("/api/reservations/dias-comunes/" + id).then().statusCode(204);
+        reservar(ana, manana).then().statusCode(201);
+    }
+
+    @Test
+    void unDiaYaReservadoNoSeMarcaComunHastaCancelarLaReserva() {
+        reservar(ana, manana).then().statusCode(201);
+        como(token(luis, Set.of("reservations.editar"))).contentType(ContentType.JSON)
+            .body(Map.of("fecha", manana.toString(), "titulo", "Reunión"))
+            .post("/api/reservations/dias-comunes")
+            .then().statusCode(409).body("error", equalTo("DIA_OCUPADO"));
+    }
+
     private Integer crearUsuario(String nombre) {
         return ((Number) em.createNativeQuery("INSERT INTO usuarios (nombre, email, local_id, es_god, activo, fecha_creacion) "
                 + "VALUES (:n, :e, :l, false, true, now()) RETURNING id")
