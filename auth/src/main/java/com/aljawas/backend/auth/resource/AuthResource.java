@@ -72,6 +72,17 @@ public class AuthResource {
     private static final Logger log = Logger.getLogger(AuthResource.class);
     
     /**
+     * GET /api/auth/oauth/proveedores
+     * Proveedores de login social con credenciales configuradas (p. ej. ["google"]). Público: lo usa la pantalla de
+     * login para no mostrar botones que darían error.
+     */
+    @GET
+    @Path("/oauth/proveedores")
+    public ApiResponse<java.util.List<String>> proveedoresOAuth() {
+        return ApiResponse.success(oauthService.proveedoresConfigurados(), "Proveedores configurados");
+    }
+
+    /**
      * GET /api/auth/oauth/google/login
      * Retorna la URL de login de Google y el state, ligado al dispositivo_id (query, obligatorio).
      * El frontend debe devolver ese state y el mismo dispositivo_id en el callback.

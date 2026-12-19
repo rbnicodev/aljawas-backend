@@ -63,6 +63,8 @@ Son paginados: usuarios, noticias, reservas de día y movimientos de tesorería.
 
 OAuth (Google, Facebook, Apple):
 
+0. `GET /api/auth/oauth/proveedores` (público) lista los proveedores con credenciales configuradas, p. ej. `["google"]`.
+   El frontend solo muestra esos botones.
 1. `GET /api/auth/oauth/{proveedor}/login?dispositivo_id=` devuelve `login_url` y `state`.
 2. El frontend redirige a `login_url`.
 3. El proveedor vuelve con `code` y `state`, que se envían a `POST /api/auth/oauth/{proveedor}/callback`
