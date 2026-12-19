@@ -4,7 +4,7 @@ Todo gratis y siempre encendido:
 
 | Pieza | Dónde | Coste |
 |---|---|---|
-| Frontend (`reserva-app`) | Firebase Hosting, proyecto `aljawas-a3504` | Gratis (plan Spark) |
+| Frontend (`reserva-app`) | Firebase Hosting, sitio `aljawas-app` del proyecto `aljawas-a3504` | Gratis (plan Spark) |
 | Backend + Postgres + fotos | Máquina virtual Oracle Cloud Always Free (Ampere, 2 OCPU, 12 GB) con Docker Compose | Gratis |
 | HTTPS de la API | Caddy (certificado de Let's Encrypt automático) | Gratis |
 | Dominio de la API | Subdominio de DuckDNS, p. ej. `aljawas-api.duckdns.org` | Gratis |
@@ -13,9 +13,13 @@ Todo gratis y siempre encendido:
 | Copias fuera del servidor | rclone a Google Drive u Oracle Object Storage | Gratis |
 
 ```
-Móvil ──► https://aljawas-a3504.web.app        (Firebase: la app)
+Móvil ──► https://aljawas-app.web.app          (Firebase: la app nueva)
       └─► https://aljawas-api.duckdns.org/api  (Oracle: Caddy ─► backend ─► Postgres, fotos en disco)
 ```
+
+**La app antigua no se toca.** Sigue en el sitio principal del proyecto (`aljawas-a3504.web.app`) mientras los
+socios se van registrando en la nueva. La nueva se publica en un sitio aparte del mismo proyecto. Firebase permite
+varios sitios gratis por proyecto. Cuando ya nadie use la antigua, se puede redirigir a la nueva.
 
 Los archivos del servidor están en [`deploy/`](../deploy): `docker-compose.yml`, `Caddyfile`, `.env.example` y los
 scripts `inicializar.sh`, `actualizar.sh`, `copia-seguridad.sh`, `restaurar.sh` y `esperar-backend.sh`.
@@ -65,13 +69,23 @@ scripts `inicializar.sh`, `actualizar.sh`, `copia-seguridad.sh`, `restaurar.sh` 
 Sin correo la app funciona, pero no se envían los enlaces de acceso de los socios nuevos ni los de «¿Has olvidado la
 contraseña?».
 
-## 5. Primera publicación de las imágenes
+## 5. Sitio de Firebase para la app nueva
 
-El servidor descarga el backend de GHCR. La imagen aparece la primera vez que el CD se ejecuta en `master` (sección 8).
+1. Abre la consola de Firebase → proyecto `aljawas-a3504` → Hosting.
+2. Pulsa «Añadir otro sitio» con el identificador `aljawas-app`, que será `https://aljawas-app.web.app`.
+3. Si ese nombre está cogido, elige otro y cámbialo en dos sitios:
+   - `reserva-app/.firebaserc` (destino `nueva`);
+   - las URLs del `.env` del servidor.
+
+El CD publica siempre en ese destino (`target: nueva`), nunca en el sitio de la app antigua.
+
+## 6. Primera publicación de las imágenes
+
+El servidor descarga el backend de GHCR. La imagen aparece la primera vez que el CD se ejecuta en `master` (sección 9).
 Después, en GitHub → tu perfil → Packages → `aljawas-backend` → Package settings, pon la visibilidad en **Public**, para
 que el servidor la descargue sin credenciales. Solo se hace una vez.
 
-## 6. Arranque
+## 7. Arranque
 
 ```bash
 git clone https://github.com/rbnicodev/aljawas-backend.git ~/aljawas-backend
@@ -94,7 +108,7 @@ asociación en Ajustes.
 Comprobación: `curl -I https://aljawas-api.duckdns.org/api/news` debe responder `401`, con HTTPS válido. Solo se publica
 `/api/*`: la salud, las métricas y Swagger no son accesibles desde fuera.
 
-## 7. Copias de seguridad
+## 8. Copias de seguridad
 
 `copia-seguridad.sh` hace lo siguiente:
 
@@ -121,7 +135,7 @@ Comprobación: `curl -I https://aljawas-api.duckdns.org/api/news` debe responder
 
 **Sin copias fuera del servidor, perder la máquina es perderlo todo.**
 
-## 8. Despliegue continuo (CD)
+## 9. Despliegue continuo (CD)
 
 Cada release de Git Flow (merge a `master`) se despliega sola:
 
@@ -133,7 +147,7 @@ Cada release de Git Flow (merge a `master`) se despliega sola:
   `actualizar.sh` hace antes una copia de la base de datos. Si la versión nueva no arranca sana en 3 minutos, vuelve a
   la anterior (salvo migraciones de base de datos, que no se deshacen).
 - **Frontend** (`reserva-app/.github/workflows/cd.yml`): en cada push a `master`, compila con `VITE_API_URL` y publica
-  en Firebase Hosting.
+  en el sitio nuevo de Firebase Hosting.
 
 Configuración en GitHub (Settings → Environments → crea `produccion` en cada repo):
 
@@ -154,7 +168,7 @@ Configuración en GitHub (Settings → Environments → crea `produccion` en cad
 
 Mientras falten estos valores, los workflows publican lo que pueden y avisan, sin fallar.
 
-## 9. Mantenimiento
+## 10. Mantenimiento
 
 - **Ver registros**: `docker compose logs -f backend` (desde `deploy/`).
 - **Desplegar a mano una versión**: `deploy/actualizar.sh <commit>`; la última, `deploy/actualizar.sh latest`.
