@@ -166,7 +166,26 @@ Configuración en GitHub (Settings → Environments → crea `produccion` en cad
 
 Mientras falten estos valores, los workflows publican lo que pueden y avisan, sin fallar.
 
-## 10. Mantenimiento
+## 10. Provisional: en un PC de casa con Tailscale Funnel
+
+Mientras no haya máquina en Oracle, el backend puede funcionar en cualquier PC con Docker que esté siempre encendido.
+**Tailscale Funnel** (gratis) le da una dirección HTTPS fija, `https://<pc>.<tailnet>.ts.net`, sin abrir puertos en el
+router.
+
+1. Instala Tailscale: `curl -fsSL https://tailscale.com/install.sh | sh` y `sudo tailscale up --operator=$USER`.
+2. Si el operador da DNS en el rango `100.64.0.0/10` y el PC se queda sin internet, ejecuta
+   `tailscale set --accept-dns=false --netfilter-mode=off`. Pasa con algunos operadores españoles.
+3. En `deploy/.env` pon:
+   - `DOMINIO_API=http://:80`;
+   - `COMPOSE_FILE=docker-compose.yml:docker-compose.tailscale.yml`;
+   - las URLs del frontend.
+4. Ejecuta `./inicializar.sh ...`. Sin correo configurado, deja una contraseña temporal en `contrasena-inicial.txt`.
+5. Publica la API con `tailscale funnel --bg 8088`. La primera vez da un enlace para activar Funnel en la cuenta.
+6. En GitHub, variable `API_URL` del frontend = `https://<pc>.<tailnet>.ts.net`.
+
+Para pasar después a Oracle: `copia-seguridad.sh` aquí, `restaurar.sh` allí, y cambiar `API_URL`.
+
+## 11. Mantenimiento
 
 - **Ver registros**: `docker compose logs -f backend` (desde `deploy/`).
 - **Desplegar a mano una versión**: `deploy/actualizar.sh <commit>`; la última, `deploy/actualizar.sh latest`.
