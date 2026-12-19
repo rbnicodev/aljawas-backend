@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-19 · 189 tests en verde (`mvn clean install`)
+**Última revisión**: 2026-12-19 · 186 tests en verde (`mvn clean install`)
 
 ---
 
@@ -153,26 +153,9 @@ Parámetros por local (tabla `parametros`, sembrados al crear el local desde `Pa
 - Autenticación: `admin.parametros`. El sembrado de valores por defecto corre al crear el local.
 - Utilidad `ParametrosService` (`texto`, `entero`, `booleano`, `decimal`) para leer un parámetro por local en cada módulo.
 
-### 5. Módulo MENÚS
-Endpoints para gestión de menús:
-- [x] `GET /api/menus` - Listar menús ✅ COMPLETADO
-  - Response: `[{ id, name, description, items: [...], available, localId }, ...]`
-  - Parámetros: localId, available (bool)
-  - Autenticación: `menus.listar`
-  
-- [x] `GET /api/menus/{id}` - Obtener detalles menú ✅ COMPLETADO
-  - Response: `{ id, name, description, items: [{ id, name, price, description }], ... }`
-  - Autenticación: `menus.listar`
-  
-- [x] `POST /api/menus` - Crear menú (admin) ✅ COMPLETADO
-  - Request: `{ name, description, items: [...], available? }`
-  - Autenticación: `menus.crear`
-  
-- [x] `PUT /api/menus/{id}` - Actualizar menú ✅ COMPLETADO
-  - Autenticación: `menus.editar`
-  
-- [x] `DELETE /api/menus/{id}` - Eliminar menú ✅ COMPLETADO
-  - Autenticación: `menus.eliminar`
+### 5. Módulo MENÚS (eliminado)
+El módulo genérico `/api/menus` era un resto de una versión anterior y se eliminó junto con su tabla (V32). Los menús
+reales son los de cada turno de mesa (sección Mesas). Los permisos `menus.*` siguen protegiendo los platos de mesa.
 
 ### 6. Módulo PAGOS (facturas y cobros)
 Dos conceptos separados (migración V18):

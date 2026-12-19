@@ -27,7 +27,6 @@
         <module>auth</module>
         <module>users</module>
         <module>reservations</module>
-        <module>menus</module>
         <module>news</module>
         <module>payments</module>
         <module>mesas</module>
@@ -64,11 +63,6 @@
             <dependency>
                 <groupId>com.aljawas.backend</groupId>
                 <artifactId>reservations</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.aljawas.backend</groupId>
-                <artifactId>menus</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

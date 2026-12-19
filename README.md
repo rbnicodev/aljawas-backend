@@ -79,7 +79,6 @@ locales/        Alta y gestión de locales (solo god)
 parametros/     Parámetros configurables por local
 reservations/   Reservas de días
 mesas/          Reservas de mesa por turnos, menús y aforo
-menus/          Menús
 news/           Tablón de noticias
 payments/       Facturas y cobros
 ```
