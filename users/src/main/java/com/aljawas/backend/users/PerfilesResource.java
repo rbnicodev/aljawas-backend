@@ -2,7 +2,7 @@ package com.aljawas.backend.users;
 
 import com.aljawas.backend.auth.annotation.Secure;
 import com.aljawas.backend.auth.filter.JwtSecurityContext;
-import com.aljawas.backend.users.dto.ApiResponse;
+import com.aljawas.backend.shared.ApiResponse;
 import com.aljawas.backend.users.dto.PerfilDto;
 import com.aljawas.backend.users.service.UsuarioException;
 import com.aljawas.backend.users.service.UsuarioService;

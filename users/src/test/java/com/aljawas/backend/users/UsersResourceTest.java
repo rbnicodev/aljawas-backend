@@ -75,7 +75,7 @@ class UsersResourceTest {
         //    .get("/api/users/9999")
         //    .then()
         //    .statusCode(404)
-        //    .body("error", equalTo("NOT_FOUND"));
+        //    .body("error", equalTo("NO_ENCONTRADO"));
     }
     
     @Test

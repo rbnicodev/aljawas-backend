@@ -11,7 +11,7 @@ import com.aljawas.backend.payments.model.Pago;
 import com.aljawas.backend.payments.service.FacturaService;
 import com.aljawas.backend.payments.service.PagoService;
 import com.aljawas.backend.payments.service.PaymentsException;
-import com.aljawas.backend.users.dto.ApiResponse;
+import com.aljawas.backend.shared.ApiResponse;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;

@@ -6,7 +6,7 @@ import com.aljawas.backend.users.dto.ActualizarUsuarioDto;
 import com.aljawas.backend.users.dto.BalanceDto;
 import com.aljawas.backend.users.dto.CrearUsuarioDto;
 import com.aljawas.backend.users.dto.UsuarioResponseDto;
-import com.aljawas.backend.users.dto.ApiResponse;
+import com.aljawas.backend.shared.ApiResponse;
 import com.aljawas.backend.users.model.Usuario;
 import com.aljawas.backend.auth.annotation.Secure;
 import static com.aljawas.backend.auth.annotation.Permisos.*;
@@ -47,21 +47,15 @@ public class UsersResource {
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {USERS_LISTAR})
     public Response listarUsuarios() {
-        try {
-            JwtSecurityContext.JwtPrincipal solicitante = solicitante();
-            List<Usuario> usuarios = usuarioService.obtenerVisiblesPara(
-                solicitante.getUserId(), solicitante.getLocalId(),
-                Boolean.TRUE.equals(solicitante.isGod()), gestionaUsuarios());
-            List<UsuarioResponseDto> dtos = usuarios.stream()
-                .map(usuarioService::convertirADto)
-                .collect(Collectors.toList());
-            
-            return Response.ok(ApiResponse.success(dtos, "Usuarios obtenidos exitosamente")).build();
-        } catch (Exception e) {
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                .entity(ApiResponse.error("INTERNAL_ERROR", "Error al obtener usuarios: " + e.getMessage()))
-                .build();
-        }
+        JwtSecurityContext.JwtPrincipal solicitante = solicitante();
+        List<Usuario> usuarios = usuarioService.obtenerVisiblesPara(
+            solicitante.getUserId(), solicitante.getLocalId(),
+            Boolean.TRUE.equals(solicitante.isGod()), gestionaUsuarios());
+        List<UsuarioResponseDto> dtos = usuarios.stream()
+            .map(usuarioService::convertirADto)
+            .collect(Collectors.toList());
+        
+        return Response.ok(ApiResponse.success(dtos, "Usuarios obtenidos exitosamente")).build();
     }
     
     /**
@@ -73,25 +67,18 @@ public class UsersResource {
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {USERS_LISTAR})
     public Response obtenerUsuario(@PathParam("id") Integer id) {
-        try {
-            JwtSecurityContext.JwtPrincipal solicitante = solicitante();
-            Usuario usuario = usuarioService.obtenerPorId(id).orElse(null);
-            if (usuario == null || !usuario.getActivo()
-                || !usuarioService.esVisiblePara(usuario, solicitante.getUserId(), solicitante.getLocalId(),
-                    Boolean.TRUE.equals(solicitante.isGod()), gestionaUsuarios())) {
-                return Response.status(Response.Status.NOT_FOUND)
-                    .entity(ApiResponse.error("NOT_FOUND", "Usuario no encontrado"))
-                    .build();
-            }
-            
-            UsuarioResponseDto dto = usuarioService.convertirADto(usuario);
-            return Response.ok(ApiResponse.success(dto, "Usuario obtenido exitosamente")).build();
-            
-        } catch (Exception e) {
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                .entity(ApiResponse.error("INTERNAL_ERROR", "Error al obtener usuario: " + e.getMessage()))
+        JwtSecurityContext.JwtPrincipal solicitante = solicitante();
+        Usuario usuario = usuarioService.obtenerPorId(id).orElse(null);
+        if (usuario == null || !usuario.getActivo()
+            || !usuarioService.esVisiblePara(usuario, solicitante.getUserId(), solicitante.getLocalId(),
+                Boolean.TRUE.equals(solicitante.isGod()), gestionaUsuarios())) {
+            return Response.status(Response.Status.NOT_FOUND)
+                .entity(ApiResponse.error("NO_ENCONTRADO", "Usuario no encontrado"))
                 .build();
         }
+        
+        UsuarioResponseDto dto = usuarioService.convertirADto(usuario);
+        return Response.ok(ApiResponse.success(dto, "Usuario obtenido exitosamente")).build();
     }
 
     private JwtSecurityContext.JwtPrincipal solicitante() {
@@ -120,10 +107,6 @@ public class UsersResource {
             
         } catch (UsuarioException e) {
             return error(e);
-        } catch (Exception e) {
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                .entity(ApiResponse.error("INTERNAL_ERROR", "Error al obtener balance: " + e.getMessage()))
-                .build();
         }
     }
     
@@ -141,10 +124,6 @@ public class UsersResource {
                 "Historial de facturas pagadas obtenido exitosamente")).build();
         } catch (UsuarioException e) {
             return error(e);
-        } catch (Exception e) {
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                .entity(ApiResponse.error("INTERNAL_ERROR", "Error al obtener historial: " + e.getMessage()))
-                .build();
         }
     }
 
@@ -174,10 +153,6 @@ public class UsersResource {
                 .build();
         } catch (UsuarioException e) {
             return error(e);
-        } catch (Exception e) {
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                .entity(ApiResponse.error("INTERNAL_ERROR", "Error al crear usuario: " + e.getMessage()))
-                .build();
         }
     }
 
@@ -207,10 +182,6 @@ public class UsersResource {
                 "Usuario actualizado exitosamente")).build();
         } catch (UsuarioException e) {
             return error(e);
-        } catch (Exception e) {
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                .entity(ApiResponse.error("INTERNAL_ERROR", "Error al actualizar usuario: " + e.getMessage()))
-                .build();
         }
     }
 
@@ -233,10 +204,6 @@ public class UsersResource {
             return Response.ok(ApiResponse.success(null, "Usuario eliminado exitosamente")).build();
         } catch (UsuarioException e) {
             return error(e);
-        } catch (Exception e) {
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                .entity(ApiResponse.error("INTERNAL_ERROR", "Error al eliminar usuario: " + e.getMessage()))
-                .build();
         }
     }
 
@@ -262,7 +229,7 @@ public class UsersResource {
             return;
         }
         if (solicitante.getLocalId() == null || !solicitante.getLocalId().equals(usuario.getLocalId())) {
-            throw new UsuarioException(Response.Status.NOT_FOUND, "NOT_FOUND", "Usuario no encontrado");
+            throw new UsuarioException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Usuario no encontrado");
         }
     }
 

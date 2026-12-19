@@ -196,7 +196,7 @@ public class UsuarioService {
     /** Usuario activo o no, lanza 404 si no existe. */
     public Usuario cargar(Integer id) {
         return obtenerPorId(id).orElseThrow(() ->
-            new UsuarioException(Response.Status.NOT_FOUND, "NOT_FOUND", "Usuario no encontrado"));
+            new UsuarioException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Usuario no encontrado"));
     }
 
     /** Deuda pendiente: importes de las facturas del usuario menos lo cobrado por pagos ligados a cada factura. */
