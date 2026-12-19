@@ -209,7 +209,9 @@ public class AuthResource {
         return ApiResponse.success(new MeResponse(
                 usuario.usuarioId(),
                 usuario.email(),
+                usuario.nombre(),
                 usuario.localId(),
+                usuario.localNombre(),
                 usuario.esGod(),
                 permisosUsuarioService.permisosDe(usuario.usuarioId())), "Usuario autenticado");
     }
@@ -372,18 +374,27 @@ public class AuthResource {
 
         public String email;
 
+        /** Nombre para mostrar (el completo si existe) */
+        public String nombre;
+
         @JsonProperty("local_id")
         public Integer localId;
+
+        @JsonProperty("local_nombre")
+        public String localNombre;
 
         @JsonProperty("es_god")
         public Boolean esGod;
 
         public Set<String> permissions;
 
-        public MeResponse(Integer usuarioId, String email, Integer localId, Boolean esGod, Set<String> permissions) {
+        public MeResponse(Integer usuarioId, String email, String nombre, Integer localId, String localNombre,
+                          Boolean esGod, Set<String> permissions) {
             this.usuarioId = usuarioId;
             this.email = email;
+            this.nombre = nombre;
             this.localId = localId;
+            this.localNombre = localNombre;
             this.esGod = esGod;
             this.permissions = permissions;
         }
