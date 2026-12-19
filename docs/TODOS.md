@@ -245,6 +245,13 @@ Módulo `mail` (`EmailService` sobre `quarkus-mailer`, SMTP configurable con `AL
 
 ---
 
+### 8. Despliegue (ver [DESPLIEGUE.md](DESPLIEGUE.md))
+- [x] Imagen Docker JVM (`Dockerfile`, usuario 10001, healthcheck de `/q/health/ready`) y `deploy/`: Compose con
+  Postgres, backend y Caddy (solo publica `/api/*`), scripts de primer arranque, actualización con vuelta atrás, copias
+  de seguridad (con rclone fuera del servidor) y restauración. Probado de punta a punta en local.
+- [x] CD: merge a `master` → imagen arm64 en GHCR → `deploy/actualizar.sh` por SSH. Frontend a Firebase Hosting.
+- [ ] Dar de alta Oracle Cloud, DuckDNS, Brevo y los secrets de GitHub, y hacer la primera release.
+
 ## Convenciones vigentes
 
 - **Respuesta de éxito**: `{ "success": true, "data": ..., "message": "..." }`. Los métodos de recurso devuelven `ApiResponse<T>` con su tipo concreto (nunca `Response`); las altas llevan `@ResponseStatus(201)` y las operaciones sin datos son `void` (204). Ver `docs/API.md`.

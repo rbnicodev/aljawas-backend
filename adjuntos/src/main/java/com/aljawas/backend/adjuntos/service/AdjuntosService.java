@@ -13,6 +13,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -69,6 +70,7 @@ public class AdjuntosService {
         try {
             Files.createDirectories(destino.getParent());
             Files.copy(temporal, destino);
+            legibleParaCopias(destino);
         } catch (IOException e) {
             throw new UncheckedIOException("No se pudo guardar el adjunto", e);
         }
@@ -153,6 +155,18 @@ public class AdjuntosService {
             }
         }
         return borrados;
+    }
+
+    /**
+     * El temporal de la subida llega con permisos 600; se deja en 644 para que las copias de seguridad del servidor
+     * (que no corren con el usuario del backend) puedan leerlo.
+     */
+    private static void legibleParaCopias(Path archivo) {
+        try {
+            Files.setPosixFilePermissions(archivo, PosixFilePermissions.fromString("rw-r--r--"));
+        } catch (UnsupportedOperationException | IOException e) {
+            LOG.debugf("No se pudieron ajustar los permisos de %s", archivo);
+        }
     }
 
     public Path archivo(Adjunto a) {

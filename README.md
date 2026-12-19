@@ -15,6 +15,7 @@ inquilino aislado; un usuario *god* administra todos.
 | [AGENTS.md](AGENTS.md) | Cómo se trabaja en el repo: Git Flow, commits, patrones de código, tests. **Leer primero.** |
 | [docs/API.md](docs/API.md) | Contrato de la API: formato de respuesta, autenticación, paginación y códigos de error |
 | [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) | Módulos, modelo de permisos, aislamiento por local, migraciones |
+| [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md) | Producción gratis y siempre encendida: Oracle Cloud + Firebase, copias de seguridad y CD |
 | [docs/OAUTH.md](docs/OAUTH.md) | Configurar y probar el login con Google, Facebook y Apple |
 | [docs/TODOS.md](docs/TODOS.md) | Estado del proyecto y trabajo pendiente por prioridad |
 | [docs/FRONTEND_ANALYSIS.md](docs/FRONTEND_ANALYSIS.md) | Pantallas y requisitos del frontend |
