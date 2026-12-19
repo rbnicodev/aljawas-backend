@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-19 · 193 tests en verde (`mvn clean install`)
+**Última revisión**: 2026-12-19 · 195 tests en verde (`mvn clean install`)
 
 ---
 
@@ -154,7 +154,7 @@ reales son los de cada turno de mesa (sección Mesas). Los permisos `menus.*` si
 ### 6. Módulo TESORERÍA (`payments`, `/api/tesoreria`)
 Contabilidad de la asociación (V34; sustituye a facturas y cobros). Decisiones (2026-12-19): cuota mensual igual para
 todos los socios; el libro y las cuentas solo los ven tesorero y junta (`payments.listar`); varias cuentas de dinero;
-justificantes con foto (pendiente, ver abajo).
+justificantes con foto (adjuntos, sección 6b).
 
 Modelo:
 - **Cuentas de dinero** (`cuentas_tesoreria`): caja, bancos... con saldo inicial. Todo local nace con «Caja». Una
@@ -188,8 +188,20 @@ Endpoints (`payments.listar` para leer, `payments.procesar` para apuntar; god co
 - Eliminados: `/api/payments/*`, `GET /api/users/{id}/balance` y `/balance-history`.
 
 Pendiente:
-- [ ] Justificantes: subida de archivos (foto del ticket) y `adjunto_id` en los movimientos.
+- [x] Justificantes: `adjuntoId` en `POST /movimientos` y `/mi-cuenta/gastos` (el socio solo puede usar los que subió
+  él) y `PUT /movimientos/{id}/adjunto` para añadirlo o cambiarlo después.
 - [ ] Exportar el libro y el resumen anual para la gestoría.
+
+### 6b. Módulo ADJUNTOS (`/api/adjuntos`, V35)
+- [x] `POST /api/adjuntos` (multipart: `archivo`, `ambito` TESORERIA por defecto o TABLON) → `{ id, nombre, tipoMime, tamano }`.
+  El tipo se deduce de los primeros bytes: JPEG, PNG, WebP, HEIC o PDF (si no, 415 `TIPO_NO_PERMITIDO`); máximo
+  `aljawas.adjuntos.max-bytes` (10 MB, 413 `ARCHIVO_GRANDE`). TABLON exige `news.crear` o `news.editar`.
+- [x] `GET /api/adjuntos/{id}` - Contenido, con caché privada inmutable. TESORERIA: quien lo subió o `payments.listar`;
+  TABLON: todo el local. Si no, 404.
+- Los archivos se guardan en `aljawas.adjuntos.directorio` (`ALJAWAS_ADJUNTOS_DIR`) como `local/año/mes/uuid.ext`.
+  **En producción ese directorio debe estar en un volumen persistente y entrar en las copias de seguridad.**
+- [ ] Borrar los adjuntos huérfanos (subidos y nunca ligados) pasado un tiempo.
+- [ ] Imágenes en las noticias del tablón.
 
 ### 7. Módulo EMAIL y enlaces de contraseña
 Módulo `mail` (`EmailService` sobre `quarkus-mailer`, SMTP configurable con `ALJAWAS_SMTP_*` / `QUARKUS_MAILER_*`) y enlaces de un solo uso (tabla `tokens_contrasena`, V25; solo se guarda el hash SHA-256 del token):
@@ -209,6 +221,6 @@ Módulo `mail` (`EmailService` sobre `quarkus-mailer`, SMTP configurable con `AL
 - 401 sin autenticar, 403 sin permiso, 404 si el recurso no existe **o es de otro local**.
 - **Permisos**: un permiso nuevo se crea en una migración y se concede por nombre de rol (`WHERE r.nombre IN (...)`), así llega al rol global y a sus copias en cada local.
 - Parámetros configurables por local en la tabla `parametros`; los nuevos se añaden a `ParametrosPorDefecto` y su tooltip a `parametros.properties`.
-- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V34).
+- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V35).
 - Tests: los módulos usan H2 en memoria; `app` usa la BBDD PostgreSQL `aljawas_test` (ver README).
 - Git Flow (ver `AGENTS.md`).

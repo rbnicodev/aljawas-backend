@@ -46,7 +46,7 @@ class ContratoOpenApiTest {
     void respuestasDeExitoUsanElEnvoltorioTipado() {
         List<String> sinTipar = new ArrayList<>();
         operaciones().forEach((ruta, operacion) -> respuestas(operacion).forEach((codigo, respuesta) -> {
-            if (!codigo.startsWith("2") || codigo.equals("204")) {
+            if (!codigo.startsWith("2") || codigo.equals("204") || esBinaria(respuesta)) {
                 return;
             }
             String ref = refJson(respuesta);
@@ -100,6 +100,13 @@ class ContratoOpenApiTest {
     @SuppressWarnings("unchecked")
     private static Map<String, Map<String, Object>> respuestas(Map<String, Object> operacion) {
         return (Map<String, Map<String, Object>>) operacion.get("responses");
+    }
+
+    /** Descargas de archivos: la respuesta no es JSON. */
+    @SuppressWarnings("unchecked")
+    private static boolean esBinaria(Map<String, Object> respuesta) {
+        Map<String, Object> contenido = (Map<String, Object>) respuesta.get("content");
+        return contenido != null && !contenido.isEmpty() && !contenido.containsKey("application/json");
     }
 
     @SuppressWarnings("unchecked")

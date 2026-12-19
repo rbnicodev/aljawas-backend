@@ -80,6 +80,7 @@ parametros/     Parámetros configurables por local
 reservations/   Reservas de días
 mesas/          Reservas de mesa por turnos, menús y aforo
 news/           Tablón de noticias
+adjuntos/       Archivos subidos (justificantes, imágenes)
 payments/       Tesorería (cuentas, movimientos, cuotas)
 ```
 

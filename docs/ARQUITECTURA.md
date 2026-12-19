@@ -15,6 +15,7 @@ Proyecto Maven multimódulo. `app` es la única aplicación Quarkus desplegable 
 | `reservations` | Reservas de días |
 | `mesas` | Reservas de mesa por turnos: plantillas, programas, turnos, menú del turno, aforo, plazos y cargo de menús en tesorería |
 | `news` | Tablón de noticias |
+| `adjuntos` | Archivos subidos (fotos de tickets, imágenes) guardados en disco |
 | `payments` | Tesorería: cuentas de dinero, categorías, libro de movimientos, cuenta de cada socio y cuotas mensuales |
 | `app` | Configuración, migraciones Flyway, `ContratoApiFilter` (OpenAPI), `ValidacionMapper` y tests de integración |
 

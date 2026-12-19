@@ -1,5 +1,6 @@
 package com.aljawas.backend.payments.service;
 
+import com.aljawas.backend.adjuntos.service.AdjuntosService;
 import com.aljawas.backend.payments.dto.AprobarGastoRequest;
 import com.aljawas.backend.payments.dto.CargoMasivoRequest;
 import com.aljawas.backend.payments.dto.CargoMasivoResponse;
@@ -21,6 +22,7 @@ import com.aljawas.backend.shared.paginacion.ConsultaPaginada;
 import com.aljawas.backend.shared.paginacion.Pagina;
 import com.aljawas.backend.shared.paginacion.PeticionPagina;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
@@ -63,6 +65,9 @@ public class TesoreriaService {
 
     @PersistenceContext
     EntityManager em;
+
+    @Inject
+    AdjuntosService adjuntos;
 
     // ========== CUENTAS ==========
 
@@ -232,7 +237,7 @@ public class TesoreriaService {
         m.setConcepto(req.concepto().trim());
         m.setNotas(vacioANull(req.notas()));
         m.setImporte(req.importe());
-        m.setAdjuntoId(req.adjuntoId());
+        m.setAdjuntoId(justificante(localId, req.adjuntoId(), null));
         m.setRegistradoPor(autorId);
         if (CON_CUENTA.contains(tipo)) {
             m.setCuentaId(cuentaUtilizable(localId, req.cuentaId()).getId());
@@ -268,7 +273,7 @@ public class TesoreriaService {
         m.setConcepto(req.concepto().trim());
         m.setNotas(vacioANull(req.notas()));
         m.setImporte(req.importe());
-        m.setAdjuntoId(req.adjuntoId());
+        m.setAdjuntoId(justificante(localId, req.adjuntoId(), socioId));
         m.setUsuarioId(socioId);
         m.setRegistradoPor(socioId);
         if (req.categoriaId() != null) {
@@ -313,6 +318,21 @@ public class TesoreriaService {
             em.persist(m);
         }
         return new CargoMasivoResponse(lote, socios.size());
+    }
+
+    /** Añade o cambia el justificante de un movimiento ya apuntado (solo documenta; no cambia importes). */
+    @Transactional
+    public MovimientoResponse adjuntar(Integer localId, Integer id, Integer adjuntoId) {
+        Movimiento m = bloquear(localId, id);
+        m.setAdjuntoId(justificante(localId, adjuntoId, null));
+        return aDto(m);
+    }
+
+    private Integer justificante(Integer localId, Integer adjuntoId, Integer subidoPor) {
+        if (adjuntoId != null) {
+            adjuntos.verificarJustificante(adjuntoId, localId, subidoPor);
+        }
+        return adjuntoId;
     }
 
     @Transactional

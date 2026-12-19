@@ -5,6 +5,7 @@ import static com.aljawas.backend.auth.annotation.Permisos.PAYMENTS_PROCESAR;
 
 import com.aljawas.backend.auth.annotation.Secure;
 import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
+import com.aljawas.backend.payments.dto.AdjuntarRequest;
 import com.aljawas.backend.payments.dto.AprobarGastoRequest;
 import com.aljawas.backend.payments.dto.CargoMasivoRequest;
 import com.aljawas.backend.payments.dto.CargoMasivoResponse;
@@ -223,6 +224,16 @@ public class TesoreriaResource {
                                                   @QueryParam("localId") Integer localId) {
         return ApiResponse.success(tesoreria.anular(local(localId), id, principal().getUserId(), req.motivo()),
             "Movimiento anulado");
+    }
+
+    /** Añade o quita (adjuntoId null) la foto del justificante. */
+    @PUT
+    @Path("/movimientos/{id}/adjunto")
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public ApiResponse<MovimientoResponse> adjuntar(@PathParam("id") Integer id, AdjuntarRequest req,
+                                                    @QueryParam("localId") Integer localId) {
+        return ApiResponse.success(tesoreria.adjuntar(local(localId), id, req == null ? null : req.adjuntoId()),
+            "Justificante actualizado");
     }
 
     @POST
