@@ -15,6 +15,9 @@ import jakarta.transaction.Transactional;
 
 import java.util.List;
 import java.util.Optional;
+import com.aljawas.backend.locales.dto.DatosAsociacionDto;
+import com.aljawas.backend.shared.error.ApiException;
+import jakarta.ws.rs.core.Response;
 
 @ApplicationScoped
 public class LocalService {
@@ -72,6 +75,45 @@ public class LocalService {
     }
 
     /**
+     * Datos de la asociación que edita el administrador del local. Un texto vacío borra el dato; el resto de la
+     * configuración técnica (zona horaria, idioma, moneda) no se toca.
+     */
+    @Transactional
+    public Local actualizarDatosAsociacion(Integer id, DatosAsociacionDto dto) {
+        Local local = obtenerPorId(id).orElseThrow(() ->
+            new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Local no encontrado"));
+        String nombre = texto(dto.nombre());
+        if (nombre == null) {
+            throw new ApiException(Response.Status.BAD_REQUEST, "CAMPO_REQUERIDO", "El nombre es obligatorio");
+        }
+        if (dto.fechaConstitucion() != null && dto.fechaConstitucion().isAfter(java.time.LocalDate.now())) {
+            throw new ApiException(Response.Status.BAD_REQUEST, "FECHA_INVALIDA", "La fecha de constitución no puede ser futura");
+        }
+        String email = texto(dto.email());
+        if (email != null && !email.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
+            throw new ApiException(Response.Status.BAD_REQUEST, "EMAIL_INVALIDO", "El email no es válido");
+        }
+        local.setNombre(nombre);
+        local.setDescripcion(texto(dto.descripcion()));
+        local.setDireccion(texto(dto.direccion()));
+        local.setCodigoPostal(texto(dto.codigoPostal()));
+        local.setCiudad(texto(dto.ciudad()));
+        local.setProvincia(texto(dto.provincia()));
+        local.setTelefono(texto(dto.telefono()));
+        local.setEmail(email);
+        local.setWebsite(texto(dto.website()));
+        String nif = texto(dto.nif());
+        local.setNif(nif == null ? null : nif.replaceAll("[\\s.-]", "").toUpperCase(java.util.Locale.ROOT));
+        local.setNumeroRegistro(texto(dto.numeroRegistro()));
+        local.setFechaConstitucion(dto.fechaConstitucion());
+        return local;
+    }
+
+    private static String texto(String v) {
+        return v == null || v.isBlank() ? null : v.trim();
+    }
+
+    /**
      * Desactivación lógica: los parámetros y reservas del local siguen referenciándolo.
      */
     @Transactional
@@ -100,6 +142,9 @@ public class LocalService {
         dto.setIdiomaPorDefecto(local.getIdiomaPorDefecto());
         dto.setMoneda(local.getMoneda());
         dto.setActivo(local.getActivo());
+        dto.setNif(local.getNif());
+        dto.setNumeroRegistro(local.getNumeroRegistro());
+        dto.setFechaConstitucion(local.getFechaConstitucion());
         dto.setCreadoEn(local.getCreadoEn());
         dto.setActualizadoEn(local.getActualizadoEn());
         return dto;

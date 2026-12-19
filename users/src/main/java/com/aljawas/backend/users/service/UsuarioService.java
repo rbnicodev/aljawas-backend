@@ -323,16 +323,29 @@ public class UsuarioService {
         }
     }
 
+    @SuppressWarnings("unchecked")
     public List<PerfilDto> listarPerfiles(Integer localId) {
-        @SuppressWarnings("unchecked")
-        List<Object[]> filas = em.createNativeQuery(
-                "SELECT id, nombre, descripcion FROM perfiles WHERE local_id = :localId AND activo = true ORDER BY nombre")
+        List<Object[]> filas = em.createNativeQuery("""
+                SELECT pf.id, pf.nombre, pf.descripcion, COALESCE(pf.es_sistema, false),
+                       (SELECT COUNT(*) FROM usuarios u WHERE u.perfil_id = pf.id AND u.activo)
+                FROM perfiles pf WHERE pf.local_id = :localId AND pf.activo = true ORDER BY pf.nombre
+                """)
             .setParameter("localId", localId)
             .getResultList();
         Map<Integer, List<String>> permisos = permisosPorPerfil(localId);
+        Map<Integer, List<String>> funciones = new HashMap<>();
+        ((List<Object[]>) em.createNativeQuery("""
+                SELECT pr.perfil_id, r.nombre FROM perfiles_roles pr
+                JOIN perfiles pf ON pf.id = pr.perfil_id JOIN roles r ON r.id = pr.rol_id
+                WHERE pf.local_id = :localId ORDER BY r.id
+                """).setParameter("localId", localId).getResultList())
+            .forEach(f -> funciones.computeIfAbsent(((Number) f[0]).intValue(), k -> new ArrayList<>()).add((String) f[1]));
         return filas.stream()
-            .map(f -> new PerfilDto((Integer) f[0], (String) f[1], (String) f[2],
-                permisos.getOrDefault((Integer) f[0], List.of())))
+            .map(f -> {
+                Integer id = ((Number) f[0]).intValue();
+                return new PerfilDto(id, (String) f[1], (String) f[2], permisos.getOrDefault(id, List.of()),
+                    funciones.getOrDefault(id, List.of()), ((Number) f[4]).intValue(), (Boolean) f[3]);
+            })
             .toList();
     }
 

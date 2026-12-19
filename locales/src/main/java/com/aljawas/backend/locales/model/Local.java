@@ -62,6 +62,22 @@ public class Local {
     @Column(name = "actualizado_en", nullable = false)
     private LocalDateTime actualizadoEn;
 
+    @Column(name = "nif", length = 20)
+    private String nif;
+
+    @Column(name = "numero_registro", length = 50)
+    private String numeroRegistro;
+
+    @Column(name = "fecha_constitucion")
+    private java.time.LocalDate fechaConstitucion;
+
+    public String getNif() { return nif; }
+    public void setNif(String nif) { this.nif = nif; }
+    public String getNumeroRegistro() { return numeroRegistro; }
+    public void setNumeroRegistro(String numeroRegistro) { this.numeroRegistro = numeroRegistro; }
+    public java.time.LocalDate getFechaConstitucion() { return fechaConstitucion; }
+    public void setFechaConstitucion(java.time.LocalDate fechaConstitucion) { this.fechaConstitucion = fechaConstitucion; }
+
     @PrePersist
     protected void alCrear() {
         creadoEn = LocalDateTime.now();

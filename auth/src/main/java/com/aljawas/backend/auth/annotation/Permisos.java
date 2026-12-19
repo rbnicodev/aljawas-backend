@@ -36,6 +36,7 @@ public final class Permisos {
 
     public static final String ADMIN_USUARIOS = "admin.usuarios";
     public static final String ADMIN_PARAMETROS = "admin.parametros";
+    public static final String ADMIN_PERFILES = "admin.perfiles";
 
     private Permisos() {
     }
