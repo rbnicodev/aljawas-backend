@@ -1,0 +1,23 @@
+# Solo se publica la API: /q (salud, métricas), Swagger y openapi.json quedan dentro.
+
+{$DOMINIO_API} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+
+	handle /api/* {
+		request_body {
+			max_size 12MB
+		}
+		reverse_proxy backend:8080
+	}
+
+	handle {
+		respond 404
+	}
+}

@@ -70,37 +70,6 @@ class OAuthServiceTest {
     }
     
     @Test
-    @DisplayName("Should handle null provider user ID in crearOActualizarUsuario")
-    void testCrearOActualizarUsuarioNewUser() {
-        // Este método en realidad hace una consulta a BD (findByProveedorUsuarioId)
-        // Por ahora solo probamos que el método existe y retorna un entero
-        // En un test de integración con @QuarkusTest se probaría la lógica real
-        
-        String proveedor = "google";
-        String proveedorUsuarioId = "google-user-123";
-        String email = "newuser@example.com";
-        String nombre = "New User";
-        String fotoUrl = "https://example.com/photo.jpg";
-        
-        try {
-            Integer usuarioId = oauthService.crearOActualizarUsuario(
-                    proveedor,
-                    proveedorUsuarioId,
-                    email,
-                    nombre,
-                    fotoUrl
-            );
-            
-            // Por ahora retorna 1 (placeholder)
-            assertNotNull(usuarioId);
-            assertTrue(usuarioId > 0);
-        } catch (Exception e) {
-            // Sin BD, se espera que falle al llamar a findByProveedorUsuarioId
-            // Esto es normal en unit tests sin Quarkus context
-        }
-    }
-    
-    @Test
     @DisplayName("Should extract OAuth URL parameters correctly")
     void testOAuthUrlHasCorrectParameters() {
         String state = "my-state-value";

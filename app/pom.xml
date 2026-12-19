@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.aljawas.backend</groupId>
         <artifactId>aljawas-backend-parent</artifactId>
-        <version>0.1.0-SNAPSHOT</version>
+        <version>1.0.0</version>
     </parent>
 
     <artifactId>app</artifactId>
@@ -31,7 +31,7 @@
         </dependency>
         <dependency>
             <groupId>com.aljawas.backend</groupId>
-            <artifactId>menus</artifactId>
+            <artifactId>adjuntos</artifactId>
         </dependency>
         <dependency>
             <groupId>com.aljawas.backend</groupId>
@@ -42,8 +42,28 @@
             <artifactId>payments</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.aljawas.backend</groupId>
+            <artifactId>mesas</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.aljawas.backend</groupId>
+            <artifactId>parametros</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.aljawas.backend</groupId>
+            <artifactId>locales</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.aljawas.backend</groupId>
+            <artifactId>mail</artifactId>
+        </dependency>
+        <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-rest-jackson</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-rest-client</artifactId>
         </dependency>
         <dependency>
             <groupId>io.quarkus</groupId>
@@ -52,14 +72,6 @@
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-jdbc-postgresql</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-oidc</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-smallrye-jwt</artifactId>
         </dependency>
         <dependency>
             <groupId>io.quarkus</groupId>
@@ -80,6 +92,12 @@
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-junit</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- @InjectMock: simular los clientes REST de los proveedores OAuth -->
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-junit-mockito</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

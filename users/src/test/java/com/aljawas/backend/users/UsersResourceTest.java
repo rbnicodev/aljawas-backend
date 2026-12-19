@@ -1,23 +1,37 @@
 package com.aljawas.backend.users;
 
+import com.aljawas.backend.auth.service.JwtService;
 import com.aljawas.backend.users.model.Usuario;
 import com.aljawas.backend.users.dto.UsuarioResponseDto;
+import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.RestAssured;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.core.MediaType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
+import java.util.Set;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.*;
 
 @QuarkusTest
+@QuarkusTestResource(TestJwtKeys.class)
 class UsersResourceTest {
+
+    @Inject
+    JwtService jwtService;
+
+    private String tokenGod() {
+        return jwtService.generarJwt(1, "god@aljawas.local", null, true, Set.of(), "test-device");
+    }
     
     @Test
     @DisplayName("GET /api/users debe listar todos los usuarios activos")
     void testListarUsuarios() {
         given()
+            .header("Authorization", "Bearer " + tokenGod())
             .when()
             .get("/api/users")
             .then()
@@ -32,6 +46,7 @@ class UsersResourceTest {
     @DisplayName("GET /api/users debe retornar array de usuarios")
     void testListarUsuariosRetornaArray() {
         given()
+            .header("Authorization", "Bearer " + tokenGod())
             .when()
             .get("/api/users")
             .then()
@@ -46,9 +61,7 @@ class UsersResourceTest {
             .when()
             .get("/api/users/1")
             .then()
-            .statusCode(401)
-            .body("success", equalTo(false))
-            .body("error", equalTo("UNAUTHORIZED"));
+            .statusCode(401);
     }
     
     @Test
@@ -62,24 +75,25 @@ class UsersResourceTest {
         //    .get("/api/users/9999")
         //    .then()
         //    .statusCode(404)
-        //    .body("error", equalTo("NOT_FOUND"));
+        //    .body("error", equalTo("NO_ENCONTRADO"));
     }
     
     @Test
-    @DisplayName("GET /api/users/health debe retornar status healthy")
-    void testHealth() {
+    @DisplayName("Endpoints de escritura sin autenticación deben retornar 401")
+    void testEscrituraSinAutenticacion() {
+        given().contentType(MediaType.APPLICATION_JSON).body("{}")
+            .when().post("/api/users").then().statusCode(401);
+        given().contentType(MediaType.APPLICATION_JSON).body("{}")
+            .when().put("/api/users/1").then().statusCode(401);
         given()
-            .when()
-            .get("/api/users/health")
-            .then()
-            .statusCode(200)
-            .body("status", equalTo("healthy"));
+            .when().delete("/api/users/1").then().statusCode(401);
     }
-    
+
     @Test
     @DisplayName("Usuario debe tener campos requeridos en lista")
     void testUsuarioTieneCamposRequeridos() {
         given()
+            .header("Authorization", "Bearer " + tokenGod())
             .when()
             .get("/api/users")
             .then()

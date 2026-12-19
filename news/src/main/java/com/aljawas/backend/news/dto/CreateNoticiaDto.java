@@ -1,48 +1,25 @@
 package com.aljawas.backend.news.dto;
 
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.NotBlank;
+import java.util.List;
 
-public class CreateNoticiaDto {
-    
-    @NotNull(message = "local_id es obligatorio")
-    private Integer localId;
-    
-    @NotBlank(message = "titulo es obligatorio")
-    private String titulo;
-    
-    @NotBlank(message = "contenido es obligatorio")
-    private String contenido;
-    
-    @NotNull(message = "autor_id es obligatorio")
-    private Integer autorId;
-    
-    private String imagenUrl;
-    
-    // Constructor vacío
-    public CreateNoticiaDto() {}
-    
-    // Constructor con parámetros
-    public CreateNoticiaDto(Integer localId, String titulo, String contenido, Integer autorId) {
-        this.localId = localId;
-        this.titulo = titulo;
-        this.contenido = contenido;
-        this.autorId = autorId;
+/**
+ * Alta o edición de una noticia. El autor es siempre el usuario del token y el local, el suyo (el god debe indicar
+ * localId al crear). {@code publicar} solo se tiene en cuenta al crear: publica directamente en vez de dejar borrador.
+ * {@code imagenes}: ids de adjuntos del tablón en orden (el primero es la portada); al editar, null las deja como están.
+ */
+public record CreateNoticiaDto(
+        Integer localId,
+        String titulo,
+        String subtitulo,
+        String contenido,
+        String pie,
+        String imagenUrl,
+        Boolean fijada,
+        Boolean publicar,
+        List<Integer> imagenes) {
+
+    public CreateNoticiaDto(Integer localId, String titulo, String subtitulo, String contenido, String pie,
+                            String imagenUrl, Boolean fijada, Boolean publicar) {
+        this(localId, titulo, subtitulo, contenido, pie, imagenUrl, fijada, publicar, null);
     }
-    
-    // Getters and Setters
-    public Integer getLocalId() { return localId; }
-    public void setLocalId(Integer localId) { this.localId = localId; }
-    
-    public String getTitulo() { return titulo; }
-    public void setTitulo(String titulo) { this.titulo = titulo; }
-    
-    public String getContenido() { return contenido; }
-    public void setContenido(String contenido) { this.contenido = contenido; }
-    
-    public Integer getAutorId() { return autorId; }
-    public void setAutorId(Integer autorId) { this.autorId = autorId; }
-    
-    public String getImagenUrl() { return imagenUrl; }
-    public void setImagenUrl(String imagenUrl) { this.imagenUrl = imagenUrl; }
 }

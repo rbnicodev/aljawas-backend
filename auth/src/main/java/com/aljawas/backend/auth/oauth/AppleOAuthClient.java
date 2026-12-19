@@ -8,7 +8,7 @@ import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
  * REST client para Apple OAuth
  * https://developer.apple.com/documentation/sign_in_with_apple
  */
-@RegisterRestClient
+@RegisterRestClient(configKey = "apple-oauth")
 public interface AppleOAuthClient {
     
     /**
@@ -23,6 +23,7 @@ public interface AppleOAuthClient {
             @FormParam("code") String code,
             @FormParam("client_id") String clientId,
             @FormParam("client_secret") String clientSecret,
+            @FormParam("redirect_uri") String redirectUri,
             @FormParam("grant_type") String grantType  // "authorization_code"
     );
 }

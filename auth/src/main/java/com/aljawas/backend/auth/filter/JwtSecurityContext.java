@@ -23,8 +23,8 @@ public class JwtSecurityContext implements SecurityContext {
     }
     
     @Override
-    public boolean isUserInRole(String role) {
-        return payload.roles != null && payload.roles.contains(role);
+    public boolean isUserInRole(String permission) {
+        return payload.permissions != null && payload.permissions.contains(permission);
     }
     
     @Override
@@ -67,7 +67,19 @@ public class JwtSecurityContext implements SecurityContext {
         public Boolean isGod() {
             return payload.es_god;
         }
+
+        /** El god accede a cualquier local; el resto solo al local de su token. */
+        public boolean puedeAccederA(Integer localId) {
+            return Boolean.TRUE.equals(payload.es_god)
+                || (localId != null && localId.equals(payload.local_id));
+        }
         
+        /** Permiso del token (el god los tiene todos), con el mismo criterio que {@code @Secure}. */
+        public boolean tienePermiso(String permiso) {
+            return Boolean.TRUE.equals(payload.es_god)
+                || (payload.permissions != null && payload.permissions.contains(permiso));
+        }
+
         public JwtPayload getPayload() {
             return payload;
         }

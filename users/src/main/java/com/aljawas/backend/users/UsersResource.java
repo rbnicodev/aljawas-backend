@@ -1,12 +1,25 @@
 package com.aljawas.backend.users;
 
+import org.jboss.resteasy.reactive.ResponseStatus;
+import com.aljawas.backend.shared.error.ApiException;
+import com.aljawas.backend.users.service.UsuarioException;
 import com.aljawas.backend.users.service.UsuarioService;
+import com.aljawas.backend.users.dto.ActualizarUsuarioDto;
+import com.aljawas.backend.users.dto.CrearUsuarioDto;
 import com.aljawas.backend.users.dto.UsuarioResponseDto;
-import com.aljawas.backend.users.dto.ApiResponse;
+import com.aljawas.backend.shared.ApiResponse;
+import com.aljawas.backend.shared.paginacion.Pagina;
+import com.aljawas.backend.shared.paginacion.PeticionPagina;
 import com.aljawas.backend.users.model.Usuario;
+import com.aljawas.backend.auth.annotation.Secure;
+import static com.aljawas.backend.auth.annotation.Permisos.*;
 import com.aljawas.backend.auth.filter.JwtFilter;
+import com.aljawas.backend.auth.filter.JwtSecurityContext;
 import com.aljawas.backend.auth.dto.JwtPayload;
+import com.aljawas.backend.auth.service.TokenContrasenaService;
+import com.aljawas.backend.mail.EmailException;
 import jakarta.inject.Inject;
+import org.jboss.logging.Logger;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -20,132 +33,173 @@ public class UsersResource {
     
     @Inject
     private UsuarioService usuarioService;
+
+    @Inject
+    TokenContrasenaService tokenContrasenaService;
+
+    private static final Logger log = Logger.getLogger(UsersResource.class);
     
     @Context
     private SecurityContext securityContext;
     
     /**
-     * GET /api/users - Listar todos los usuarios (accesible públicamente para dropdown)
-     * Frontend lo usa para llenar el selector de usuarios
+     * GET /api/users - Listar usuarios visibles para el llamante (ver UsuarioService.obtenerVisiblesPara)
      */
     @GET
     @Produces(MediaType.APPLICATION_JSON)
-    public Response listarUsuarios() {
-        try {
-            List<Usuario> usuarios = usuarioService.obtenerTodos();
-            List<UsuarioResponseDto> dtos = usuarios.stream()
-                .map(usuarioService::convertirADto)
-                .collect(Collectors.toList());
-            
-            return Response.ok(ApiResponse.success(dtos, "Usuarios obtenidos exitosamente")).build();
-        } catch (Exception e) {
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                .entity(ApiResponse.error("INTERNAL_ERROR", "Error al obtener usuarios: " + e.getMessage()))
-                .build();
-        }
+    @Secure(permissions = {USERS_LISTAR})
+    public ApiResponse<List<UsuarioResponseDto>> listarUsuarios(@QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize,
+                                                                @QueryParam("bajas") Boolean bajas, @QueryParam("localId") Integer localId) {
+        JwtSecurityContext.JwtPrincipal solicitante = solicitante();
+        boolean god = Boolean.TRUE.equals(solicitante.isGod());
+        List<Usuario> usuarios = usuarioService.obtenerVisiblesPara(
+            solicitante.getUserId(), god ? localId : solicitante.getLocalId(), god, gestionaUsuarios(),
+            !Boolean.TRUE.equals(bajas));
+        // Paginación en memoria: la visibilidad se decide en Java y un local tiene pocos usuarios
+        Pagina<Usuario> pagina = Pagina.de(usuarios, PeticionPagina.de(page, pageSize));
+        return ApiResponse.paginada(new Pagina<>(usuarioService.convertirADtos(pagina.items()), pagina.total(),
+            pagina.page(), pagina.pageSize()), "Usuarios obtenidos exitosamente");
     }
     
     /**
-     * GET /api/users/{id} - Obtener detalles de un usuario específico
-     * Requiere autenticación JWT
+     * GET /api/users/{id} - Obtener detalles de un usuario visible para el llamante.
+     * Si no es visible se responde 404 para no revelar su existencia.
      */
     @GET
     @Path("/{id}")
     @Produces(MediaType.APPLICATION_JSON)
-    public Response obtenerUsuario(@PathParam("id") Integer id) {
-        try {
-            // Validar que el usuario está autenticado
-            if (securityContext.getUserPrincipal() == null) {
-                return Response.status(Response.Status.UNAUTHORIZED)
-                    .entity(ApiResponse.error("UNAUTHORIZED", "No autenticado. Por favor inicia sesión"))
-                    .build();
-            }
-            
-            Usuario usuario = usuarioService.obtenerPorId(id).orElse(null);
-            if (usuario == null || !usuario.getActivo()) {
-                return Response.status(Response.Status.NOT_FOUND)
-                    .entity(ApiResponse.error("NOT_FOUND", "Usuario no encontrado"))
-                    .build();
-            }
-            
-            UsuarioResponseDto dto = usuarioService.convertirADto(usuario);
-            return Response.ok(ApiResponse.success(dto, "Usuario obtenido exitosamente")).build();
-            
-        } catch (Exception e) {
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                .entity(ApiResponse.error("INTERNAL_ERROR", "Error al obtener usuario: " + e.getMessage()))
-                .build();
+    @Secure(permissions = {USERS_LISTAR})
+    public ApiResponse<UsuarioResponseDto> obtenerUsuario(@PathParam("id") Integer id) {
+        JwtSecurityContext.JwtPrincipal solicitante = solicitante();
+        Usuario usuario = usuarioService.obtenerPorId(id).orElse(null);
+        // Un dado de baja solo lo ve quien gestiona usuarios (para consultarlo o readmitirlo)
+        if (usuario == null || (!usuario.getActivo() && !gestionaUsuarios() && !Boolean.TRUE.equals(solicitante.isGod()))
+            || !usuarioService.esVisiblePara(usuario, solicitante.getUserId(), solicitante.getLocalId(),
+                Boolean.TRUE.equals(solicitante.isGod()), gestionaUsuarios())) {
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Usuario no encontrado");
         }
+        
+        UsuarioResponseDto dto = usuarioService.convertirADto(usuario);
+        return ApiResponse.success(dto, "Usuario obtenido exitosamente");
+    }
+
+    private JwtSecurityContext.JwtPrincipal solicitante() {
+        return (JwtSecurityContext.JwtPrincipal) securityContext.getUserPrincipal();
+    }
+
+    private boolean gestionaUsuarios() {
+        return securityContext.isUserInRole(ADMIN_USUARIOS);
     }
     
     /**
-     * GET /api/users/{id}/balance - Obtener saldo/balance del usuario (para módulo PAGOS)
-     * Requiere autenticación JWT + rol TESORERO, ADMINISTRADOR o GOD
+     * POST /api/users - Alta de usuario. Un administrador crea en su local; el god debe indicar localId.
      */
-    @GET
-    @Path("/{id}/balance")
+    @POST
+    @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    public Response obtenerBalance(@PathParam("id") Integer id) {
+    @Secure(permissions = {USERS_CREAR})
+    @ResponseStatus(201)
+    public ApiResponse<UsuarioResponseDto> crearUsuario(CrearUsuarioDto dto) {
+        if (dto == null) {
+            throw new ApiException(Response.Status.BAD_REQUEST, "BODY_REQUERIDO", "Debe enviar los datos del usuario");
+        }
+        Usuario usuario = usuarioService.crearPorAdmin(dto, localDeEscritura(solicitante(), dto.localId()));
         try {
-            // Validar que el usuario está autenticado
-            if (securityContext.getUserPrincipal() == null) {
-                return Response.status(Response.Status.UNAUTHORIZED)
-                    .entity(ApiResponse.error("UNAUTHORIZED", "No autenticado. Por favor inicia sesión"))
-                    .build();
-            }
-            
-            Usuario usuario = usuarioService.obtenerPorId(id).orElse(null);
-            if (usuario == null) {
-                return Response.status(Response.Status.NOT_FOUND)
-                    .entity(ApiResponse.error("NOT_FOUND", "Usuario no encontrado"))
-                    .build();
-            }
-            
-            // TODO: Implementar lógica de balance desde módulo PAGOS
-            // Por ahora retornamos un balance de demostración
-            BalanceDto balanceDto = new BalanceDto(
-                id,
-                0.0,  // balance actual
-                "EUR",
-                java.time.LocalDateTime.now()
-            );
-            
-            return Response.ok(ApiResponse.success(balanceDto, "Balance obtenido exitosamente")).build();
-            
-        } catch (Exception e) {
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                .entity(ApiResponse.error("INTERNAL_ERROR", "Error al obtener balance: " + e.getMessage()))
-                .build();
+            tokenContrasenaService.enviarEnlaceAlta(usuario.getId(), usuario.getNombre(),
+                usuario.getEmail(), usuario.getLocalId());
+        } catch (EmailException e) {
+            log.error("Usuario creado pero no se pudo enviar el email de alta", e);
         }
+        return ApiResponse.success(usuarioService.convertirADto(usuario), "Usuario creado exitosamente");
     }
-    
-    @GET
-    @Path("/health")
-    @Produces(MediaType.APPLICATION_JSON)
-    public String health() {
-        return "{\"status\":\"healthy\"}";
-    }
-    
+
     /**
-     * DTO simple para balance del usuario
+     * PUT /api/users/{id} - Edición parcial de un usuario del local del solicitante (o cualquiera, si es god)
      */
-    public static class BalanceDto {
-        private Integer userId;
-        private Double balance;
-        private String currency;
-        private java.time.LocalDateTime lastUpdated;
-        
-        public BalanceDto(Integer userId, Double balance, String currency, java.time.LocalDateTime lastUpdated) {
-            this.userId = userId;
-            this.balance = balance;
-            this.currency = currency;
-            this.lastUpdated = lastUpdated;
+    @PUT
+    @Path("/{id}")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    @Secure(permissions = {USERS_EDITAR})
+    public ApiResponse<UsuarioResponseDto> actualizarUsuario(@PathParam("id") Integer id, ActualizarUsuarioDto dto) {
+        JwtSecurityContext.JwtPrincipal solicitante = solicitante();
+        verificarAlcance(usuarioService.cargar(id), solicitante);
+        if (dto == null) {
+            throw new ApiException(Response.Status.BAD_REQUEST, "BODY_REQUERIDO", "Debe enviar los datos a modificar");
         }
-        
-        // Getters
-        public Integer getUserId() { return userId; }
-        public Double getBalance() { return balance; }
-        public String getCurrency() { return currency; }
-        public java.time.LocalDateTime getLastUpdated() { return lastUpdated; }
+        if (Boolean.FALSE.equals(dto.activo()) && id.equals(solicitante.getUserId())) {
+            throw new UsuarioException(Response.Status.BAD_REQUEST, "AUTO_DESACTIVACION",
+                "No puedes desactivar tu propio usuario");
+        }
+        Usuario usuario = usuarioService.actualizarPorAdmin(id, dto);
+        return ApiResponse.success(usuarioService.convertirADto(usuario),
+            "Usuario actualizado exitosamente");
+    }
+
+    /**
+     * DELETE /api/users/{id} - Baja lógica (activo = false). Conserva sus movimientos de tesorería.
+     */
+    @DELETE
+    @Path("/{id}")
+    @Produces(MediaType.APPLICATION_JSON)
+    @Secure(permissions = {USERS_ELIMINAR})
+    public ApiResponse<Void> eliminarUsuario(@PathParam("id") Integer id) {
+        JwtSecurityContext.JwtPrincipal solicitante = solicitante();
+        verificarAlcance(usuarioService.cargar(id), solicitante);
+        if (id.equals(solicitante.getUserId())) {
+            throw new UsuarioException(Response.Status.BAD_REQUEST, "AUTO_ELIMINACION",
+                "No puedes eliminar tu propio usuario");
+        }
+        usuarioService.desactivar(id);
+        return ApiResponse.success(null, "Usuario eliminado exitosamente");
+    }
+
+    /**
+     * POST /api/users/{id}/enlace-acceso - Vuelve a enviar el email para que el socio ponga su contraseña
+     * (si no le llegó o caducó el enlace). Vale también para recuperar el acceso.
+     */
+    @POST
+    @Path("/{id}/enlace-acceso")
+    @Secure(permissions = {USERS_CREAR, USERS_EDITAR})
+    public void reenviarEnlace(@PathParam("id") Integer id) {
+        Usuario usuario = usuarioService.cargar(id);
+        verificarAlcance(usuario, solicitante());
+        if (!usuario.getActivo()) {
+            throw new UsuarioException(Response.Status.CONFLICT, "USUARIO_DE_BAJA", "El socio está dado de baja");
+        }
+        try {
+            tokenContrasenaService.enviarEnlaceAlta(usuario.getId(), usuario.getNombre(), usuario.getEmail(),
+                usuario.getLocalId());
+        } catch (EmailException e) {
+            log.error("No se pudo reenviar el enlace de acceso", e);
+            throw new UsuarioException(Response.Status.SERVICE_UNAVAILABLE, "EMAIL_NO_ENVIADO",
+                "No se ha podido enviar el email. Inténtalo más tarde.");
+        }
+    }
+
+    /** Un administrador solo gestiona usuarios de su local; el god indica el localId al crear. */
+    private Integer localDeEscritura(JwtSecurityContext.JwtPrincipal solicitante, Integer localIdSolicitado) {
+        if (Boolean.TRUE.equals(solicitante.isGod())) {
+            if (localIdSolicitado == null) {
+                throw new UsuarioException(Response.Status.BAD_REQUEST, "LOCAL_REQUERIDO",
+                    "El usuario god debe indicar localId");
+            }
+            return localIdSolicitado;
+        }
+        if (localIdSolicitado != null && !localIdSolicitado.equals(solicitante.getLocalId())) {
+            throw new UsuarioException(Response.Status.FORBIDDEN, "LOCAL_NO_PERMITIDO",
+                "Solo puedes gestionar usuarios de tu local");
+        }
+        return solicitante.getLocalId();
+    }
+
+    /** Un usuario de otro local responde como inexistente (404), igual que en GET /{id}. */
+    private void verificarAlcance(Usuario usuario, JwtSecurityContext.JwtPrincipal solicitante) {
+        if (Boolean.TRUE.equals(solicitante.isGod())) {
+            return;
+        }
+        if (solicitante.getLocalId() == null || !solicitante.getLocalId().equals(usuario.getLocalId())) {
+            throw new UsuarioException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Usuario no encontrado");
+        }
     }
 }

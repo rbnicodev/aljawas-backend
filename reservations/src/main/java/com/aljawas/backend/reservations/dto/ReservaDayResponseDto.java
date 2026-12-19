@@ -9,6 +9,8 @@ public class ReservaDayResponseDto {
     
     private Integer id;
     private Integer usuarioId;
+    /** Nombre del socio que reserva */
+    private String usuarioNombre;
     private Integer localId;
     private LocalDate fechaReserva;
     private String descripcion;
@@ -45,6 +47,9 @@ public class ReservaDayResponseDto {
     
     public Integer getUsuarioId() { return usuarioId; }
     public void setUsuarioId(Integer usuarioId) { this.usuarioId = usuarioId; }
+    
+    public String getUsuarioNombre() { return usuarioNombre; }
+    public void setUsuarioNombre(String usuarioNombre) { this.usuarioNombre = usuarioNombre; }
     
     public Integer getLocalId() { return localId; }
     public void setLocalId(Integer localId) { this.localId = localId; }

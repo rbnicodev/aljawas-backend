@@ -2,6 +2,9 @@ package com.aljawas.backend.news.model;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import org.hibernate.annotations.BatchSize;
 
 @Entity
 @Table(name = "noticias")
@@ -17,18 +20,35 @@ public class Noticia {
     @Column(name = "titulo", nullable = false)
     private String titulo;
     
+    @Column(name = "subtitulo", length = 255)
+    private String subtitulo;
+
     @Column(name = "contenido", nullable = false, columnDefinition = "TEXT")
     private String contenido;
+
+    @Column(name = "pie", columnDefinition = "TEXT")
+    private String pie;
     
     @Column(name = "autor_id", nullable = false)
     private Integer autorId;
     
-    @Column(name = "imagen_url")
+    @Column(name = "imagen_url", length = 500)
     private String imagenUrl;
     
+    /** Adjuntos (ámbito TABLON) en orden; el primero es la portada. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "noticia_imagenes", joinColumns = @JoinColumn(name = "noticia_id"))
+    @OrderColumn(name = "orden")
+    @Column(name = "adjunto_id")
+    @BatchSize(size = 50)
+    private List<Integer> imagenes = new ArrayList<>();
+
     @Column(name = "publicada", nullable = false)
     private Boolean publicada = false;
     
+    @Column(name = "fijada", nullable = false)
+    private Boolean fijada = false;
+
     @Column(name = "fecha_publicacion")
     private LocalDateTime fechaPublicacion;
     
@@ -85,6 +105,22 @@ public class Noticia {
         this.titulo = titulo;
     }
     
+    public String getSubtitulo() {
+        return subtitulo;
+    }
+
+    public void setSubtitulo(String subtitulo) {
+        this.subtitulo = subtitulo;
+    }
+
+    public String getPie() {
+        return pie;
+    }
+
+    public void setPie(String pie) {
+        this.pie = pie;
+    }
+
     public String getContenido() {
         return contenido;
     }
@@ -117,9 +153,19 @@ public class Noticia {
         this.publicada = publicada;
         if (publicada && this.fechaPublicacion == null) {
             this.fechaPublicacion = LocalDateTime.now();
+        } else if (!publicada) {
+            this.fechaPublicacion = null;
         }
     }
     
+    public Boolean getFijada() {
+        return fijada;
+    }
+
+    public void setFijada(Boolean fijada) {
+        this.fijada = fijada;
+    }
+
     public LocalDateTime getFechaPublicacion() {
         return fechaPublicacion;
     }
@@ -152,5 +198,11 @@ public class Noticia {
                 ", titulo='" + titulo + '\'' +
                 ", publicada=" + publicada +
                 '}';
+    }
+
+    public List<Integer> getImagenes() { return imagenes; }
+    public void setImagenes(List<Integer> imagenes) {
+        this.imagenes.clear();
+        this.imagenes.addAll(imagenes);
     }
 }
