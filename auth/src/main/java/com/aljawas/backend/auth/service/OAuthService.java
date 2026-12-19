@@ -170,6 +170,28 @@ public class OAuthService {
         return redirectBaseUrl + "/login/callback/" + proveedor;
     }
 
+    /**
+     * Proveedores con credenciales configuradas, en orden fijo. El frontend solo muestra estos botones.
+     */
+    public java.util.List<String> proveedoresConfigurados() {
+        java.util.List<String> lista = new java.util.ArrayList<>();
+        if (configurado(googleClientId, googleClientSecret)) {
+            lista.add("google");
+        }
+        if (configurado(appleClientId, appleClientSecret)) {
+            lista.add("apple");
+        }
+        if (configurado(facebookClientId, facebookClientSecret)) {
+            lista.add("facebook");
+        }
+        return lista;
+    }
+
+    private static boolean configurado(String clientId, String secreto) {
+        return clientId != null && !clientId.isBlank() && !"not-configured".equals(clientId)
+            && secreto != null && !secreto.isBlank() && !"not-configured".equals(secreto);
+    }
+
     public String generarUrlLoginGoogle(String state) {
         return "https://accounts.google.com/o/oauth2/v2/auth?client_id=" + codificar(googleClientId)
             + "&redirect_uri=" + codificar(redirectUri("google"))

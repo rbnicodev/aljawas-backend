@@ -4,7 +4,7 @@ Todo gratis y siempre encendido:
 
 | Pieza | Dónde | Coste |
 |---|---|---|
-| Frontend (`reserva-app`) | Firebase Hosting, sitio `aljawas-app` del proyecto `aljawas-a3504` | Gratis (plan Spark) |
+| Frontend (`reserva-app`) | Firebase Hosting, proyecto propio `aljawas-app` | Gratis (plan Spark) |
 | Backend + Postgres + fotos | Máquina virtual Oracle Cloud Always Free (Ampere, 2 OCPU, 12 GB) con Docker Compose | Gratis |
 | HTTPS de la API | Caddy (certificado de Let's Encrypt automático) | Gratis |
 | Dominio de la API | Subdominio de DuckDNS, p. ej. `aljawas-api.duckdns.org` | Gratis |
@@ -17,9 +17,9 @@ Móvil ──► https://aljawas-app.web.app          (Firebase: la app nueva)
       └─► https://aljawas-api.duckdns.org/api  (Oracle: Caddy ─► backend ─► Postgres, fotos en disco)
 ```
 
-**La app antigua no se toca.** Sigue en el sitio principal del proyecto (`aljawas-a3504.web.app`) mientras los
-socios se van registrando en la nueva. La nueva se publica en un sitio aparte del mismo proyecto. Firebase permite
-varios sitios gratis por proyecto. Cuando ya nadie use la antigua, se puede redirigir a la nueva.
+**La app antigua no se toca.** Sigue en su proyecto de Firebase (`aljawas-a3504.web.app`) mientras los socios se van
+registrando en la nueva. La nueva tiene su propio proyecto (`aljawas-app`), así que su despliegue no tiene permisos
+sobre la antigua. Cuando ya nadie use la antigua, se puede redirigir a la nueva.
 
 Los archivos del servidor están en [`deploy/`](../deploy): `docker-compose.yml`, `Caddyfile`, `.env.example` y los
 scripts `inicializar.sh`, `actualizar.sh`, `copia-seguridad.sh`, `restaurar.sh` y `esperar-backend.sh`.
@@ -69,15 +69,16 @@ scripts `inicializar.sh`, `actualizar.sh`, `copia-seguridad.sh`, `restaurar.sh` 
 Sin correo la app funciona, pero no se envían los enlaces de acceso de los socios nuevos ni los de «¿Has olvidado la
 contraseña?».
 
-## 5. Sitio de Firebase para la app nueva
+## 5. Proyecto de Firebase para la app nueva
 
-1. Abre la consola de Firebase → proyecto `aljawas-a3504` → Hosting.
-2. Pulsa «Añadir otro sitio» con el identificador `aljawas-app`, que será `https://aljawas-app.web.app`.
-3. Si ese nombre está cogido, elige otro y cámbialo en dos sitios:
-   - `reserva-app/.firebaserc` (destino `nueva`);
+1. En la consola de Firebase, crea el proyecto `aljawas-app` (Analytics no hace falta). Su web es
+   `https://aljawas-app.web.app`. Si el ID del proyecto sale distinto, cámbialo en dos sitios:
+   - `reserva-app/.firebaserc` y `projectId` en `reserva-app/.github/workflows/cd.yml`;
    - las URLs del `.env` del servidor.
-
-El CD publica siempre en ese destino (`target: nueva`), nunca en el sitio de la app antigua.
+2. Desde `reserva-app`, ejecuta `npx firebase-tools login` y después `npx firebase-tools init hosting:github`, con el
+   repo `rbnicodev/reserva-app`. Crea la cuenta de servicio y la guarda en GitHub como
+   `FIREBASE_SERVICE_ACCOUNT_ALJAWAS_APP`. A las preguntas de crear workflows de build y despliegue, responde **No**:
+   ya existen.
 
 ## 6. Primera publicación de las imágenes
 
@@ -147,7 +148,7 @@ Cada release de Git Flow (merge a `master`) se despliega sola:
   `actualizar.sh` hace antes una copia de la base de datos. Si la versión nueva no arranca sana en 3 minutos, vuelve a
   la anterior (salvo migraciones de base de datos, que no se deshacen).
 - **Frontend** (`reserva-app/.github/workflows/cd.yml`): en cada push a `master`, compila con `VITE_API_URL` y publica
-  en el sitio nuevo de Firebase Hosting.
+  en el proyecto `aljawas-app` de Firebase Hosting.
 
 Configuración en GitHub (Settings → Environments → crea `produccion` en cada repo):
 
@@ -158,17 +159,33 @@ Configuración en GitHub (Settings → Environments → crea `produccion` en cad
 | backend | secret | `DEPLOY_SSH_KEY` | Clave privada **solo para despliegues** (ver abajo) |
 | backend | secret | `DEPLOY_KNOWN_HOSTS` | Salida de `ssh-keyscan IP` |
 | frontend | variable | `API_URL` | `https://aljawas-api.duckdns.org` |
-| frontend | secret | `FIREBASE_SERVICE_ACCOUNT` | JSON de una cuenta de servicio con rol «Firebase Hosting Admin» |
+| frontend | secret | `FIREBASE_SERVICE_ACCOUNT_ALJAWAS_APP` | Lo crea `firebase init hosting:github` (sección 5) |
 
 - **Clave de despliegue**: genérala con `ssh-keygen -t ed25519 -f despliegue -N ''`. Añade `despliegue.pub` a
   `~/.ssh/authorized_keys` de la máquina y pega el contenido de `despliegue` en el secret.
-- **Cuenta de servicio de Firebase**: consola de Google Cloud → IAM → Cuentas de servicio → crear, con el rol
-  «Firebase Hosting Admin» → Claves → JSON. También vale `firebase init hosting:github`, que la crea y sube el secret
-  sola.
 
 Mientras falten estos valores, los workflows publican lo que pueden y avisan, sin fallar.
 
-## 10. Mantenimiento
+## 10. Provisional: en un PC de casa con Tailscale Funnel
+
+Mientras no haya máquina en Oracle, el backend puede funcionar en cualquier PC con Docker que esté siempre encendido.
+**Tailscale Funnel** (gratis) le da una dirección HTTPS fija, `https://<pc>.<tailnet>.ts.net`, sin abrir puertos en el
+router.
+
+1. Instala Tailscale: `curl -fsSL https://tailscale.com/install.sh | sh` y `sudo tailscale up --operator=$USER`.
+2. Si el operador da DNS en el rango `100.64.0.0/10` y el PC se queda sin internet, ejecuta
+   `tailscale set --accept-dns=false --netfilter-mode=off`. Pasa con algunos operadores españoles.
+3. En `deploy/.env` pon:
+   - `DOMINIO_API=http://:80`;
+   - `COMPOSE_FILE=docker-compose.yml:docker-compose.tailscale.yml`;
+   - las URLs del frontend.
+4. Ejecuta `./inicializar.sh ...`. Sin correo configurado, deja una contraseña temporal en `contrasena-inicial.txt`.
+5. Publica la API con `tailscale funnel --bg 8088`. La primera vez da un enlace para activar Funnel en la cuenta.
+6. En GitHub, variable `API_URL` del frontend = `https://<pc>.<tailnet>.ts.net`.
+
+Para pasar después a Oracle: `copia-seguridad.sh` aquí, `restaurar.sh` allí, y cambiar `API_URL`.
+
+## 11. Mantenimiento
 
 - **Ver registros**: `docker compose logs -f backend` (desde `deploy/`).
 - **Desplegar a mano una versión**: `deploy/actualizar.sh <commit>`; la última, `deploy/actualizar.sh latest`.

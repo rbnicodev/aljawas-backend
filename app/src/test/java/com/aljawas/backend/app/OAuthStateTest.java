@@ -12,6 +12,15 @@ import static org.hamcrest.Matchers.notNullValue;
 class OAuthStateTest {
 
     @Test
+    void soloSeOfrecenLosProveedoresConCredenciales() {
+        // Facebook y Apple no tienen credenciales en los tests (Google puede tenerlas en un .env local)
+        given().when().get("/api/auth/oauth/proveedores")
+            .then().statusCode(200)
+            .body("data", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("facebook")))
+            .body("data", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("apple")));
+    }
+
+    @Test
     void elLoginExigeDispositivo() {
         given().when().get("/api/auth/oauth/google/login").then().statusCode(400);
     }
