@@ -60,6 +60,12 @@ else
     echo "✅ Base de datos ya está corriendo"
 fi
 
+# BBDD de los tests de integración (app), separada de la de desarrollo
+if ! $DOCKER_COMPOSE exec -T aljawas-db psql -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname='aljawas_test'" | grep -q 1; then
+    echo "🧪 Creando la base de datos de tests aljawas_test..."
+    $DOCKER_COMPOSE exec -T aljawas-db psql -U postgres -c "CREATE DATABASE aljawas_test" > /dev/null
+fi
+
 echo ""
 
 # 4. Verificar que el proyecto está en la ubicación correcta
