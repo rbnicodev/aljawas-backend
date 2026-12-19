@@ -8,6 +8,7 @@ import com.aljawas.backend.auth.dto.RecuperarContrasenaRequest;
 import com.aljawas.backend.auth.dto.RefreshTokenRequest;
 import com.aljawas.backend.auth.dto.RestablecerContrasenaRequest;
 import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
+import com.aljawas.backend.auth.security.EstadosOAuth;
 import com.aljawas.backend.auth.security.LimitadorPeticiones;
 import com.aljawas.backend.auth.service.DatosUsuarioService;
 import com.aljawas.backend.auth.service.DatosUsuarioService.DatosUsuario;
@@ -35,7 +36,6 @@ import com.aljawas.backend.auth.annotation.Secure;
 import static com.aljawas.backend.auth.annotation.Permisos.*;
 
 import java.util.Set;
-import java.util.UUID;
 import java.time.LocalDateTime;
 
 @Path("/api/auth")
@@ -64,19 +64,24 @@ public class AuthResource {
     @Inject
     LimitadorPeticiones limitador;
 
+    @Inject
+    EstadosOAuth estadosOAuth;
+
     private static final Logger log = Logger.getLogger(AuthResource.class);
     
     /**
      * GET /api/auth/oauth/google/login
-     * Retorna la URL de login de Google para redirigir al usuario
+     * Retorna la URL de login de Google y el state, ligado al dispositivo_id (query, obligatorio).
+     * El frontend debe devolver ese state y el mismo dispositivo_id en el callback.
      */
     @GET
     @Path("/oauth/google/login")
-    public Response loginGoogle() {
-        String state = UUID.randomUUID().toString();
-        String loginUrl = oauthService.generarUrlLoginGoogle(state);
-        
-        return Response.ok(new LoginUrlResponse(loginUrl, state)).build();
+    public Response loginGoogle(@QueryParam("dispositivo_id") String dispositivoId) {
+        if (dispositivoId == null || dispositivoId.isBlank()) {
+            return dispositivoRequerido();
+        }
+        String state = estadosOAuth.emitir("google", dispositivoId);
+        return Response.ok(new LoginUrlResponse(oauthService.generarUrlLoginGoogle(state), state)).build();
     }
     
     /**
@@ -84,11 +89,12 @@ public class AuthResource {
      */
     @GET
     @Path("/oauth/facebook/login")
-    public Response loginFacebook() {
-        String state = UUID.randomUUID().toString();
-        String loginUrl = oauthService.generarUrlLoginFacebook(state);
-        
-        return Response.ok(new LoginUrlResponse(loginUrl, state)).build();
+    public Response loginFacebook(@QueryParam("dispositivo_id") String dispositivoId) {
+        if (dispositivoId == null || dispositivoId.isBlank()) {
+            return dispositivoRequerido();
+        }
+        String state = estadosOAuth.emitir("facebook", dispositivoId);
+        return Response.ok(new LoginUrlResponse(oauthService.generarUrlLoginFacebook(state), state)).build();
     }
     
     /**
@@ -96,11 +102,12 @@ public class AuthResource {
      */
     @GET
     @Path("/oauth/apple/login")
-    public Response loginApple() {
-        String state = UUID.randomUUID().toString();
-        String loginUrl = oauthService.generarUrlLoginApple(state);
-        
-        return Response.ok(new LoginUrlResponse(loginUrl, state)).build();
+    public Response loginApple(@QueryParam("dispositivo_id") String dispositivoId) {
+        if (dispositivoId == null || dispositivoId.isBlank()) {
+            return dispositivoRequerido();
+        }
+        String state = estadosOAuth.emitir("apple", dispositivoId);
+        return Response.ok(new LoginUrlResponse(oauthService.generarUrlLoginApple(state), state)).build();
     }
     
     /**
@@ -112,6 +119,10 @@ public class AuthResource {
     public Response callbackGoogle(OAuthCallbackRequest request,
                                    @Context HttpHeaders headers,
                                    @Context HttpServerRequest httpRequest) {
+        Response stateInvalido = validarState(request, "google");
+        if (stateInvalido != null) {
+            return stateInvalido;
+        }
         try {
             String userAgent = headers.getHeaderString("User-Agent");
             String ipAddress = ipCliente(httpRequest);
@@ -139,6 +150,10 @@ public class AuthResource {
     public Response callbackFacebook(OAuthCallbackRequest request,
                                      @Context HttpHeaders headers,
                                      @Context HttpServerRequest httpRequest) {
+        Response stateInvalido = validarState(request, "facebook");
+        if (stateInvalido != null) {
+            return stateInvalido;
+        }
         try {
             String userAgent = headers.getHeaderString("User-Agent");
             String ipAddress = ipCliente(httpRequest);
@@ -166,6 +181,10 @@ public class AuthResource {
     public Response callbackApple(OAuthCallbackRequest request,
                                   @Context HttpHeaders headers,
                                   @Context HttpServerRequest httpRequest) {
+        Response stateInvalido = validarState(request, "apple");
+        if (stateInvalido != null) {
+            return stateInvalido;
+        }
         try {
             String userAgent = headers.getHeaderString("User-Agent");
             String ipAddress = ipCliente(httpRequest);
@@ -367,6 +386,31 @@ public class AuthResource {
             return "unknown";
         }
         return httpRequest.remoteAddress().hostAddress();
+    }
+
+    private static Response dispositivoRequerido() {
+        return Response.status(Response.Status.BAD_REQUEST)
+                .entity(new ErrorResponse("dispositivo_id requerido"))
+                .build();
+    }
+
+    /**
+     * Comprueba que el callback trae el state que emitimos para ese proveedor y dispositivo (protección CSRF).
+     * Devuelve la respuesta de error, o null si es válido.
+     */
+    private Response validarState(OAuthCallbackRequest request, String proveedor) {
+        if (request == null || request.code == null || request.dispositivoId == null) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(new ErrorResponse("code, state y dispositivo_id requeridos"))
+                    .build();
+        }
+        if (!estadosOAuth.consumir(request.state, proveedor, request.dispositivoId)) {
+            log.warnf("Callback OAuth de %s con state inválido o caducado", proveedor);
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(new ErrorResponse("El inicio de sesión ha caducado o no es válido. Vuelve a intentarlo"))
+                    .build();
+        }
+        return null;
     }
 
     /** 429 con Retry-After si se ha superado el límite de peticiones; null si se permite. */

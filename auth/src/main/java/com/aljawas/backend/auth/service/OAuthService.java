@@ -48,6 +48,9 @@ public class OAuthService {
     
     @RestClient
     GoogleOAuthClient googleOAuthClient;
+
+    @RestClient
+    GoogleUserInfoClient googleUserInfoClient;
     
     @RestClient
     FacebookOAuthClient facebookOAuthClient;
@@ -109,7 +112,7 @@ public class OAuthService {
             log.debug("Successfully obtained Google access token");
             
             // 2. Obtener información del usuario
-            GoogleUserInfo userInfo = googleOAuthClient.getUserInfo(
+            GoogleUserInfo userInfo = googleUserInfoClient.getUserInfo(
                     "Bearer " + tokenResponse.accessToken
             );
             

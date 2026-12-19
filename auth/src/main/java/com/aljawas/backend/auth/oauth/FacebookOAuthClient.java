@@ -7,12 +7,12 @@ import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 /**
  * REST client para Facebook Graph API
  */
-@RegisterRestClient
+@RegisterRestClient(configKey = "facebook-oauth")
 public interface FacebookOAuthClient {
     
     /**
      * Intercambiar código de autorización por access token
-     * POST https://graph.instagram.com/oauth/access_token
+     * POST https://graph.facebook.com/v18.0/oauth/access_token
      */
     @POST
     @Path("/oauth/access_token")
@@ -27,7 +27,7 @@ public interface FacebookOAuthClient {
     
     /**
      * Obtener información del usuario
-     * GET https://graph.instagram.com/me?fields=id,name,email,picture
+     * GET https://graph.facebook.com/v18.0/me?fields=id,name,email,picture
      */
     @GET
     @Path("/me")

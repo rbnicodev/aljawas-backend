@@ -5,10 +5,10 @@ import jakarta.ws.rs.core.MediaType;
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 
 /**
- * REST client para Google OAuth API
- * Usar con @RegisterRestClient
+ * REST client del endpoint de tokens de Google (https://oauth2.googleapis.com).
+ * Los datos del usuario están en otro host: {@link GoogleUserInfoClient}.
  */
-@RegisterRestClient
+@RegisterRestClient(configKey = "google-oauth")
 public interface GoogleOAuthClient {
     
     /**
@@ -25,16 +25,5 @@ public interface GoogleOAuthClient {
             @FormParam("client_secret") String clientSecret,
             @FormParam("redirect_uri") String redirectUri,
             @FormParam("grant_type") String grantType  // "authorization_code"
-    );
-    
-    /**
-     * Obtener información del usuario
-     * GET https://www.googleapis.com/oauth2/v2/userinfo
-     */
-    @GET
-    @Path("/userinfo")
-    @Produces(MediaType.APPLICATION_JSON)
-    GoogleUserInfo getUserInfo(
-            @HeaderParam("Authorization") String authorization  // "Bearer {access_token}"
     );
 }
