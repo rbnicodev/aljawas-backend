@@ -23,6 +23,15 @@ public class LocalResponseDto {
     private LocalDateTime creadoEn;
     private LocalDateTime actualizadoEn;
 
+    private String nif;
+    private String numeroRegistro;
+    private java.time.LocalDate fechaConstitucion;
+    public String getNif() { return nif; }
+    public void setNif(String nif) { this.nif = nif; }
+    public String getNumeroRegistro() { return numeroRegistro; }
+    public void setNumeroRegistro(String numeroRegistro) { this.numeroRegistro = numeroRegistro; }
+    public java.time.LocalDate getFechaConstitucion() { return fechaConstitucion; }
+    public void setFechaConstitucion(java.time.LocalDate fechaConstitucion) { this.fechaConstitucion = fechaConstitucion; }
     public Integer getId() { return id; }
     public void setId(Integer id) { this.id = id; }
     public String getCodigo() { return codigo; }

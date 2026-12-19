@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-19 · 197 tests en verde (`mvn clean install`)
+**Última revisión**: 2026-12-19 · 200 tests en verde (`mvn clean install`)
 
 ---
 
@@ -55,6 +55,19 @@ El frontend actual (`reserva-app`) es un prototipo sin backend; se rehará sobre
 
 ### Locales (solo god)
 - `GET/POST /api/locales`, `GET/PUT/DELETE /api/locales/{id}`. Al crear un local se siembran sus parámetros desde `ParametrosPorDefecto`.
+
+### 0. Ajustes del local (2026-12-19)
+- [x] `GET/PUT /api/locales/mio` (`admin.parametros`): el administrador edita los datos de su asociación: nombre,
+  descripción, domicilio, contacto y, desde V37, `nif`, `numeroRegistro` y `fechaConstitucion`. No toca zona horaria,
+  idioma ni moneda (eso sigue siendo del god en `PUT /api/locales/{id}`). Errores: `EMAIL_INVALIDO`, `FECHA_INVALIDA`.
+- [x] Perfiles editables (`admin.perfiles`): `POST /api/perfiles`, `PUT /api/perfiles/{id}`, `DELETE /api/perfiles/{id}`
+  con `{nombre, descripcion, funciones}`. Las funciones son los roles del local (`usuario`, `tesorero`, `noticias`,
+  `cuartelero`, `administrador`); `usuario` se añade siempre y `administrador` va sola porque ya lo incluye todo.
+  `PerfilDto` trae `funciones`, `usuarios` (socios activos) y `esSistema`. Los perfiles por defecto no se borran
+  (`PERFIL_DE_SISTEMA`), ni los que tienen socios (`PERFIL_EN_USO`); nadie se quita la administración a su propio
+  perfil (`AUTO_BLOQUEO`). Otros: `PERFIL_DUPLICADO`, `FUNCION_INVALIDA`, `FUNCIONES_REQUERIDAS`.
+  Los cambios de permisos llegan a los socios al renovar el token.
+- Normas del local: siguen en `/api/parametros/{clave}` (el frontend las presenta con textos propios).
 
 ### 1. Módulo USUARIOS (socios)
 Libro de socios (V36, decidido 2026-12-19: todo socio tiene email y cuenta en la app). `nombre` es el nombre y
@@ -230,6 +243,6 @@ Módulo `mail` (`EmailService` sobre `quarkus-mailer`, SMTP configurable con `AL
 - 401 sin autenticar, 403 sin permiso, 404 si el recurso no existe **o es de otro local**.
 - **Permisos**: un permiso nuevo se crea en una migración y se concede por nombre de rol (`WHERE r.nombre IN (...)`), así llega al rol global y a sus copias en cada local.
 - Parámetros configurables por local en la tabla `parametros`; los nuevos se añaden a `ParametrosPorDefecto` y su tooltip a `parametros.properties`.
-- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V36).
+- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V37).
 - Tests: los módulos usan H2 en memoria; `app` usa la BBDD PostgreSQL `aljawas_test` (ver README).
 - Git Flow (ver `AGENTS.md`).
