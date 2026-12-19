@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-19 · 159 tests en verde (`mvn clean install`)
+**Última revisión**: 2026-12-19 · 162 tests en verde (`mvn clean install`)
 
 ---
 
@@ -28,7 +28,7 @@ El frontend actual (`reserva-app`) es un prototipo sin backend; se rehará sobre
 - [x] **Paginación** con `?page=` (desde 1) y `?pageSize=` (20 por defecto, máx. 100; fuera de rango → 400 `PAGINACION_INVALIDA`). La respuesta añade `pagination: { total, page, pageSize, hasMore }`. En BBDD (`ConsultaPaginada`): noticias, reservas de días, cobros y facturas. En memoria (`Pagina.de`): usuarios. `GET /api/news` ya no carga las noticias de todos los locales para filtrarlas en Java.
 - [ ] Paginación en mesas (reservas de un turno, mis reservas) si llegan a crecer.
 - [ ] **OpenAPI como contrato**: documentar DTOs y códigos de error con anotaciones (`quarkus-smallrye-openapi` ya está en `app`) para que el frontend genere su cliente desde `/openapi.json`. Sustituye al `docs/API_CONTRACTS.md` que nunca llegó a existir.
-- [ ] **Gestión de perfiles**: solo existe `GET /api/perfiles`. Decidir si los perfiles (y sus permisos) son fijos o editables por el administrador del local y, si lo son, añadir su CRUD.
+- [x] **Perfiles fijos por local** (decidido 2026-12-19): Usuario Estándar, Tesorero, Redactor de Noticias, Chef / Gestor de Menús y Administrador Local (`PerfilesInicializador.PERFILES`). Se crean al dar de alta el local, con sus roles copiados de los globales; V28 los sembró en los locales que no tenían (antes solo LOCAL_DEMO: en un local nuevo no se podía dar de alta usuarios). `GET /api/perfiles` incluye los `permisos` de cada perfil. Si un local necesita perfiles propios, se añadiría su CRUD (el modelo ya es por local).
 
 ### P3 - Calidad e infraestructura
 - [ ] **CI** con GitHub Actions: `mvn verify` con un servicio PostgreSQL para la BBDD `aljawas_test`.
@@ -211,7 +211,8 @@ Módulo `mail` (`EmailService` sobre `quarkus-mailer`, SMTP configurable con `AL
 - **Errores**: `{ "success": false, "error": "CODIGO", "message": "..." }`. El código es estable, en español y en mayúsculas (`NO_ENCONTRADO`, `FUERA_DE_PLAZO`, `PLATO_EN_USO`...); el frontend decide por `error`, no por `message`. Para un error de negocio, lanzar la excepción del módulo (extiende `ApiException`).
 - **Listados paginados**: `?page=&pageSize=` y `pagination: { total, page, pageSize, hasMore }` junto a `data`. Ordenar siempre con un desempate único (id).
 - 401 sin autenticar, 403 sin permiso, 404 si el recurso no existe **o es de otro local**.
+- **Permisos**: un permiso nuevo se crea en una migración y se concede por nombre de rol (`WHERE r.nombre IN (...)`), así llega al rol global y a sus copias en cada local.
 - Parámetros configurables por local en la tabla `parametros`; los nuevos se añaden a `ParametrosPorDefecto` y su tooltip a `parametros.properties`.
-- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V27).
+- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V28).
 - Tests: los módulos usan H2 en memoria; `app` usa la BBDD PostgreSQL `aljawas_test` (ver README).
 - Git Flow (ver `AGENTS.md`).

@@ -1,4 +1,7 @@
 package com.aljawas.backend.users.dto;
 
-public record PerfilDto(Integer id, String nombre, String descripcion) {
+import java.util.List;
+
+/** Perfil del local con los códigos de permiso que concede (ordenados). */
+public record PerfilDto(Integer id, String nombre, String descripcion, List<String> permisos) {
 }
