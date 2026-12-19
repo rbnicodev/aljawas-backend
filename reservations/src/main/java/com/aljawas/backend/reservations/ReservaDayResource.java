@@ -5,6 +5,8 @@ import com.aljawas.backend.reservations.dto.ReservaDayResponseDto;
 import com.aljawas.backend.reservations.dto.CreateReservaDayDto;
 import com.aljawas.backend.reservations.model.ReservaDay;
 import com.aljawas.backend.shared.ApiResponse;
+import com.aljawas.backend.shared.paginacion.Pagina;
+import com.aljawas.backend.shared.paginacion.PeticionPagina;
 import com.aljawas.backend.auth.annotation.Secure;
 import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
 import static com.aljawas.backend.auth.annotation.Permisos.*;
@@ -15,6 +17,7 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.SecurityContext;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -33,16 +36,9 @@ public class ReservaDayResource {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {RESERVATIONS_LISTAR})
-    public Response listarReservas() {
-        JwtPrincipal p = principal();
-        List<ReservaDay> reservas = Boolean.TRUE.equals(p.isGod())
-            ? reservaDayService.obtenerTodas()
-            : reservaDayService.obtenerPorLocal(p.getLocalId());
-        List<ReservaDayResponseDto> dtos = reservas.stream()
-            .map(reservaDayService::convertirADto)
-            .collect(Collectors.toList());
-        
-        return Response.ok(ApiResponse.success(dtos, "Reservas obtenidas exitosamente")).build();
+    public Response listarReservas(@QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
+        return paginada(reservaDayService.pagina(localDelToken(), null, null, PeticionPagina.de(page, pageSize)),
+            "Reservas obtenidas exitosamente");
     }
     
     /**
@@ -71,13 +67,10 @@ public class ReservaDayResource {
     @Path("/usuario/{usuarioId}")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {RESERVATIONS_LISTAR})
-    public Response obtenerReservasUsuario(@PathParam("usuarioId") Integer usuarioId) {
-        List<ReservaDay> reservas = delLocalDelToken(reservaDayService.obtenerPorUsuario(usuarioId));
-        List<ReservaDayResponseDto> dtos = reservas.stream()
-            .map(reservaDayService::convertirADto)
-            .collect(Collectors.toList());
-        
-        return Response.ok(ApiResponse.success(dtos, "Reservas del usuario obtenidas exitosamente")).build();
+    public Response obtenerReservasUsuario(@PathParam("usuarioId") Integer usuarioId,
+                                           @QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
+        return paginada(reservaDayService.pagina(localDelToken(), usuarioId, null, PeticionPagina.de(page, pageSize)),
+            "Reservas del usuario obtenidas exitosamente");
     }
     
     /**
@@ -87,18 +80,15 @@ public class ReservaDayResource {
     @Path("/local/{localId}")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {RESERVATIONS_LISTAR})
-    public Response obtenerReservasLocal(@PathParam("localId") Integer localId) {
+    public Response obtenerReservasLocal(@PathParam("localId") Integer localId,
+                                         @QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
         if (!principal().puedeAccederA(localId)) {
             return Response.status(Response.Status.NOT_FOUND)
                 .entity(ApiResponse.error("NO_ENCONTRADO", "Local no encontrado"))
                 .build();
         }
-        List<ReservaDay> reservas = reservaDayService.obtenerPorLocal(localId);
-        List<ReservaDayResponseDto> dtos = reservas.stream()
-            .map(reservaDayService::convertirADto)
-            .collect(Collectors.toList());
-        
-        return Response.ok(ApiResponse.success(dtos, "Reservas del local obtenidas exitosamente")).build();
+        return paginada(reservaDayService.pagina(localId, null, null, PeticionPagina.de(page, pageSize)),
+            "Reservas del local obtenidas exitosamente");
     }
     
     /**
@@ -108,20 +98,18 @@ public class ReservaDayResource {
     @Path("/fecha/{fecha}")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {RESERVATIONS_LISTAR})
-    public Response obtenerReservasPorFecha(@PathParam("fecha") String fecha) {
+    public Response obtenerReservasPorFecha(@PathParam("fecha") String fecha,
+                                            @QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
+        LocalDate fechaReserva;
         try {
-            LocalDate fechaReserva = LocalDate.parse(fecha);
-            List<ReservaDay> reservas = delLocalDelToken(reservaDayService.obtenerPorFecha(fechaReserva));
-            List<ReservaDayResponseDto> dtos = reservas.stream()
-                .map(reservaDayService::convertirADto)
-                .collect(Collectors.toList());
-            
-            return Response.ok(ApiResponse.success(dtos, "Reservas para la fecha obtenidas exitosamente")).build();
-        } catch (Exception e) {
+            fechaReserva = LocalDate.parse(fecha);
+        } catch (DateTimeParseException e) {
             return Response.status(Response.Status.BAD_REQUEST)
                 .entity(ApiResponse.error("FECHA_INVALIDA", "Formato de fecha inválido. Usa YYYY-MM-DD"))
                 .build();
         }
+        return paginada(reservaDayService.pagina(localDelToken(), null, fechaReserva, PeticionPagina.de(page, pageSize)),
+            "Reservas para la fecha obtenidas exitosamente");
     }
     
     /**
@@ -224,11 +212,14 @@ public class ReservaDayResource {
         return (JwtPrincipal) securityContext.getUserPrincipal();
     }
 
-    private List<ReservaDay> delLocalDelToken(List<ReservaDay> reservas) {
+    /** Local al que se limita el listado: el del token, o ninguno (null) para el god. */
+    private Integer localDelToken() {
         JwtPrincipal p = principal();
-        return reservas.stream()
-            .filter(r -> p.puedeAccederA(r.getLocalId()))
-            .collect(Collectors.toList());
+        return Boolean.TRUE.equals(p.isGod()) ? null : p.getLocalId();
+    }
+
+    private Response paginada(Pagina<ReservaDay> pagina, String mensaje) {
+        return Response.ok(ApiResponse.paginada(pagina.map(reservaDayService::convertirADto), mensaje)).build();
     }
 
     private boolean reservaDeLocalDelToken(Integer id) {

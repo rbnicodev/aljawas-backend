@@ -5,6 +5,8 @@ import com.aljawas.backend.news.dto.NoticiaResponseDto;
 import com.aljawas.backend.news.dto.CreateNoticiaDto;
 import com.aljawas.backend.news.model.Noticia;
 import com.aljawas.backend.shared.ApiResponse;
+import com.aljawas.backend.shared.paginacion.Pagina;
+import com.aljawas.backend.shared.paginacion.PeticionPagina;
 import com.aljawas.backend.auth.annotation.Secure;
 import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
 import static com.aljawas.backend.auth.annotation.Permisos.*;
@@ -32,15 +34,12 @@ public class NewsResource {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {NEWS_LISTAR})
-    public Response listarNoticias() {
-        List<Noticia> noticias = noticiaService.obtenerTodas();
+    public Response listarNoticias(@QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
         JwtPrincipal p = principal();
-        List<NoticiaResponseDto> dtos = noticias.stream()
-            .filter(n -> n.getPublicada() && p.puedeAccederA(n.getLocalId()))
-            .map(noticiaService::convertirADto)
-            .collect(Collectors.toList());
-        
-        return Response.ok(ApiResponse.success(dtos, "Noticias obtenidas exitosamente")).build();
+        Integer local = Boolean.TRUE.equals(p.isGod()) ? null : p.getLocalId();
+        Pagina<NoticiaResponseDto> pagina = noticiaService.paginaPublicadas(local, PeticionPagina.de(page, pageSize))
+            .map(noticiaService::convertirADto);
+        return Response.ok(ApiResponse.paginada(pagina, "Noticias obtenidas exitosamente")).build();
     }
     
     /**
@@ -69,18 +68,16 @@ public class NewsResource {
     @Path("/local/{localId}")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {NEWS_LISTAR})
-    public Response obtenerNoticiasLocal(@PathParam("localId") Integer localId) {
+    public Response obtenerNoticiasLocal(@PathParam("localId") Integer localId,
+                                         @QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
         if (!principal().puedeAccederA(localId)) {
             return Response.status(Response.Status.NOT_FOUND)
                 .entity(ApiResponse.error("NO_ENCONTRADO", "Local no encontrado"))
                 .build();
         }
-        List<Noticia> noticias = noticiaService.obtenerPublicadasPorLocal(localId);
-        List<NoticiaResponseDto> dtos = noticias.stream()
-            .map(noticiaService::convertirADto)
-            .collect(Collectors.toList());
-        
-        return Response.ok(ApiResponse.success(dtos, "Noticias del local obtenidas exitosamente")).build();
+        Pagina<NoticiaResponseDto> pagina = noticiaService.paginaPublicadas(localId, PeticionPagina.de(page, pageSize))
+            .map(noticiaService::convertirADto);
+        return Response.ok(ApiResponse.paginada(pagina, "Noticias del local obtenidas exitosamente")).build();
     }
     
     /**

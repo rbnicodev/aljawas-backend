@@ -1,5 +1,8 @@
 package com.aljawas.backend.news.service;
 
+import com.aljawas.backend.shared.paginacion.PeticionPagina;
+import com.aljawas.backend.shared.paginacion.Pagina;
+import com.aljawas.backend.shared.paginacion.ConsultaPaginada;
 import com.aljawas.backend.news.model.Noticia;
 import com.aljawas.backend.news.dto.NoticiaResponseDto;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -79,53 +82,18 @@ public class NoticiaService {
         }
     }
     
-    public List<Noticia> obtenerPorLocal(Integer localId) {
-        try {
-            return em.createQuery(
-                "SELECT n FROM Noticia n WHERE n.localId = :localId ORDER BY n.fechaPublicacion DESC, n.fechaCreacion DESC",
-                Noticia.class
-            ).setParameter("localId", localId)
-            .getResultList();
-        } catch (Exception e) {
-            return List.of();
+    /** Noticias publicadas, de la más reciente a la más antigua. localId null = de todos los locales (god). */
+    public Pagina<Noticia> paginaPublicadas(Integer localId, PeticionPagina peticion) {
+        String filtroLocal = localId == null ? "" : " AND n.localId = :localId";
+        ConsultaPaginada<Noticia> consulta = ConsultaPaginada
+            .de(em, Noticia.class, "n", "FROM Noticia n WHERE n.publicada = true" + filtroLocal)
+            .ordenadaPor("n.fechaPublicacion DESC, n.id DESC");
+        if (localId != null) {
+            consulta.param("localId", localId);
         }
+        return consulta.pagina(peticion);
     }
-    
-    public List<Noticia> obtenerPublicadasPorLocal(Integer localId) {
-        try {
-            return em.createQuery(
-                "SELECT n FROM Noticia n WHERE n.localId = :localId AND n.publicada = true ORDER BY n.fechaPublicacion DESC",
-                Noticia.class
-            ).setParameter("localId", localId)
-            .getResultList();
-        } catch (Exception e) {
-            return List.of();
-        }
-    }
-    
-    public List<Noticia> obtenerNoPublicadasPorLocal(Integer localId) {
-        try {
-            return em.createQuery(
-                "SELECT n FROM Noticia n WHERE n.localId = :localId AND n.publicada = false ORDER BY n.fechaCreacion DESC",
-                Noticia.class
-            ).setParameter("localId", localId)
-            .getResultList();
-        } catch (Exception e) {
-            return List.of();
-        }
-    }
-    
-    public List<Noticia> obtenerTodas() {
-        try {
-            return em.createQuery(
-                "SELECT n FROM Noticia n ORDER BY n.fechaPublicacion DESC, n.fechaCreacion DESC",
-                Noticia.class
-            ).getResultList();
-        } catch (Exception e) {
-            return List.of();
-        }
-    }
-    
+
     public NoticiaResponseDto convertirADto(Noticia noticia) {
         if (noticia == null) {
             return null;

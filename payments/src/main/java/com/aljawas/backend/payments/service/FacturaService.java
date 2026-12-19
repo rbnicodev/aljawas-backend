@@ -1,5 +1,8 @@
 package com.aljawas.backend.payments.service;
 
+import com.aljawas.backend.shared.paginacion.PeticionPagina;
+import com.aljawas.backend.shared.paginacion.Pagina;
+import com.aljawas.backend.shared.paginacion.ConsultaPaginada;
 import com.aljawas.backend.payments.dto.FacturaResponseDto;
 import com.aljawas.backend.payments.model.Factura;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -57,21 +60,26 @@ public class FacturaService {
         return Optional.ofNullable(em.find(Factura.class, id));
     }
 
-    public List<Factura> obtenerPorLocal(Integer localId) {
-        return em.createQuery(
-                "SELECT f FROM Factura f WHERE f.localId = :localId ORDER BY f.fechaCreacion DESC", Factura.class)
-            .setParameter("localId", localId)
-            .getResultList();
+    public Pagina<Factura> paginaPorLocal(Integer localId, PeticionPagina peticion) {
+        return ConsultaPaginada.de(em, Factura.class, "f", "FROM Factura f WHERE f.localId = :localId")
+            .param("localId", localId)
+            .ordenadaPor("f.fechaCreacion DESC, f.id DESC")
+            .pagina(peticion);
     }
 
     /** Facturas del usuario y comunes del local. */
-    public List<Factura> obtenerPorUsuario(Integer localId, Integer usuarioId) {
-        return em.createQuery(
-                "SELECT f FROM Factura f WHERE f.localId = :localId AND (f.usuarioId = :usuarioId OR f.usuarioId IS NULL) "
-                    + "ORDER BY f.fechaCreacion DESC", Factura.class)
-            .setParameter("localId", localId)
-            .setParameter("usuarioId", usuarioId)
-            .getResultList();
+    public Pagina<Factura> paginaPorUsuario(Integer localId, Integer usuarioId, PeticionPagina peticion) {
+        return ConsultaPaginada.de(em, Factura.class, "f",
+                "FROM Factura f WHERE f.localId = :localId AND (f.usuarioId = :usuarioId OR f.usuarioId IS NULL)")
+            .param("localId", localId)
+            .param("usuarioId", usuarioId)
+            .ordenadaPor("f.fechaCreacion DESC, f.id DESC")
+            .pagina(peticion);
+    }
+
+    /** Página de facturas con lo cobrado y pendiente de cada una. */
+    public Pagina<FacturaResponseDto> convertirADtos(Pagina<Factura> pagina) {
+        return new Pagina<>(convertirADtos(pagina.items()), pagina.total(), pagina.page(), pagina.pageSize());
     }
 
     public BigDecimal cobrado(Integer facturaId) {

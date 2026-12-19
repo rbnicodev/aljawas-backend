@@ -1,5 +1,8 @@
 package com.aljawas.backend.reservations.service;
 
+import com.aljawas.backend.shared.paginacion.PeticionPagina;
+import com.aljawas.backend.shared.paginacion.Pagina;
+import com.aljawas.backend.shared.paginacion.ConsultaPaginada;
 import com.aljawas.backend.reservations.model.ReservaDay;
 import com.aljawas.backend.reservations.dto.ReservaDayResponseDto;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -67,66 +70,35 @@ public class ReservaDayService {
         }
     }
     
-    public List<ReservaDay> obtenerPorUsuario(Integer usuarioId) {
-        try {
-            return em.createQuery(
-                "SELECT r FROM ReservaDay r WHERE r.usuarioId = :usuarioId AND r.cancelada = false ORDER BY r.fechaReserva DESC",
-                ReservaDay.class
-            ).setParameter("usuarioId", usuarioId)
-            .getResultList();
-        } catch (Exception e) {
-            return List.of();
+    /**
+     * Reservas no canceladas, de la fecha más reciente a la más antigua. Cada filtro null no se aplica
+     * (localId null = todos los locales, solo para el god).
+     */
+    public Pagina<ReservaDay> pagina(Integer localId, Integer usuarioId, LocalDate fecha, PeticionPagina peticion) {
+        StringBuilder desde = new StringBuilder("FROM ReservaDay r WHERE r.cancelada = false");
+        if (localId != null) {
+            desde.append(" AND r.localId = :localId");
         }
-    }
-    
-    public List<ReservaDay> obtenerPorLocal(Integer localId) {
-        try {
-            return em.createQuery(
-                "SELECT r FROM ReservaDay r WHERE r.localId = :localId AND r.cancelada = false ORDER BY r.fechaReserva DESC",
-                ReservaDay.class
-            ).setParameter("localId", localId)
-            .getResultList();
-        } catch (Exception e) {
-            return List.of();
+        if (usuarioId != null) {
+            desde.append(" AND r.usuarioId = :usuarioId");
         }
-    }
-    
-    public List<ReservaDay> obtenerPorFecha(LocalDate fecha) {
-        try {
-            return em.createQuery(
-                "SELECT r FROM ReservaDay r WHERE r.fechaReserva = :fecha AND r.cancelada = false ORDER BY r.usuarioId",
-                ReservaDay.class
-            ).setParameter("fecha", fecha)
-            .getResultList();
-        } catch (Exception e) {
-            return List.of();
+        if (fecha != null) {
+            desde.append(" AND r.fechaReserva = :fecha");
         }
-    }
-    
-    public List<ReservaDay> obtenerPorRangoFechas(LocalDate desde, LocalDate hasta) {
-        try {
-            return em.createQuery(
-                "SELECT r FROM ReservaDay r WHERE r.fechaReserva BETWEEN :desde AND :hasta AND r.cancelada = false ORDER BY r.fechaReserva",
-                ReservaDay.class
-            ).setParameter("desde", desde)
-            .setParameter("hasta", hasta)
-            .getResultList();
-        } catch (Exception e) {
-            return List.of();
+        ConsultaPaginada<ReservaDay> consulta = ConsultaPaginada.de(em, ReservaDay.class, "r", desde.toString())
+            .ordenadaPor("r.fechaReserva DESC, r.id DESC");
+        if (localId != null) {
+            consulta.param("localId", localId);
         }
-    }
-    
-    public List<ReservaDay> obtenerTodas() {
-        try {
-            return em.createQuery(
-                "SELECT r FROM ReservaDay r WHERE r.cancelada = false ORDER BY r.fechaReserva DESC",
-                ReservaDay.class
-            ).getResultList();
-        } catch (Exception e) {
-            return List.of();
+        if (usuarioId != null) {
+            consulta.param("usuarioId", usuarioId);
         }
+        if (fecha != null) {
+            consulta.param("fecha", fecha);
+        }
+        return consulta.pagina(peticion);
     }
-    
+
     public ReservaDayResponseDto convertirADto(ReservaDay reserva) {
         if (reserva == null) {
             return null;
