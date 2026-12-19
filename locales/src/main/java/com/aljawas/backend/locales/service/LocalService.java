@@ -5,6 +5,7 @@ import com.aljawas.backend.locales.dto.DatosLocalDto;
 import com.aljawas.backend.locales.dto.LocalResponseDto;
 import com.aljawas.backend.locales.model.Local;
 import com.aljawas.backend.parametros.service.ParametrosInicializador;
+import com.aljawas.backend.users.service.PerfilesInicializador;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
@@ -23,6 +24,9 @@ public class LocalService {
     @Inject
     ParametrosInicializador parametrosInicializador;
 
+    @Inject
+    PerfilesInicializador perfilesInicializador;
+
     public List<Local> obtenerTodos() {
         return em.createQuery("SELECT l FROM Local l ORDER BY l.id", Local.class).getResultList();
     }
@@ -32,7 +36,7 @@ public class LocalService {
     }
 
     /**
-     * Da de alta el local e inicializa sus parámetros en la misma transacción.
+     * Da de alta el local e inicializa sus parámetros, roles y perfiles en la misma transacción.
      *
      * @throws IllegalStateException si ya existe un local con ese código
      */
@@ -50,6 +54,7 @@ public class LocalService {
         aplicarDatos(local, dto);
         em.persist(local);
         parametrosInicializador.inicializarLocal(local.getId());
+        perfilesInicializador.inicializarLocal(local.getId());
         return local;
     }
 

@@ -14,7 +14,10 @@ import jakarta.ws.rs.core.Response;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @ApplicationScoped
@@ -247,9 +250,30 @@ public class UsuarioService {
                 "SELECT id, nombre, descripcion FROM perfiles WHERE local_id = :localId AND activo = true ORDER BY nombre")
             .setParameter("localId", localId)
             .getResultList();
+        Map<Integer, List<String>> permisos = permisosPorPerfil(localId);
         return filas.stream()
-            .map(f -> new PerfilDto((Integer) f[0], (String) f[1], (String) f[2]))
+            .map(f -> new PerfilDto((Integer) f[0], (String) f[1], (String) f[2],
+                permisos.getOrDefault((Integer) f[0], List.of())))
             .toList();
+    }
+
+    private Map<Integer, List<String>> permisosPorPerfil(Integer localId) {
+        @SuppressWarnings("unchecked")
+        List<Object[]> filas = em.createNativeQuery("""
+                SELECT DISTINCT pr.perfil_id, p.codigo
+                FROM perfiles pf
+                JOIN perfiles_roles pr ON pr.perfil_id = pf.id
+                JOIN roles r ON r.id = pr.rol_id AND r.activo = true
+                JOIN roles_permisos rp ON rp.rol_id = r.id
+                JOIN permisos p ON p.id = rp.permiso_id
+                WHERE pf.local_id = :localId
+                ORDER BY p.codigo
+                """)
+            .setParameter("localId", localId)
+            .getResultList();
+        Map<Integer, List<String>> porPerfil = new HashMap<>();
+        filas.forEach(f -> porPerfil.computeIfAbsent(((Number) f[0]).intValue(), k -> new ArrayList<>()).add((String) f[1]));
+        return porPerfil;
     }
 
     private void validarPerfil(Integer perfilId, Integer localId) {
