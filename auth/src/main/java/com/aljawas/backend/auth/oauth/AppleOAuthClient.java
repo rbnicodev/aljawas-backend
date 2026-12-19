@@ -23,6 +23,7 @@ public interface AppleOAuthClient {
             @FormParam("code") String code,
             @FormParam("client_id") String clientId,
             @FormParam("client_secret") String clientSecret,
+            @FormParam("redirect_uri") String redirectUri,
             @FormParam("grant_type") String grantType  // "authorization_code"
     );
 }

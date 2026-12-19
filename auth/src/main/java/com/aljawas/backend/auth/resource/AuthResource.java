@@ -125,22 +125,9 @@ public class AuthResource {
                                    @Context HttpHeaders headers,
                                    @Context HttpServerRequest httpRequest) {
         validarState(request, "google");
-        try {
-            String userAgent = headers.getHeaderString("User-Agent");
-            String ipAddress = ipCliente(httpRequest);
-            
-            LoginResponse response = oauthService.procesarCallbackGoogle(
-                request.code,
-                request.dispositivoId,
-                userAgent,
-                ipAddress
-            );
-            
-            return ApiResponse.success(response, "Sesión iniciada");
-        } catch (Exception e) {
-            log.warn("Login OAuth fallido", e);
-            throw new ApiException(Response.Status.UNAUTHORIZED, "OAUTH_FALLIDO", "No se pudo iniciar sesión con el proveedor");
-        }
+        LoginResponse response = oauthService.procesarCallbackGoogle(request.code, request.dispositivoId,
+                headers.getHeaderString("User-Agent"), ipCliente(httpRequest));
+        return ApiResponse.success(response, "Sesión iniciada");
     }
     
     /**
@@ -152,22 +139,9 @@ public class AuthResource {
                                      @Context HttpHeaders headers,
                                      @Context HttpServerRequest httpRequest) {
         validarState(request, "facebook");
-        try {
-            String userAgent = headers.getHeaderString("User-Agent");
-            String ipAddress = ipCliente(httpRequest);
-            
-            LoginResponse response = oauthService.procesarCallbackFacebook(
-                request.code,
-                request.dispositivoId,
-                userAgent,
-                ipAddress
-            );
-            
-            return ApiResponse.success(response, "Sesión iniciada");
-        } catch (Exception e) {
-            log.warn("Login OAuth fallido", e);
-            throw new ApiException(Response.Status.UNAUTHORIZED, "OAUTH_FALLIDO", "No se pudo iniciar sesión con el proveedor");
-        }
+        LoginResponse response = oauthService.procesarCallbackFacebook(request.code, request.dispositivoId,
+                headers.getHeaderString("User-Agent"), ipCliente(httpRequest));
+        return ApiResponse.success(response, "Sesión iniciada");
     }
     
     /**
@@ -179,22 +153,9 @@ public class AuthResource {
                                   @Context HttpHeaders headers,
                                   @Context HttpServerRequest httpRequest) {
         validarState(request, "apple");
-        try {
-            String userAgent = headers.getHeaderString("User-Agent");
-            String ipAddress = ipCliente(httpRequest);
-            
-            LoginResponse response = oauthService.procesarCallbackApple(
-                request.code,
-                request.dispositivoId,
-                userAgent,
-                ipAddress
-            );
-            
-            return ApiResponse.success(response, "Sesión iniciada");
-        } catch (Exception e) {
-            log.warn("Login OAuth fallido", e);
-            throw new ApiException(Response.Status.UNAUTHORIZED, "OAUTH_FALLIDO", "No se pudo iniciar sesión con el proveedor");
-        }
+        LoginResponse response = oauthService.procesarCallbackApple(request.code, request.dispositivoId,
+                headers.getHeaderString("User-Agent"), ipCliente(httpRequest));
+        return ApiResponse.success(response, "Sesión iniciada");
     }
     
     /**

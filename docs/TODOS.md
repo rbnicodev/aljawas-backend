@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-19 · 169 tests en verde (`mvn clean install`)
+**Última revisión**: 2026-12-19 · 175 tests en verde (`mvn clean install`)
 
 ---
 
@@ -16,7 +16,8 @@ Documento vivo: qué está implementado y qué queda pendiente, por prioridad. S
 - [x] **Refresh tokens hasheados y rotados** (V27). En BBDD solo su SHA-256 (`TokensOpacos`). `POST /api/auth/refresh` devuelve un `refresh_token` nuevo y el anterior deja de valer. Presentar un token ya rotado: en los 30 s siguientes se rechaza sin más (refrescos simultáneos); después se asume robado y se cierra la sesión del dispositivo. **El cliente debe guardar el nuevo `refresh_token` de cada respuesta.**
 - [x] **`state` de OAuth validado** (`EstadosOAuth`): `GET /api/auth/oauth/{proveedor}/login?dispositivo_id=...` (obligatorio) emite un state de un solo uso, válido 10 min y ligado al proveedor y al dispositivo. El callback debe traer ese `state` y el mismo `dispositivo_id`; si no, 400. En memoria, como el limitador.
 - [x] Los clientes REST de OAuth no tenían URL base: el login OAuth fallaba siempre con 500. Configurados (`quarkus.rest-client.*-oauth.url`); Google usa dos clientes (token y userinfo OIDC están en hosts distintos).
-- [ ] **Vincular cuentas OAuth**: el callback solo encuentra al usuario si ya existe su fila en `oauth_tokens` (proveedor + id), y nada la crea; como los usuarios se dan de alta por email, hoy el login OAuth no funciona para nadie. Propuesta: vincular por email verificado del proveedor con un usuario activo existente (y no crear usuarios nuevos). Ver `docs/OAUTH.md`.
+- [x] **Vinculación de cuentas OAuth** (`CuentasOAuthService`). Antes el login OAuth no podía funcionar: solo reconocía cuentas ya vinculadas y nada las vinculaba. Además guardaba sin transacción, insertaba una fila por login (chocaba con la restricción única al segundo) y no comprobaba si el usuario estaba activo o bloqueado. Ahora la primera vez se vincula por email verificado con un usuario existente (nunca se crean usuarios) y después se reconoce por el id del proveedor. Códigos `USUARIO_NO_REGISTRADO`, `EMAIL_NO_VERIFICADO`, `CUENTA_YA_VINCULADA` y `USUARIO_NO_DISPONIBLE`. Apple: se envía `redirect_uri` al canjear el code y se comprueban emisor, audiencia y caducidad del `id_token`. Flujo completo cubierto por `LoginOAuthTest` con los proveedores simulados.
+- [ ] Endpoint para desvincular una cuenta OAuth (hoy solo borrando la fila de `oauth_tokens`).
 - [ ] **Probar el login OAuth con cuentas reales** de cada proveedor: nunca se ha podido ejecutar de extremo a extremo.
 - [ ] **Apple**: con el scope `email` Apple exige `response_mode=form_post` (POST al `redirect_uri`), que una SPA no puede recibir. Hace falta un endpoint del backend que reciba ese POST y redirija al frontend. Además, el client secret de Apple es un JWT firmado con la clave de la cuenta que caduca (máx. 6 meses): generarlo en el backend en vez de configurarlo fijo.
 
