@@ -1,478 +1,194 @@
 package com.aljawas.backend.auth.service;
 
 import com.aljawas.backend.auth.dto.LoginResponse;
-import com.aljawas.backend.auth.model.OAuthToken;
-import com.aljawas.backend.auth.model.RefreshToken;
-import com.aljawas.backend.auth.model.SesionActiva;
-import com.aljawas.backend.auth.oauth.*;
+import com.aljawas.backend.auth.oauth.AppleOAuthClient;
+import com.aljawas.backend.auth.oauth.AppleTokenResponse;
+import com.aljawas.backend.auth.oauth.FacebookOAuthClient;
+import com.aljawas.backend.auth.oauth.FacebookTokenResponse;
+import com.aljawas.backend.auth.oauth.FacebookUserInfo;
+import com.aljawas.backend.auth.oauth.GoogleOAuthClient;
+import com.aljawas.backend.auth.oauth.GoogleTokenResponse;
+import com.aljawas.backend.auth.oauth.GoogleUserInfo;
+import com.aljawas.backend.auth.oauth.GoogleUserInfoClient;
+import com.aljawas.backend.auth.service.CuentasOAuthService.PerfilOAuth;
+import com.aljawas.backend.auth.service.CuentasOAuthService.TokensProveedor;
+import com.aljawas.backend.auth.service.PasswordAuthService.UsuarioAutenticado;
 import com.aljawas.backend.auth.util.JwtParser;
+import com.aljawas.backend.shared.error.ApiException;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
+import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+import org.jboss.logging.Logger;
 
-import java.time.LocalDateTime;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
-import java.util.Set;
+import java.util.function.Supplier;
 
 /**
- * Servicio para manejar autenticación OAuth con proveedores externos
- * (Google, Facebook, Apple)
+ * Login con proveedores OAuth (Google, Facebook, Apple).
+ * <p>
+ * Cada proveedor solo aporta cómo canjear el {@code code} y leer el perfil del usuario; la asociación con el
+ * usuario de Aljawas ({@link CuentasOAuthService}) y la apertura de sesión son comunes y las mismas que en el
+ * login con contraseña.
  */
 @ApplicationScoped
 public class OAuthService {
-    
-    private static final Logger log = LoggerFactory.getLogger(OAuthService.class);
-    
-    @Inject
-    JwtService jwtService;
+
+    private static final Logger log = Logger.getLogger(OAuthService.class);
+    private static final String EMISOR_APPLE = "https://appleid.apple.com";
 
     @Inject
-    PermisosUsuarioService permisosUsuarioService;
+    CuentasOAuthService cuentas;
 
     @Inject
-    DatosUsuarioService datosUsuarioService;
+    PasswordAuthService sesiones;
 
-    /**
-     * local_id y es_god se leen siempre de BBDD. es_god solo lo asigna la BBDD (primer usuario).
-     */
-    private DatosUsuarioService.DatosUsuario datosDe(Integer usuarioId) {
-        DatosUsuarioService.DatosUsuario datos = datosUsuarioService.datosDe(usuarioId);
-        if (datos == null) {
-            throw new IllegalStateException("Usuario no encontrado tras OAuth: " + usuarioId);
-        }
-        return datos;
-    }
-    
     @RestClient
     GoogleOAuthClient googleOAuthClient;
 
     @RestClient
     GoogleUserInfoClient googleUserInfoClient;
-    
+
     @RestClient
     FacebookOAuthClient facebookOAuthClient;
-    
+
     @RestClient
     AppleOAuthClient appleOAuthClient;
-    
+
     @ConfigProperty(name = "quarkus.oidc.google.client-id", defaultValue = "not-configured")
     String googleClientId;
-    
+
     @ConfigProperty(name = "quarkus.oidc.google.credentials.secret", defaultValue = "not-configured")
     String googleClientSecret;
-    
+
     @ConfigProperty(name = "quarkus.oidc.facebook.client-id", defaultValue = "not-configured")
     String facebookClientId;
-    
+
     @ConfigProperty(name = "quarkus.oidc.facebook.credentials.secret", defaultValue = "not-configured")
     String facebookClientSecret;
-    
+
     @ConfigProperty(name = "quarkus.oidc.apple.client-id", defaultValue = "not-configured")
     String appleClientId;
-    
+
     @ConfigProperty(name = "quarkus.oidc.apple.credentials.secret", defaultValue = "not-configured")
     String appleClientSecret;
-    
+
     @ConfigProperty(name = "aljawas.oauth.redirect-base-url", defaultValue = "http://localhost:4321")
     String redirectBaseUrl;
+
+    public LoginResponse procesarCallbackGoogle(String code, String dispositivoId, String userAgent, String ip) {
+        GoogleTokenResponse token = llamarProveedor("google", () -> googleOAuthClient.exchangeCodeForToken(
+            code, googleClientId, googleClientSecret, redirectUri("google"), "authorization_code"));
+        if (token == null || token.accessToken == null) {
+            throw fallo("google", "sin access token");
+        }
+        GoogleUserInfo info = llamarProveedor("google", () -> googleUserInfoClient.getUserInfo("Bearer " + token.accessToken));
+        if (info == null || info.sub == null) {
+            throw fallo("google", "sin datos de usuario");
+        }
+        PerfilOAuth perfil = new PerfilOAuth("google", info.sub, info.email,
+            Boolean.TRUE.equals(info.emailVerified), info.name, info.picture);
+        return iniciarSesion(perfil, new TokensProveedor(token.accessToken, token.refreshToken, token.idToken,
+            token.tokenType, token.expiresIn, token.scope), dispositivoId, userAgent, ip);
+    }
+
+    public LoginResponse procesarCallbackFacebook(String code, String dispositivoId, String userAgent, String ip) {
+        FacebookTokenResponse token = llamarProveedor("facebook", () -> facebookOAuthClient.exchangeCodeForToken(
+            facebookClientId, facebookClientSecret, redirectUri("facebook"), code));
+        if (token == null || token.accessToken == null) {
+            throw fallo("facebook", "sin access token");
+        }
+        FacebookUserInfo info = llamarProveedor("facebook",
+            () -> facebookOAuthClient.getUserInfo(token.accessToken, "id,name,email,picture"));
+        if (info == null || info.id == null) {
+            throw fallo("facebook", "sin datos de usuario");
+        }
+        String foto = info.picture != null && info.picture.data != null ? info.picture.data.url : null;
+        // Facebook solo devuelve el email si está confirmado en la cuenta
+        PerfilOAuth perfil = new PerfilOAuth("facebook", info.id, info.email, info.email != null, info.name, foto);
+        return iniciarSesion(perfil, new TokensProveedor(token.accessToken, null, null, token.tokenType,
+            token.expiresIn, null), dispositivoId, userAgent, ip);
+    }
+
+    public LoginResponse procesarCallbackApple(String code, String dispositivoId, String userAgent, String ip) {
+        AppleTokenResponse token = llamarProveedor("apple", () -> appleOAuthClient.exchangeCodeForToken(
+            code, appleClientId, appleClientSecret, redirectUri("apple"), "authorization_code"));
+        if (token == null || token.idToken == null) {
+            throw fallo("apple", "sin id_token");
+        }
+        // El id_token llega directamente de Apple por TLS a cambio del code y el secreto: basta comprobar emisor
+        // y audiencia (OpenID Connect Core 3.1.3.7)
+        Map<String, Object> claims = llamarProveedor("apple", () -> JwtParser.parseJwtClaims(token.idToken));
+        if (!EMISOR_APPLE.equals(claims.get("iss")) || !appleClientId.equals(claims.get("aud"))) {
+            throw fallo("apple", "id_token con emisor o audiencia inesperados");
+        }
+        if (!(claims.get("exp") instanceof Number exp) || exp.longValue() < java.time.Instant.now().getEpochSecond()) {
+            throw fallo("apple", "id_token caducado");
+        }
+        String sub = (String) claims.get("sub");
+        if (sub == null) {
+            throw fallo("apple", "id_token sin sub");
+        }
+        // Apple envía email_verified como booleano o como texto "true"
+        boolean verificado = "true".equals(String.valueOf(claims.get("email_verified")));
+        PerfilOAuth perfil = new PerfilOAuth("apple", sub, (String) claims.get("email"), verificado, null, null);
+        return iniciarSesion(perfil, new TokensProveedor(token.accessToken, token.refreshToken, token.idToken,
+            token.tokenType, token.expiresIn, null), dispositivoId, userAgent, ip);
+    }
+
+    private LoginResponse iniciarSesion(PerfilOAuth perfil, TokensProveedor tokens, String dispositivoId,
+                                        String userAgent, String ip) {
+        UsuarioAutenticado usuario = cuentas.vincular(perfil, tokens);
+        log.infof("Login con %s del usuario %d", perfil.proveedor(), usuario.usuarioId());
+        return sesiones.abrirSesion(usuario, dispositivoId, userAgent, ip);
+    }
+
+    /** Cualquier fallo al hablar con el proveedor (code inválido, credenciales mal configuradas, red) es OAUTH_FALLIDO. */
+    private static <T> T llamarProveedor(String proveedor, Supplier<T> llamada) {
+        try {
+            return llamada.get();
+        } catch (RuntimeException e) {
+            log.warnf(e, "Error llamando a %s", proveedor);
+            throw fallo(proveedor, e.getMessage());
+        }
+    }
+
+    private static ApiException fallo(String proveedor, String detalle) {
+        log.warnf("Login con %s fallido: %s", proveedor, detalle);
+        return new ApiException(Response.Status.UNAUTHORIZED, "OAUTH_FALLIDO",
+            "No se pudo iniciar sesión con el proveedor");
+    }
 
     /**
      * El proveedor redirige al frontend, que envía el code al backend (POST /api/auth/oauth/{provider}/callback).
      * Debe coincidir con la URI registrada en la consola de cada proveedor.
      */
-    private String redirectUri(String provider) {
-        return redirectBaseUrl + "/login/callback/" + provider;
+    private String redirectUri(String proveedor) {
+        return redirectBaseUrl + "/login/callback/" + proveedor;
     }
-    
-    /**
-     * Procesa el callback de OAuth de Google
-     */
-    public LoginResponse procesarCallbackGoogle(String code, String dispositivoId, 
-                                               String userAgent, String ipAddress) {
-        try {
-            log.info("Processing Google OAuth callback for device: {}", dispositivoId);
-            
-            // 1. Intercambiar code por token
-            String redirectUri = redirectUri("google");
-            GoogleTokenResponse tokenResponse = googleOAuthClient.exchangeCodeForToken(
-                    code,
-                    googleClientId,
-                    googleClientSecret,
-                    redirectUri,
-                    "authorization_code"
-            );
-            
-            if (tokenResponse == null || tokenResponse.accessToken == null) {
-                throw new RuntimeException("No access token received from Google");
-            }
-            
-            log.debug("Successfully obtained Google access token");
-            
-            // 2. Obtener información del usuario
-            GoogleUserInfo userInfo = googleUserInfoClient.getUserInfo(
-                    "Bearer " + tokenResponse.accessToken
-            );
-            
-            if (userInfo == null || userInfo.sub == null) {
-                throw new RuntimeException("No user info received from Google");
-            }
-            
-            log.info("Retrieved Google user info: email={}, sub={}", userInfo.email, userInfo.sub);
-            
-            // 3. Crear/actualizar usuario (placeholder - requiere usuario repository)
-            Integer usuarioId = crearOActualizarUsuario(
-                    "google",
-                    userInfo.sub,
-                    userInfo.email,
-                    userInfo.name,
-                    userInfo.picture
-            );
-            
-            // 4. Guardar OAuth token en BD
-            guardarOAuthToken("google", userInfo, tokenResponse, usuarioId);
-            
-            // 5. Generar JWT y refresh token interno
-            RefreshToken refreshToken = jwtService.generarRefreshToken(
-                    usuarioId,
-                    dispositivoId,
-                    userAgent,
-                    ipAddress
-            );
-            
-            String jwt = jwtService.generarJwt(
-                    usuarioId,
-                    userInfo.email,
-                    datosDe(usuarioId).localId(),
-                    datosDe(usuarioId).esGod(),
-                    permisosUsuarioService.permisosDe(usuarioId),
-                    dispositivoId
-            );
-            
-            jwtService.crearSesion(usuarioId, dispositivoId, userAgent, ipAddress, jwt);
-            
-            log.info("Successfully authenticated Google user: usuarioId={}", usuarioId);
-            
-            return new LoginResponse(
-                    jwt,
-                    refreshToken.tokenEnClaro,
-                    usuarioId,
-                    userInfo.email,
-                    userInfo.name,
-                    datosDe(usuarioId).localId(),
-                    datosDe(usuarioId).esGod(),
-                    permisosUsuarioService.permisosDe(usuarioId)
-            );
-            
-        } catch (Exception e) {
-            log.error("Error processing Google OAuth callback", e);
-            throw new RuntimeException("Google authentication failed: " + e.getMessage(), e);
-        }
-    }
-    
-    /**
-     * Procesa el callback de OAuth de Facebook
-     */
-    public LoginResponse procesarCallbackFacebook(String code, String dispositivoId,
-                                                 String userAgent, String ipAddress) {
-        try {
-            log.info("Processing Facebook OAuth callback for device: {}", dispositivoId);
-            
-            // 1. Intercambiar code por token
-            String redirectUri = redirectUri("facebook");
-            FacebookTokenResponse tokenResponse = facebookOAuthClient.exchangeCodeForToken(
-                    facebookClientId,
-                    facebookClientSecret,
-                    redirectUri,
-                    code
-            );
-            
-            if (tokenResponse == null || tokenResponse.accessToken == null) {
-                throw new RuntimeException("No access token received from Facebook");
-            }
-            
-            log.debug("Successfully obtained Facebook access token");
-            
-            // 2. Obtener información del usuario
-            FacebookUserInfo userInfo = facebookOAuthClient.getUserInfo(
-                    tokenResponse.accessToken,
-                    "id,name,email,picture"
-            );
-            
-            if (userInfo == null || userInfo.id == null) {
-                throw new RuntimeException("No user info received from Facebook");
-            }
-            
-            log.info("Retrieved Facebook user info: email={}, id={}", userInfo.email, userInfo.id);
-            
-            // 3. Crear/actualizar usuario
-            Integer usuarioId = crearOActualizarUsuario(
-                    "facebook",
-                    userInfo.id,
-                    userInfo.email,
-                    userInfo.name,
-                    userInfo.picture != null && userInfo.picture.data != null ? 
-                        userInfo.picture.data.url : null
-            );
-            
-            // 4. Guardar OAuth token en BD
-            OAuthToken oauthToken = new OAuthToken();
-            oauthToken.usuarioId = usuarioId;
-            oauthToken.proveedor = "facebook";
-            oauthToken.proveedorUsuarioId = userInfo.id;
-            oauthToken.accessToken = tokenResponse.accessToken;
-            oauthToken.refreshToken = null;  // Facebook no devuelve refresh token
-            oauthToken.tokenType = tokenResponse.tokenType;
-            oauthToken.expiresIn = tokenResponse.expiresIn;
-            oauthToken.emailProveedor = userInfo.email;
-            oauthToken.nombreProveedor = userInfo.name;
-            if (userInfo.picture != null && userInfo.picture.data != null) {
-                oauthToken.fotoUrl = userInfo.picture.data.url;
-            }
-            oauthToken.creadoEn = LocalDateTime.now();
-            if (tokenResponse.expiresIn != null) {
-                oauthToken.expiraEn = LocalDateTime.now().plusSeconds(tokenResponse.expiresIn);
-            }
-            oauthToken.persist();
-            
-            // 5. Generar JWT y refresh token interno
-            RefreshToken refreshToken = jwtService.generarRefreshToken(
-                    usuarioId,
-                    dispositivoId,
-                    userAgent,
-                    ipAddress
-            );
-            
-            String jwt = jwtService.generarJwt(
-                    usuarioId,
-                    userInfo.email,
-                    datosDe(usuarioId).localId(),
-                    datosDe(usuarioId).esGod(),
-                    permisosUsuarioService.permisosDe(usuarioId),
-                    dispositivoId
-            );
-            
-            jwtService.crearSesion(usuarioId, dispositivoId, userAgent, ipAddress, jwt);
-            
-            log.info("Successfully authenticated Facebook user: usuarioId={}", usuarioId);
-            
-            return new LoginResponse(
-                    jwt,
-                    refreshToken.tokenEnClaro,
-                    usuarioId,
-                    userInfo.email,
-                    userInfo.name,
-                    datosDe(usuarioId).localId(),
-                    datosDe(usuarioId).esGod(),
-                    permisosUsuarioService.permisosDe(usuarioId)
-            );
-            
-        } catch (Exception e) {
-            log.error("Error processing Facebook OAuth callback", e);
-            throw new RuntimeException("Facebook authentication failed: " + e.getMessage(), e);
-        }
-    }
-    
-    /**
-     * Procesa el callback de OAuth de Apple
-     */
-    public LoginResponse procesarCallbackApple(String code, String dispositivoId,
-                                              String userAgent, String ipAddress) {
-        try {
-            log.info("Processing Apple OAuth callback for device: {}", dispositivoId);
-            
-            // 1. Intercambiar code por token
-            AppleTokenResponse tokenResponse = appleOAuthClient.exchangeCodeForToken(
-                    code,
-                    appleClientId,
-                    appleClientSecret,
-                    "authorization_code"
-            );
-            
-            if (tokenResponse == null || tokenResponse.accessToken == null) {
-                throw new RuntimeException("No access token received from Apple");
-            }
-            
-            log.debug("Successfully obtained Apple access token");
-            
-            // 2. Parsear id_token para obtener info del usuario
-            // Apple retorna información en el id_token (JWT)
-            AppleUserInfo userInfo = parseAppleIdToken(tokenResponse.idToken);
-            
-            if (userInfo == null || userInfo.sub == null) {
-                throw new RuntimeException("No user info in Apple id_token");
-            }
-            
-            log.info("Retrieved Apple user info: email={}, sub={}", userInfo.email, userInfo.sub);
-            
-            // 3. Crear/actualizar usuario
-            Integer usuarioId = crearOActualizarUsuario(
-                    "apple",
-                    userInfo.sub,
-                    userInfo.email,
-                    userInfo.fullName,
-                    null  // Apple no proporciona foto de perfil
-            );
-            
-            // 4. Guardar OAuth token en BD
-            OAuthToken oauthToken = new OAuthToken();
-            oauthToken.usuarioId = usuarioId;
-            oauthToken.proveedor = "apple";
-            oauthToken.proveedorUsuarioId = userInfo.sub;
-            oauthToken.accessToken = tokenResponse.accessToken;
-            oauthToken.refreshToken = tokenResponse.refreshToken;
-            oauthToken.idToken = tokenResponse.idToken;
-            oauthToken.tokenType = tokenResponse.tokenType;
-            oauthToken.expiresIn = tokenResponse.expiresIn;
-            oauthToken.emailProveedor = userInfo.email;
-            oauthToken.creadoEn = LocalDateTime.now();
-            if (tokenResponse.expiresIn != null) {
-                oauthToken.expiraEn = LocalDateTime.now().plusSeconds(tokenResponse.expiresIn);
-            }
-            oauthToken.persist();
-            
-            // 5. Generar JWT y refresh token interno
-            RefreshToken refreshToken = jwtService.generarRefreshToken(
-                    usuarioId,
-                    dispositivoId,
-                    userAgent,
-                    ipAddress
-            );
-            
-            String jwt = jwtService.generarJwt(
-                    usuarioId,
-                    userInfo.email,
-                    datosDe(usuarioId).localId(),
-                    datosDe(usuarioId).esGod(),
-                    permisosUsuarioService.permisosDe(usuarioId),
-                    dispositivoId
-            );
-            
-            jwtService.crearSesion(usuarioId, dispositivoId, userAgent, ipAddress, jwt);
-            
-            log.info("Successfully authenticated Apple user: usuarioId={}", usuarioId);
-            
-            return new LoginResponse(
-                    jwt,
-                    refreshToken.tokenEnClaro,
-                    usuarioId,
-                    userInfo.email,
-                    userInfo.fullName,
-                    datosDe(usuarioId).localId(),
-                    datosDe(usuarioId).esGod(),
-                    permisosUsuarioService.permisosDe(usuarioId)
-            );
-            
-        } catch (Exception e) {
-            log.error("Error processing Apple OAuth callback", e);
-            throw new RuntimeException("Apple authentication failed: " + e.getMessage(), e);
-        }
-    }
-    
-    /**
-     * Crea o actualiza un usuario basado en datos de OAuth
-     * PLACEHOLDER: Requiere acceso a Usuario repository del módulo users
-     */
-    public Integer crearOActualizarUsuario(String proveedor, String proveedorUsuarioId, 
-                                          String email, String nombre, String fotoUrl) {
-        // Buscar si ya existe OAuth token para este proveedor + usuario
-        OAuthToken oauthToken = OAuthToken.findByProveedorUsuarioId(proveedor, proveedorUsuarioId);
-        
-        if (oauthToken != null) {
-            log.debug("User already exists for {}:{}", proveedor, proveedorUsuarioId);
-            return oauthToken.usuarioId;
-        }
-        
-        // Sin registro previo no se crea el usuario automáticamente: el acceso queda denegado
-        throw new SecurityException("Usuario no registrado para " + proveedor);
-    }
-    
-    /**
-     * Parsea el id_token (JWT) de Apple para extraer info del usuario
-     */
-    private AppleUserInfo parseAppleIdToken(String idToken) {
-        try {
-            Map<String, Object> claims = JwtParser.parseJwtClaims(idToken);
-            
-            AppleUserInfo userInfo = new AppleUserInfo();
-            userInfo.sub = (String) claims.get("sub");
-            userInfo.email = (String) claims.get("email");
-            userInfo.emailVerified = (Boolean) claims.getOrDefault("email_verified", false);
-            userInfo.audience = (String) claims.get("aud");
-            userInfo.issuer = (String) claims.get("iss");
-            
-            Long iat = ((Number) claims.get("iat")).longValue();
-            Long exp = ((Number) claims.get("exp")).longValue();
-            userInfo.issuedAt = iat;
-            userInfo.expiresAt = exp;
-            
-            log.debug("Successfully parsed Apple id_token");
-            return userInfo;
-        } catch (Exception e) {
-            log.error("Error parsing Apple id_token", e);
-            throw new RuntimeException("Failed to parse Apple id_token: " + e.getMessage(), e);
-        }
-    }
-    
-    /**
-     * Guarda el OAuth token en la base de datos
-     */
-    private void guardarOAuthToken(String proveedor, GoogleUserInfo userInfo, 
-                                   GoogleTokenResponse tokenResponse, Integer usuarioId) {
-        OAuthToken oauthToken = new OAuthToken();
-        oauthToken.usuarioId = usuarioId;
-        oauthToken.proveedor = proveedor;
-        oauthToken.proveedorUsuarioId = userInfo.sub;
-        oauthToken.accessToken = tokenResponse.accessToken;
-        oauthToken.refreshToken = tokenResponse.refreshToken;
-        oauthToken.idToken = tokenResponse.idToken;
-        oauthToken.tokenType = tokenResponse.tokenType;
-        oauthToken.expiresIn = tokenResponse.expiresIn;
-        oauthToken.scope = tokenResponse.scope;
-        oauthToken.emailProveedor = userInfo.email;
-        oauthToken.nombreProveedor = userInfo.name;
-        oauthToken.fotoUrl = userInfo.picture;
-        oauthToken.creadoEn = LocalDateTime.now();
-        if (tokenResponse.expiresIn != null) {
-            oauthToken.expiraEn = LocalDateTime.now().plusSeconds(tokenResponse.expiresIn);
-        }
-        oauthToken.persist();
-        log.debug("Saved OAuth token for {}:{}", proveedor, userInfo.sub);
-    }
-    
-    /**
-     * Generar URL de login OAuth para un proveedor
-     */
+
     public String generarUrlLoginGoogle(String state) {
-        return String.format(
-            "https://accounts.google.com/o/oauth2/v2/auth?client_id=%s&redirect_uri=%s&response_type=code&scope=openid%%20profile%%20email&state=%s",
-            googleClientId,
-            urlEncoded(redirectUri("google")),
-            state
-        );
+        return "https://accounts.google.com/o/oauth2/v2/auth?client_id=" + codificar(googleClientId)
+            + "&redirect_uri=" + codificar(redirectUri("google"))
+            + "&response_type=code&scope=openid%20profile%20email&state=" + codificar(state);
     }
-    
+
     public String generarUrlLoginFacebook(String state) {
-        return String.format(
-            "https://www.facebook.com/v18.0/dialog/oauth?client_id=%s&redirect_uri=%s&scope=public_profile,email&state=%s",
-            facebookClientId,
-            urlEncoded(redirectUri("facebook")),
-            state
-        );
+        return "https://www.facebook.com/v18.0/dialog/oauth?client_id=" + codificar(facebookClientId)
+            + "&redirect_uri=" + codificar(redirectUri("facebook"))
+            + "&scope=public_profile,email&state=" + codificar(state);
     }
-    
+
     public String generarUrlLoginApple(String state) {
-        return String.format(
-            "https://appleid.apple.com/auth/authorize?client_id=%s&redirect_uri=%s&response_type=code&scope=openid%%20email&state=%s",
-            appleClientId,
-            urlEncoded(redirectUri("apple")),
-            state
-        );
+        return "https://appleid.apple.com/auth/authorize?client_id=" + codificar(appleClientId)
+            + "&redirect_uri=" + codificar(redirectUri("apple"))
+            + "&response_type=code&scope=openid%20email&state=" + codificar(state);
     }
-    
-    private String urlEncoded(String url) {
-        return url.replace(":", "%3A").replace("/", "%2F");
+
+    private static String codificar(String valor) {
+        return URLEncoder.encode(String.valueOf(valor), StandardCharsets.UTF_8);
     }
 }
