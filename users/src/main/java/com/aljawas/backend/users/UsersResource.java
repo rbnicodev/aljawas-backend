@@ -7,6 +7,8 @@ import com.aljawas.backend.users.dto.BalanceDto;
 import com.aljawas.backend.users.dto.CrearUsuarioDto;
 import com.aljawas.backend.users.dto.UsuarioResponseDto;
 import com.aljawas.backend.shared.ApiResponse;
+import com.aljawas.backend.shared.paginacion.Pagina;
+import com.aljawas.backend.shared.paginacion.PeticionPagina;
 import com.aljawas.backend.users.model.Usuario;
 import com.aljawas.backend.auth.annotation.Secure;
 import static com.aljawas.backend.auth.annotation.Permisos.*;
@@ -46,16 +48,15 @@ public class UsersResource {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {USERS_LISTAR})
-    public Response listarUsuarios() {
+    public Response listarUsuarios(@QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
         JwtSecurityContext.JwtPrincipal solicitante = solicitante();
         List<Usuario> usuarios = usuarioService.obtenerVisiblesPara(
             solicitante.getUserId(), solicitante.getLocalId(),
             Boolean.TRUE.equals(solicitante.isGod()), gestionaUsuarios());
-        List<UsuarioResponseDto> dtos = usuarios.stream()
-            .map(usuarioService::convertirADto)
-            .collect(Collectors.toList());
-        
-        return Response.ok(ApiResponse.success(dtos, "Usuarios obtenidos exitosamente")).build();
+        // Paginación en memoria: la visibilidad se decide en Java y un local tiene pocos usuarios
+        Pagina<UsuarioResponseDto> pagina = Pagina.de(usuarios, PeticionPagina.de(page, pageSize))
+            .map(usuarioService::convertirADto);
+        return Response.ok(ApiResponse.paginada(pagina, "Usuarios obtenidos exitosamente")).build();
     }
     
     /**

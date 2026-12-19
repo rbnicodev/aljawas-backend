@@ -1,5 +1,8 @@
 package com.aljawas.backend.payments.service;
 
+import com.aljawas.backend.shared.paginacion.PeticionPagina;
+import com.aljawas.backend.shared.paginacion.Pagina;
+import com.aljawas.backend.shared.paginacion.ConsultaPaginada;
 import com.aljawas.backend.payments.model.Factura;
 import com.aljawas.backend.payments.model.Pago;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -62,15 +65,23 @@ public class PagoService {
         return Optional.ofNullable(em.find(Pago.class, id));
     }
 
-    public List<Pago> obtenerPorLocal(Integer localId) {
-        return em.createQuery("SELECT p FROM Pago p WHERE p.localId = :localId ORDER BY p.fechaCreacion DESC", Pago.class)
-            .setParameter("localId", localId)
-            .getResultList();
+    public Pagina<Pago> paginaPorLocal(Integer localId, PeticionPagina peticion) {
+        return ConsultaPaginada.de(em, Pago.class, "p", "FROM Pago p WHERE p.localId = :localId")
+            .param("localId", localId)
+            .ordenadaPor("p.fechaCreacion DESC, p.id DESC")
+            .pagina(peticion);
     }
 
-    public List<Pago> obtenerPorUsuario(Integer usuarioId) {
-        return em.createQuery("SELECT p FROM Pago p WHERE p.usuarioId = :usuarioId ORDER BY p.fechaCreacion DESC", Pago.class)
-            .setParameter("usuarioId", usuarioId)
-            .getResultList();
+    /** Cobros del usuario; con localId solo los de ese local (null = todos, para el god). */
+    public Pagina<Pago> paginaPorUsuario(Integer usuarioId, Integer localId, PeticionPagina peticion) {
+        String filtroLocal = localId == null ? "" : " AND p.localId = :localId";
+        ConsultaPaginada<Pago> consulta = ConsultaPaginada
+            .de(em, Pago.class, "p", "FROM Pago p WHERE p.usuarioId = :usuarioId" + filtroLocal)
+            .param("usuarioId", usuarioId)
+            .ordenadaPor("p.fechaCreacion DESC, p.id DESC");
+        if (localId != null) {
+            consulta.param("localId", localId);
+        }
+        return consulta.pagina(peticion);
     }
 }

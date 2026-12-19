@@ -12,6 +12,8 @@ import com.aljawas.backend.payments.service.FacturaService;
 import com.aljawas.backend.payments.service.PagoService;
 import com.aljawas.backend.payments.service.PaymentsException;
 import com.aljawas.backend.shared.ApiResponse;
+import com.aljawas.backend.shared.paginacion.Pagina;
+import com.aljawas.backend.shared.paginacion.PeticionPagina;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
@@ -52,11 +54,12 @@ public class PaymentsResource {
 
     @GET
     @Secure(permissions = {LISTAR})
-    public Response listarPagos(@QueryParam("localId") Integer localId) {
+    public Response listarPagos(@QueryParam("localId") Integer localId,
+                                @QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
         JwtPrincipal p = principal();
-        List<PagoResponseDto> data = pagos.obtenerPorLocal(localDe(p, localId)).stream()
-            .map(PagoResponseDto::from).toList();
-        return ok(data, "Cobros del local");
+        Pagina<PagoResponseDto> data = pagos.paginaPorLocal(localDe(p, localId), PeticionPagina.de(page, pageSize))
+            .map(PagoResponseDto::from);
+        return paginada(data, "Cobros del local");
     }
 
     @GET
@@ -72,12 +75,13 @@ public class PaymentsResource {
     @GET
     @Path("/usuario/{id}")
     @Secure(permissions = {LISTAR})
-    public Response pagosDeUsuario(@PathParam("id") Integer usuarioId) {
+    public Response pagosDeUsuario(@PathParam("id") Integer usuarioId,
+                                   @QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
         JwtPrincipal p = principal();
-        List<PagoResponseDto> data = pagos.obtenerPorUsuario(usuarioId).stream()
-            .filter(pago -> pago.getLocalId().equals(p.getLocalId()) || Boolean.TRUE.equals(p.isGod()))
-            .map(PagoResponseDto::from).toList();
-        return ok(data, "Cobros del usuario");
+        Integer local = Boolean.TRUE.equals(p.isGod()) ? null : p.getLocalId();
+        Pagina<PagoResponseDto> data = pagos.paginaPorUsuario(usuarioId, local, PeticionPagina.de(page, pageSize))
+            .map(PagoResponseDto::from);
+        return paginada(data, "Cobros del usuario");
     }
 
     @POST
@@ -93,23 +97,28 @@ public class PaymentsResource {
     @GET
     @Path("/facturas/local/{localId}")
     @Secure(permissions = {LISTAR})
-    public Response facturasDeLocal(@PathParam("localId") Integer localId) {
+    public Response facturasDeLocal(@PathParam("localId") Integer localId,
+                                    @QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
         JwtPrincipal p = principal();
         verificarLocal(p, localId);
-        return ok(convertir(facturas.obtenerPorLocal(localId)), "Facturas del local");
+        return paginada(facturas.convertirADtos(facturas.paginaPorLocal(localId, PeticionPagina.de(page, pageSize))),
+            "Facturas del local");
     }
 
     /** Facturas de un usuario y las comunes de su local. Solo el propio usuario, un god o quien tenga payments.listar. */
     @GET
     @Path("/facturas/usuario/{usuarioId}")
     @Secure
-    public Response facturasDeUsuario(@PathParam("usuarioId") Integer usuarioId, @QueryParam("localId") Integer localId) {
+    public Response facturasDeUsuario(@PathParam("usuarioId") Integer usuarioId, @QueryParam("localId") Integer localId,
+                                      @QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
         JwtPrincipal p = principal();
         if (!puedeVer(p, usuarioId)) {
             throw new PaymentsException(Response.Status.FORBIDDEN, "PERMISO_DENEGADO",
                 "No tienes permiso para ver las facturas de este usuario");
         }
-        return ok(convertir(facturas.obtenerPorUsuario(localDe(p, localId), usuarioId)), "Facturas del usuario");
+        return paginada(facturas.convertirADtos(
+            facturas.paginaPorUsuario(localDe(p, localId), usuarioId, PeticionPagina.de(page, pageSize))),
+            "Facturas del usuario");
     }
 
     @GET
@@ -173,6 +182,10 @@ public class PaymentsResource {
 
     private Response ok(Object data, String mensaje) {
         return Response.ok(ApiResponse.success(data, mensaje)).build();
+    }
+
+    private <T> Response paginada(Pagina<T> pagina, String mensaje) {
+        return Response.ok(ApiResponse.paginada(pagina, mensaje)).build();
     }
 
     private Response created(Object data, String mensaje) {

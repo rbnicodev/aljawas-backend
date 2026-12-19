@@ -18,6 +18,12 @@
             <artifactId>jakarta.enterprise.cdi-api</artifactId>
             <scope>provided</scope>
         </dependency>
+        <!-- Consultas paginadas -->
+        <dependency>
+            <groupId>jakarta.persistence</groupId>
+            <artifactId>jakarta.persistence-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
         <!-- ExceptionMapper globales (formato de error único) -->
         <dependency>
             <groupId>io.quarkus</groupId>
