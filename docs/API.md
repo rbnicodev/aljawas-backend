@@ -94,7 +94,7 @@ exige. `GET /api/auth/me` devuelve los permisos actuales, para mostrar u ocultar
 | `PAGINACION_INVALIDA` | 400 | `page` o `pageSize` fuera de rango |
 | `NO_AUTENTICADO` | 401 | Falta el token, ha caducado o no es válido |
 | `SIN_PERMISOS` | 403 | El token no tiene el permiso que exige el endpoint |
-| `PERMISO_DENEGADO` | 403 | Comprobación de permiso dentro de la operación (mesas, facturas ajenas) |
+| `PERMISO_DENEGADO` | 403 | Comprobación de permiso dentro de la operación (facturas de otro usuario) |
 | `NO_ENCONTRADO` | 404 | El recurso no existe o es de otro local |
 | `METODO_NO_PERMITIDO` | 405 | Verbo HTTP no soportado en esa ruta |
 | `CONFLICTO` | 409 | Choca con el estado actual (p. ej. duplicado) |

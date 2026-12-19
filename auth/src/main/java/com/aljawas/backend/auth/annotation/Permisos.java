@@ -30,6 +30,10 @@ public final class Permisos {
     public static final String PAYMENTS_LISTAR = "payments.listar";
     public static final String PAYMENTS_PROCESAR = "payments.procesar";
 
+    public static final String MESAS_LISTAR = "mesas.listar";
+    public static final String MESAS_RESERVAR = "mesas.reservar";
+    public static final String MESAS_GESTIONAR = "mesas.gestionar";
+
     public static final String ADMIN_USUARIOS = "admin.usuarios";
     public static final String ADMIN_PARAMETROS = "admin.parametros";
 

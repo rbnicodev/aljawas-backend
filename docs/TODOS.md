@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-19 · 166 tests en verde (`mvn clean install`)
+**Última revisión**: 2026-12-19 · 169 tests en verde (`mvn clean install`)
 
 ---
 
@@ -29,12 +29,12 @@ El frontend actual (`reserva-app`) es un prototipo sin backend; se rehará sobre
 - [ ] Paginación en mesas (reservas de un turno, mis reservas) si llegan a crecer.
 - [x] **OpenAPI como contrato** (`/openapi.json`, guía en [`docs/API.md`](API.md)). Los endpoints devuelven `ApiResponse<T>` tipado en vez de `Response`, así el spec trae el esquema de cada `data`. `ContratoApiFilter` publica la seguridad de `@Secure` (esquema Bearer, 401/403, permisos), el 201 de `@ResponseStatus`, el esquema de error común `RespuestaError`, una etiqueta por módulo y operationIds cortos. `ContratoOpenApiTest` impide que un endpoint quede sin tipar. Sustituye al `docs/API_CONTRACTS.md` que nunca llegó a existir.
 - [x] Los fallos de Bean Validation (`@Valid`) responden 400 `DATOS_INVALIDOS` con el formato común (antes, el formato propio de Quarkus).
-- [ ] **Mesas comprueba permisos por su cuenta** (`PermisosService.requerir`, consulta a BBDD en cada petición) en vez de `@Secure(permissions)` como el resto. Además no filtra roles inactivos (`roles.activo`), a diferencia de `PermisosUsuarioService`. Pasarlo a `@Secure`: unifica criterio y el spec mostraría sus permisos (hoy solo dice "requiere estar autenticado").
+- [x] **Mesas usa `@Secure(permissions)`** como el resto de módulos. Antes comprobaba los permisos con una consulta propia a BBDD (`PermisosService`, eliminado) que no filtraba los roles inactivos. Ahora sale del token como en toda la API, y la falta de permiso responde 403 `SIN_PERMISOS` (antes `PERMISO_DENEGADO`). La regla de gestor dentro de las reservas usa `JwtPrincipal.tienePermiso`. Constantes `MESAS_*` en `Permisos`.
 - [x] **Perfiles fijos por local** (decidido 2026-12-19): Usuario Estándar, Tesorero, Redactor de Noticias, Chef / Gestor de Menús y Administrador Local (`PerfilesInicializador.PERFILES`). Se crean al dar de alta el local, con sus roles copiados de los globales; V28 los sembró en los locales que no tenían (antes solo LOCAL_DEMO: en un local nuevo no se podía dar de alta usuarios). `GET /api/perfiles` incluye los `permisos` de cada perfil. Si un local necesita perfiles propios, se añadiría su CRUD (el modelo ya es por local).
 
 ### P3 - Calidad e infraestructura
 - [ ] **CI** con GitHub Actions: `mvn verify` con un servicio PostgreSQL para la BBDD `aljawas_test`.
-- [ ] Tests de endpoint de rechazo entre locales en mesas (turnos, platos, reservas).
+- [x] Tests de endpoint de mesas (`MesasSeguridadTest`): permisos y rechazo entre locales (plantillas, turnos, menú, platos, reservas).
 - [x] Quitados los `/health` manuales de cada módulo: se usa `quarkus-smallrye-health` (`/q/health`, `/q/health/live`, `/q/health/ready`).
 - [ ] Limpiar la documentación de la raíz (unos 20 `.md` de noviembre, varios obsoletos) y los scripts que se solapan.
 

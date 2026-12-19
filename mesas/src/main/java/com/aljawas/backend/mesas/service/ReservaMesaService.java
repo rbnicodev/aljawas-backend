@@ -34,15 +34,13 @@ import java.util.Objects;
 @ApplicationScoped
 public class ReservaMesaService {
 
-    public static final String PERMISO_GESTIONAR = "mesas.gestionar";
+    public static final String PERMISO_GESTIONAR = com.aljawas.backend.auth.annotation.Permisos.MESAS_GESTIONAR;
     static final String CONCEPTO_FACTURA = "menus_mesa";
     private static final String DESCRIPCION_FACTURA = "Menús de mesas (turnos)";
 
     @PersistenceContext
     private EntityManager em;
 
-    @Inject
-    PermisosService permisos;
 
     @Inject
     ParametrosMesaService parametros;
@@ -84,7 +82,7 @@ public class ReservaMesaService {
         ReservaMesa reserva = bloquearReserva(reservaId);
         verificarLocal(principal, reserva.getLocalId());
         TurnoMesa turno = bloquearTurno(reserva.getTurnoId());
-        boolean gestor = permisos.tiene(principal, PERMISO_GESTIONAR);
+        boolean gestor = principal.tienePermiso(PERMISO_GESTIONAR);
         ReglasMesa.ModoEdicion modo = verificarAcceso(principal, reserva, turno, gestor, false);
 
         Calculo calculo = calcular(turno, req, reserva.getId());
@@ -108,7 +106,7 @@ public class ReservaMesaService {
         ReservaMesa reserva = bloquearReserva(reservaId);
         verificarLocal(principal, reserva.getLocalId());
         TurnoMesa turno = bloquearTurno(reserva.getTurnoId());
-        boolean gestor = permisos.tiene(principal, PERMISO_GESTIONAR);
+        boolean gestor = principal.tienePermiso(PERMISO_GESTIONAR);
         verificarAcceso(principal, reserva, turno, gestor, true);
 
         boolean teniaFactura = reserva.getFacturaId() != null;
@@ -131,7 +129,6 @@ public class ReservaMesaService {
     }
 
     public List<ReservaMesaResponse> reservasDeTurno(JwtPrincipal principal, Integer turnoId) {
-        permisos.requerir(principal, PERMISO_GESTIONAR);
         TurnoMesa turno = turno(turnoId);
         verificarLocal(principal, turno.getLocalId());
         List<ReservaMesa> reservas = em.createQuery(
