@@ -6,10 +6,10 @@ import jakarta.validation.constraints.NotBlank;
 
 public class CreateReservaDayDto {
     
-    @NotNull(message = "usuario_id es obligatorio")
+    /** Opcional: por defecto, el usuario del token. Reservar para otro exige reservations.editar */
     private Integer usuarioId;
     
-    @NotNull(message = "local_id es obligatorio")
+    /** Opcional: por defecto, el local del token (el god debe indicarlo) */
     private Integer localId;
     
     @NotNull(message = "fecha_reserva es obligatoria")

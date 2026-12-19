@@ -1,187 +1,172 @@
 package com.aljawas.backend.reservations;
 
-import org.jboss.resteasy.reactive.ResponseStatus;
-import com.aljawas.backend.shared.error.ApiException;
-import com.aljawas.backend.reservations.service.ReservaDayService;
-import com.aljawas.backend.reservations.dto.ReservaDayResponseDto;
-import com.aljawas.backend.reservations.dto.CreateReservaDayDto;
-import com.aljawas.backend.reservations.model.ReservaDay;
-import com.aljawas.backend.shared.ApiResponse;
-import com.aljawas.backend.shared.paginacion.Pagina;
-import com.aljawas.backend.shared.paginacion.PeticionPagina;
 import com.aljawas.backend.auth.annotation.Secure;
 import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
-import static com.aljawas.backend.auth.annotation.Permisos.*;
+import com.aljawas.backend.reservations.dto.CreateReservaDayDto;
+import com.aljawas.backend.reservations.dto.ReservaDayResponseDto;
+import com.aljawas.backend.reservations.model.ReservaDay;
+import com.aljawas.backend.reservations.service.ReservaDayService;
+import com.aljawas.backend.shared.ApiResponse;
+import com.aljawas.backend.shared.error.ApiException;
+import com.aljawas.backend.shared.paginacion.Pagina;
+import com.aljawas.backend.shared.paginacion.PeticionPagina;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.SecurityContext;
+import org.jboss.resteasy.reactive.ResponseStatus;
+
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Map;
 
+import static com.aljawas.backend.auth.annotation.Permisos.*;
+
+/**
+ * Reservas de día completo del local: como mucho una por día y local.
+ * Cada socio reserva, edita y cancela las suyas; con reservations.editar se gestionan las de cualquiera.
+ */
 @Path("/api/reservations/day")
+@Produces(MediaType.APPLICATION_JSON)
 public class ReservaDayResource {
-    
+
     @Inject
-    private ReservaDayService reservaDayService;
-    
+    ReservaDayService reservaDayService;
+
     @Context
-    private SecurityContext securityContext;
-    
+    SecurityContext securityContext;
+
     /**
-     * GET /api/reservations/day - Listar todas las reservas de día
+     * GET /api/reservations/day - Reservas activas del local. Con desde/hasta (YYYY-MM-DD, incluidos)
+     * devuelve las de ese rango en orden de fecha, para pintar un calendario.
      */
     @GET
-    @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {RESERVATIONS_LISTAR})
-    public ApiResponse<List<ReservaDayResponseDto>> listarReservas(@QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
-        return paginada(reservaDayService.pagina(localDelToken(), null, null, PeticionPagina.de(page, pageSize)),
-            "Reservas obtenidas exitosamente");
+    public ApiResponse<List<ReservaDayResponseDto>> listarReservas(@QueryParam("desde") String desde,
+                                                                   @QueryParam("hasta") String hasta,
+                                                                   @QueryParam("page") Integer page,
+                                                                   @QueryParam("pageSize") Integer pageSize) {
+        LocalDate inicio = fecha(desde);
+        LocalDate fin = fecha(hasta);
+        if (inicio != null && fin != null && fin.isBefore(inicio)) {
+            throw new ApiException(Response.Status.BAD_REQUEST, "FECHA_INVALIDA", "hasta no puede ser anterior a desde");
+        }
+        return paginada(reservaDayService.pagina(localDelToken(), null, null, inicio, fin,
+            PeticionPagina.de(page, pageSize)), "Reservas obtenidas exitosamente");
     }
-    
+
     /**
      * GET /api/reservations/day/{id} - Obtener una reserva específica
      */
     @GET
     @Path("/{id}")
-    @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {RESERVATIONS_LISTAR})
     public ApiResponse<ReservaDayResponseDto> obtenerReserva(@PathParam("id") Integer id) {
-        ReservaDay reserva = reservaDayService.obtenerPorId(id).orElse(null);
-        if (reserva == null || !principal().puedeAccederA(reserva.getLocalId())) {
-            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Reserva no encontrada");
-        }
-        
-        ReservaDayResponseDto dto = reservaDayService.convertirADto(reserva);
-        return ApiResponse.success(dto, "Reserva obtenida exitosamente");
+        return ApiResponse.success(reservaDayService.convertirADto(reservaAccesible(id)), "Reserva obtenida exitosamente");
     }
-    
+
     /**
-     * GET /api/reservations/day/usuario/{usuarioId} - Obtener reservas de un usuario
+     * GET /api/reservations/day/usuario/{usuarioId} - Reservas activas de un usuario
      */
     @GET
     @Path("/usuario/{usuarioId}")
-    @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {RESERVATIONS_LISTAR})
     public ApiResponse<List<ReservaDayResponseDto>> obtenerReservasUsuario(@PathParam("usuarioId") Integer usuarioId,
                                            @QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
-        return paginada(reservaDayService.pagina(localDelToken(), usuarioId, null, PeticionPagina.de(page, pageSize)),
-            "Reservas del usuario obtenidas exitosamente");
+        return paginada(reservaDayService.pagina(localDelToken(), usuarioId, null, null, null,
+            PeticionPagina.de(page, pageSize)), "Reservas del usuario obtenidas exitosamente");
     }
-    
+
     /**
      * GET /api/reservations/day/local/{localId} - Obtener reservas de un local
      */
     @GET
     @Path("/local/{localId}")
-    @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {RESERVATIONS_LISTAR})
     public ApiResponse<List<ReservaDayResponseDto>> obtenerReservasLocal(@PathParam("localId") Integer localId,
                                          @QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
         if (!principal().puedeAccederA(localId)) {
             throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Local no encontrado");
         }
-        return paginada(reservaDayService.pagina(localId, null, null, PeticionPagina.de(page, pageSize)),
+        return paginada(reservaDayService.pagina(localId, null, null, null, null, PeticionPagina.de(page, pageSize)),
             "Reservas del local obtenidas exitosamente");
     }
-    
+
     /**
      * GET /api/reservations/day/fecha/{fecha} - Obtener reservas por fecha específica
      */
     @GET
     @Path("/fecha/{fecha}")
-    @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {RESERVATIONS_LISTAR})
     public ApiResponse<List<ReservaDayResponseDto>> obtenerReservasPorFecha(@PathParam("fecha") String fecha,
                                             @QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
-        LocalDate fechaReserva;
-        try {
-            fechaReserva = LocalDate.parse(fecha);
-        } catch (DateTimeParseException e) {
-            throw new ApiException(Response.Status.BAD_REQUEST, "FECHA_INVALIDA", "Formato de fecha inválido. Usa YYYY-MM-DD");
-        }
-        return paginada(reservaDayService.pagina(localDelToken(), null, fechaReserva, PeticionPagina.de(page, pageSize)),
-            "Reservas para la fecha obtenidas exitosamente");
+        return paginada(reservaDayService.pagina(localDelToken(), null, fecha(fecha), null, null,
+            PeticionPagina.de(page, pageSize)), "Reservas para la fecha obtenidas exitosamente");
     }
-    
+
     /**
-     * POST /api/reservations/day - Crear una nueva reserva de día
+     * POST /api/reservations/day - Reservar un día. Sin usuarioId reserva para uno mismo; sin localId,
+     * en el local del token. Errores: DIA_OCUPADO (409), FECHA_INVALIDA (400), RESERVA_NO_PROPIA (403).
      */
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
-    @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {RESERVATIONS_CREAR})
     @ResponseStatus(201)
     public ApiResponse<ReservaDayResponseDto> crearReserva(CreateReservaDayDto dto) {
-        if (dto.getUsuarioId() == null || dto.getLocalId() == null || dto.getFechaReserva() == null) {
-            throw new ApiException(Response.Status.BAD_REQUEST, "PETICION_INVALIDA", "usuarioId, localId y fechaReserva son obligatorios");
+        JwtPrincipal yo = principal();
+        if (dto == null || dto.getFechaReserva() == null) {
+            throw new ApiException(Response.Status.BAD_REQUEST, "PETICION_INVALIDA", "fechaReserva es obligatoria");
         }
-        
-        if (!principal().puedeAccederA(dto.getLocalId())) {
+        Integer localId = dto.getLocalId() != null ? dto.getLocalId() : yo.getLocalId();
+        if (localId == null) {
+            throw new ApiException(Response.Status.BAD_REQUEST, "PETICION_INVALIDA", "localId es obligatorio");
+        }
+        if (!yo.puedeAccederA(localId)) {
             throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Local no encontrado");
         }
-
-        if (dto.getFechaReserva().isBefore(LocalDate.now())) {
-            throw new ApiException(Response.Status.BAD_REQUEST, "FECHA_INVALIDA", "No se pueden crear reservas para fechas pasadas");
+        Integer usuarioId = dto.getUsuarioId() != null ? dto.getUsuarioId() : yo.getUserId();
+        if (!usuarioId.equals(yo.getUserId())) {
+            exigirGestion();
+            if (!reservaDayService.usuarioDelLocal(usuarioId, localId)) {
+                throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Usuario no encontrado");
+            }
         }
-        
-        ReservaDay reserva = reservaDayService.crearReserva(
-            dto.getUsuarioId(), 
-            dto.getLocalId(), 
-            dto.getFechaReserva(),
-            dto.getDescripcion()
-        );
-        
-        ReservaDayResponseDto responseDto = reservaDayService.convertirADto(reserva);
-        return ApiResponse.success(responseDto, "Reserva creada exitosamente");
+        if (dto.getFechaReserva().isBefore(LocalDate.now())) {
+            throw new ApiException(Response.Status.BAD_REQUEST, "FECHA_INVALIDA", "No se pueden reservar días pasados");
+        }
+
+        ReservaDay reserva = reservaDayService.crearReserva(usuarioId, localId, dto.getFechaReserva(),
+            dto.getDescripcion());
+        return ApiResponse.success(reservaDayService.convertirADto(reserva), "Día reservado");
     }
-    
+
     /**
-     * PUT /api/reservations/day/{id} - Actualizar una reserva
+     * PUT /api/reservations/day/{id} - Cambiar la descripción de una reserva (la fecha no se cambia:
+     * se cancela y se reserva otra).
      */
     @PUT
     @Path("/{id}")
     @Consumes(MediaType.APPLICATION_JSON)
-    @Produces(MediaType.APPLICATION_JSON)
-    @Secure(permissions = {RESERVATIONS_EDITAR})
+    @Secure(permissions = {RESERVATIONS_EDITAR, RESERVATIONS_CREAR})
     public ApiResponse<ReservaDayResponseDto> actualizarReserva(@PathParam("id") Integer id, CreateReservaDayDto dto) {
-        if (!reservaDeLocalDelToken(id)) {
-            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Reserva no encontrada");
-        }
-        ReservaDay reserva = reservaDayService.actualizarReserva(
-            id, 
-            dto.getDescripcion(), 
-            null
-        );
-        
-        if (reserva == null) {
-            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Reserva no encontrada");
-        }
-        
-        ReservaDayResponseDto responseDto = reservaDayService.convertirADto(reserva);
-        return ApiResponse.success(responseDto, "Reserva actualizada exitosamente");
+        ReservaDay reserva = reservaModificable(id);
+        reserva = reservaDayService.actualizarDescripcion(reserva.getId(), dto == null ? null : dto.getDescripcion());
+        return ApiResponse.success(reservaDayService.convertirADto(reserva), "Reserva actualizada exitosamente");
     }
-    
+
     /**
-     * DELETE /api/reservations/day/{id} - Cancelar una reserva
+     * DELETE /api/reservations/day/{id} - Cancelar una reserva propia (o cualquiera con reservations.editar).
+     * Los días pasados no se cancelan: RESERVA_PASADA (409).
      */
     @DELETE
     @Path("/{id}")
-    @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {RESERVATIONS_CANCELAR})
-    public ApiResponse<Void> cancelarReserva(@PathParam("id") Integer id, @QueryParam("motivo") String motivo) {
-        boolean cancelada = reservaDeLocalDelToken(id)
-            && reservaDayService.cancelarReserva(id, motivo != null ? motivo : "Sin especificar");
-        
-        if (!cancelada) {
-            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Reserva no encontrada");
-        }
-        
-        return ApiResponse.success(null, "Reserva cancelada exitosamente");
+    public void cancelarReserva(@PathParam("id") Integer id, @QueryParam("motivo") String motivo) {
+        ReservaDay reserva = reservaModificable(id);
+        reservaDayService.cancelarReserva(reserva.getId(), motivo != null && !motivo.isBlank() ? motivo : "Sin especificar");
     }
 
     private JwtPrincipal principal() {
@@ -195,12 +180,47 @@ public class ReservaDayResource {
     }
 
     private ApiResponse<List<ReservaDayResponseDto>> paginada(Pagina<ReservaDay> pagina, String mensaje) {
-        return ApiResponse.paginada(pagina.map(reservaDayService::convertirADto), mensaje);
+        Map<Integer, String> nombres = reservaDayService.nombres(
+            pagina.items().stream().map(ReservaDay::getUsuarioId).distinct().toList());
+        return ApiResponse.paginada(pagina.map(r -> reservaDayService.convertirADto(r, nombres.get(r.getUsuarioId()))),
+            mensaje);
     }
 
-    private boolean reservaDeLocalDelToken(Integer id) {
+    private ReservaDay reservaAccesible(Integer id) {
         return reservaDayService.obtenerPorId(id)
-            .map(r -> principal().puedeAccederA(r.getLocalId()))
-            .orElse(false);
+            .filter(r -> principal().puedeAccederA(r.getLocalId()))
+            .orElseThrow(() -> new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Reserva no encontrada"));
+    }
+
+    /** Reserva activa, propia (o con permiso de gestión) y de hoy en adelante. */
+    private ReservaDay reservaModificable(Integer id) {
+        ReservaDay reserva = reservaAccesible(id);
+        if (Boolean.TRUE.equals(reserva.getCancelada())) {
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Reserva no encontrada");
+        }
+        if (!reserva.getUsuarioId().equals(principal().getUserId())) {
+            exigirGestion();
+        }
+        if (reserva.getFechaReserva().isBefore(LocalDate.now())) {
+            throw new ApiException(Response.Status.CONFLICT, "RESERVA_PASADA", "Ese día ya ha pasado");
+        }
+        return reserva;
+    }
+
+    private void exigirGestion() {
+        if (!principal().tienePermiso(RESERVATIONS_EDITAR)) {
+            throw new ApiException(Response.Status.FORBIDDEN, "RESERVA_NO_PROPIA", "Solo puedes gestionar tus reservas");
+        }
+    }
+
+    private static LocalDate fecha(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(texto);
+        } catch (DateTimeParseException e) {
+            throw new ApiException(Response.Status.BAD_REQUEST, "FECHA_INVALIDA", "Formato de fecha inválido. Usa YYYY-MM-DD");
+        }
     }
 }
