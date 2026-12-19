@@ -1,0 +1,7 @@
+# Variante provisional para un PC de casa publicado con Tailscale Funnel (ver docs/DESPLIEGUE.md, «Provisional»).
+# Tailscale pone el HTTPS y el dominio; Caddy solo filtra /api y escucha en local, sin abrir puertos al exterior.
+# Uso: en .env, DOMINIO_API=http://:80 y COMPOSE_FILE=docker-compose.yml:docker-compose.tailscale.yml
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:8088:80"
