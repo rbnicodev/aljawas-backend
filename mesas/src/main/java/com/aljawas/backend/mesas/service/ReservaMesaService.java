@@ -6,6 +6,7 @@ import com.aljawas.backend.mesas.dto.ComensalMesaResponse;
 import com.aljawas.backend.mesas.dto.DisponibilidadTurnoResponse;
 import com.aljawas.backend.mesas.dto.ReservaMesaRequest;
 import com.aljawas.backend.mesas.dto.ReservaMesaResponse;
+import com.aljawas.backend.mesas.dto.TurnoProximoResponse;
 import com.aljawas.backend.mesas.logic.ReglasMesa;
 import com.aljawas.backend.mesas.model.MenuMesa;
 import com.aljawas.backend.mesas.model.PlatoMesa;
@@ -23,7 +24,9 @@ import jakarta.ws.rs.core.Response;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -52,23 +55,47 @@ public class ReservaMesaService {
     public ReservaMesaResponse crear(JwtPrincipal principal, Integer turnoId, ReservaMesaRequest req) {
         TurnoMesa turno = bloquearTurno(turnoId);
         verificarLocal(principal, turno.getLocalId());
-        if (!ReglasMesa.dentroDePlazo(LocalDateTime.now(), turno.inicio(), 0)) {
-            throw new MesasException(Response.Status.CONFLICT, "TURNO_INICIADO", "El turno ya ha comenzado");
+        boolean gestor = principal.tienePermiso(PERMISO_GESTIONAR);
+        Integer usuarioId = req != null && req.usuarioId() != null ? req.usuarioId() : principal.getUserId();
+        boolean paraOtro = !usuarioId.equals(principal.getUserId());
+        if (paraOtro) {
+            if (!gestor) {
+                throw new MesasException(Response.Status.FORBIDDEN, "RESERVA_NO_PROPIA",
+                    "Solo el cuartelero puede reservar en nombre de otro socio");
+            }
+            boolean delLocal = !em.createQuery(
+                    "SELECT u.id FROM Usuario u WHERE u.id = :id AND u.localId = :local AND u.activo = true")
+                .setParameter("id", usuarioId).setParameter("local", turno.getLocalId())
+                .getResultList().isEmpty();
+            if (!delLocal) {
+                throw new MesasException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Usuario no encontrado");
+            }
+        }
+        if (!gestor) {
+            if (!ReglasMesa.dentroDePlazo(LocalDateTime.now(), turno.inicio(), 0)) {
+                throw new MesasException(Response.Status.CONFLICT, "TURNO_INICIADO", "El turno ya ha comenzado");
+            }
+            // Pasado el límite de edición no entran reservas nuevas: el cuartelero ya cuenta con las que hay
+            if (modoPara(turno) == ReglasMesa.ModoEdicion.CERRADA) {
+                throw new MesasException(Response.Status.CONFLICT, "FUERA_DE_PLAZO",
+                    "Las reservas para este turno están cerradas");
+            }
         }
         boolean yaReservo = em.createQuery(
                 "SELECT COUNT(r) FROM ReservaMesa r WHERE r.turnoId = :turnoId AND r.usuarioId = :usuarioId", Long.class)
             .setParameter("turnoId", turnoId)
-            .setParameter("usuarioId", principal.getUserId())
+            .setParameter("usuarioId", usuarioId)
             .getSingleResult() > 0;
         if (yaReservo) {
-            throw new MesasException(Response.Status.CONFLICT, "RESERVA_EXISTENTE", "Ya tienes una reserva para este turno");
+            throw new MesasException(Response.Status.CONFLICT, "RESERVA_EXISTENTE",
+                paraOtro ? "Ese socio ya tiene una reserva para este turno" : "Ya tienes una reserva para este turno");
         }
 
         Calculo calculo = calcular(turno, req, 0);
         ReservaMesa reserva = new ReservaMesa();
         reserva.setLocalId(turno.getLocalId());
         reserva.setTurnoId(turnoId);
-        reserva.setUsuarioId(principal.getUserId());
+        reserva.setUsuarioId(usuarioId);
         aplicar(reserva, calculo);
         em.persist(reserva);
         em.flush();
@@ -237,12 +264,9 @@ public class ReservaMesaService {
         if (gestor) {
             return ReglasMesa.ModoEdicion.LIBRE;
         }
-        Integer localId = turno.getLocalId();
-        int horasBorrado = parametros.entero(localId, ParametrosMesaService.HORAS_LIMITE_BORRADO);
-        int horasEdicion = turno.getHorasLimiteEdicion() != null
-            ? turno.getHorasLimiteEdicion()
-            : parametros.entero(localId, ParametrosMesaService.HORAS_LIMITE_EDICION);
-        ReglasMesa.ModoEdicion modo = ReglasMesa.modoEdicion(LocalDateTime.now(), turno.inicio(), horasBorrado, horasEdicion);
+        int horasBorrado = horasBorrado(turno);
+        int horasEdicion = horasEdicion(turno);
+        ReglasMesa.ModoEdicion modo = modoPara(turno);
         if (borrado && modo != ReglasMesa.ModoEdicion.LIBRE) {
             throw new MesasException(Response.Status.CONFLICT, "FUERA_DE_PLAZO",
                 "Fuera del plazo para borrar (" + horasBorrado + " horas antes del turno)");
@@ -252,6 +276,66 @@ public class ReservaMesaService {
                 "Fuera del plazo para modificar (" + horasEdicion + " horas antes del turno)");
         }
         return modo;
+    }
+
+    private int horasBorrado(TurnoMesa turno) {
+        return parametros.entero(turno.getLocalId(), ParametrosMesaService.HORAS_LIMITE_BORRADO);
+    }
+
+    /** Límite de edición del turno si lo tiene, o el global del local. */
+    private int horasEdicion(TurnoMesa turno) {
+        return turno.getHorasLimiteEdicion() != null
+            ? turno.getHorasLimiteEdicion()
+            : parametros.entero(turno.getLocalId(), ParametrosMesaService.HORAS_LIMITE_EDICION);
+    }
+
+    private ReglasMesa.ModoEdicion modoPara(TurnoMesa turno) {
+        return ReglasMesa.modoEdicion(LocalDateTime.now(), turno.inicio(), horasBorrado(turno), horasEdicion(turno));
+    }
+
+    /**
+     * Turnos del local que aún no han empezado, en orden, con aforo, precios, la reserva del usuario y su plazo.
+     */
+    public List<TurnoProximoResponse> proximos(JwtPrincipal principal, Integer localId) {
+        Integer local = resolverLocal(principal, localId);
+        boolean gestor = principal.tienePermiso(PERMISO_GESTIONAR);
+        LocalDateTime ahora = LocalDateTime.now();
+        List<TurnoMesa> turnos = em.createQuery(
+                "SELECT t FROM TurnoMesa t WHERE t.localId = :local AND t.fecha >= :hoy ORDER BY t.fecha, t.horaInicio, t.orden",
+                TurnoMesa.class)
+            .setParameter("local", local)
+            .setParameter("hoy", ahora.toLocalDate())
+            .getResultList()
+            .stream().filter(t -> t.inicio().isAfter(ahora)).toList();
+        if (turnos.isEmpty()) {
+            return List.of();
+        }
+        int aforoAdultos = parametros.entero(local, ParametrosMesaService.AFORO_ADULTOS);
+        int aforoNinos = parametros.entero(local, ParametrosMesaService.AFORO_NINOS);
+        Map<Integer, String> programas = new HashMap<>();
+        em.createQuery("SELECT p.id, p.nombre FROM ProgramaMesa p WHERE p.localId = :local", Object[].class)
+            .setParameter("local", local).getResultList()
+            .forEach(f -> programas.put((Integer) f[0], (String) f[1]));
+
+        return turnos.stream().map(t -> {
+            List<MenuMesa> menus = em.createQuery("SELECT m FROM MenuMesa m WHERE m.turnoId = :t", MenuMesa.class)
+                .setParameter("t", t.getId()).getResultList();
+            MenuMesa menu = menus.isEmpty() ? null : menus.get(0);
+            long platos = menu == null ? 0 : em.createQuery(
+                    "SELECT COUNT(p) FROM PlatoMesa p WHERE p.menuId = :m AND p.disponible = true", Long.class)
+                .setParameter("m", menu.getId()).getSingleResult();
+            long[] ocupados = ocupacion(t.getId(), 0);
+            Integer miReserva = em.createQuery(
+                    "SELECT r.id FROM ReservaMesa r WHERE r.turnoId = :t AND r.usuarioId = :u", Integer.class)
+                .setParameter("t", t.getId()).setParameter("u", principal.getUserId())
+                .getResultStream().findFirst().orElse(null);
+            ReglasMesa.ModoEdicion modo = gestor ? ReglasMesa.ModoEdicion.LIBRE : modoPara(t);
+            return new TurnoProximoResponse(t.getId(), t.getProgramaId(), programas.get(t.getProgramaId()), t.getNombre(),
+                t.getFecha(), t.getHoraInicio(),
+                menu == null ? null : menu.getPrecioAdulto(), menu == null ? null : menu.getPrecioNino(), platos,
+                ocupados[0], aforoAdultos, ocupados[1], aforoNinos, miReserva, modo.name(),
+                t.inicio().minusHours(horasBorrado(t)), t.inicio().minusHours(horasEdicion(t)));
+        }).toList();
     }
 
     /**
@@ -342,8 +426,10 @@ public class ReservaMesaService {
             .stream()
             .map(c -> new ComensalMesaResponse(c.getOrden(), c.getEntrantePlatoId(), c.getPrincipalPlatoId(), c.getPostrePlatoId()))
             .toList();
+        String nombre = em.createQuery("SELECT u.nombre FROM Usuario u WHERE u.id = :id", String.class)
+            .setParameter("id", reserva.getUsuarioId()).getResultStream().findFirst().orElse(null);
         return new ReservaMesaResponse(reserva.getId(), reserva.getLocalId(), reserva.getTurnoId(), reserva.getUsuarioId(),
-            reserva.getComensales(), reserva.getNinos(), reserva.getPrecioTotal(), reserva.getFacturaId(), detalle);
+            nombre, reserva.getComensales(), reserva.getNinos(), reserva.getPrecioTotal(), reserva.getFacturaId(), detalle);
     }
 
     private record Calculo(int adultos, int ninos, BigDecimal precio) {}

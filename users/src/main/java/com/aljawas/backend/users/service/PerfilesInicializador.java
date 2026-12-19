@@ -79,7 +79,8 @@ public class PerfilesInicializador {
         m.put("Usuario Estándar", new PerfilPorDefecto("Perfil básico para usuarios normales", List.of("usuario")));
         m.put("Tesorero", new PerfilPorDefecto("Perfil para gestionar pagos", List.of("usuario", "tesorero")));
         m.put("Redactor de Noticias", new PerfilPorDefecto("Perfil para redactar noticias", List.of("usuario", "noticias")));
-        m.put("Chef / Gestor de Menús", new PerfilPorDefecto("Perfil para gestionar menús", List.of("usuario", "menus")));
+        m.put("Cuartelero", new PerfilPorDefecto(
+            "Gestiona los menús, precios, turnos y reservas de mesa del local", List.of("usuario", "cuartelero")));
         m.put("Administrador Local", new PerfilPorDefecto("Perfil de administrador del local", List.of("administrador")));
         return Collections.unmodifiableMap(m);
     }

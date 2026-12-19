@@ -42,12 +42,13 @@ public final class ReglasMesa {
 
     public static ModoEdicion modoEdicion(LocalDateTime ahora, LocalDateTime inicioTurno,
                                           int horasLimiteBorrado, int horasLimiteEdicion) {
+        // El cierre manda: un turno con límite de edición mayor que el de borrado se cierra antes de su límite de borrado
+        if (!dentroDePlazo(ahora, inicioTurno, horasLimiteEdicion)) {
+            return ModoEdicion.CERRADA;
+        }
         if (dentroDePlazo(ahora, inicioTurno, horasLimiteBorrado)) {
             return ModoEdicion.LIBRE;
         }
-        if (dentroDePlazo(ahora, inicioTurno, horasLimiteEdicion)) {
-            return ModoEdicion.SOLO_AUMENTAR;
-        }
-        return ModoEdicion.CERRADA;
+        return ModoEdicion.SOLO_AUMENTAR;
     }
 }

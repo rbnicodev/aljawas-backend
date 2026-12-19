@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-19 · 184 tests en verde (`mvn clean install`)
+**Última revisión**: 2026-12-19 · 189 tests en verde (`mvn clean install`)
 
 ---
 
@@ -32,7 +32,7 @@ El frontend actual (`reserva-app`) es un prototipo sin backend; se rehará sobre
 - [x] **OpenAPI como contrato** (`/openapi.json`, guía en [`docs/API.md`](API.md)). Los endpoints devuelven `ApiResponse<T>` tipado en vez de `Response`, así el spec trae el esquema de cada `data`. `ContratoApiFilter` publica la seguridad de `@Secure` (esquema Bearer, 401/403, permisos), el 201 de `@ResponseStatus`, el esquema de error común `RespuestaError`, una etiqueta por módulo y operationIds cortos. `ContratoOpenApiTest` impide que un endpoint quede sin tipar.
 - [x] Los fallos de Bean Validation (`@Valid`) responden 400 `DATOS_INVALIDOS` con el formato común (antes, el formato propio de Quarkus).
 - [x] **Mesas usa `@Secure(permissions)`** como el resto de módulos. Antes comprobaba los permisos con una consulta propia a BBDD (`PermisosService`, eliminado) que no filtraba los roles inactivos. Ahora sale del token como en toda la API, y la falta de permiso responde 403 `SIN_PERMISOS` (antes `PERMISO_DENEGADO`). La regla de gestor dentro de las reservas usa `JwtPrincipal.tienePermiso`. Constantes `MESAS_*` en `Permisos`.
-- [x] **Perfiles fijos por local** (decidido 2026-12-19): Usuario Estándar, Tesorero, Redactor de Noticias, Chef / Gestor de Menús y Administrador Local (`PerfilesInicializador.PERFILES`). Se crean al dar de alta el local, con sus roles copiados de los globales; V28 los sembró en los locales que no tenían (antes solo LOCAL_DEMO: en un local nuevo no se podía dar de alta usuarios). `GET /api/perfiles` incluye los `permisos` de cada perfil. Si un local necesita perfiles propios, se añadiría su CRUD (el modelo ya es por local).
+- [x] **Perfiles fijos por local** (decidido 2026-12-19): Usuario Estándar, Tesorero, Redactor de Noticias, Cuartelero (antes Chef / Gestor de Menús, V31) y Administrador Local (`PerfilesInicializador.PERFILES`). Se crean al dar de alta el local, con sus roles copiados de los globales; V28 los sembró en los locales que no tenían (antes solo LOCAL_DEMO: en un local nuevo no se podía dar de alta usuarios). `GET /api/perfiles` incluye los `permisos` de cada perfil. Si un local necesita perfiles propios, se añadiría su CRUD (el modelo ya es por local).
 
 ### P3 - Calidad e infraestructura
 - [x] **CI** con GitHub Actions (`.github/workflows/ci.yml`): `mvn verify` con PostgreSQL 15 como servicio (`aljawas_test`) y claves JWT efímeras. Se ejecuta en push a `develop`/`master`, en PRs contra ellas y a mano.
@@ -134,6 +134,12 @@ Plazos (por turno, horas antes del inicio):
 - SOLO_AUMENTAR: entre el límite de borrado y el límite de edición. Solo se pueden añadir comensales, no quitarlos (`NO_REDUCIR_COMENSALES`). No se puede borrar (`FUERA_DE_PLAZO`).
 - CERRADA: después del límite de edición. No se puede modificar.
 - Los gestores (`mesas.gestionar`) no tienen plazos.
+- Pasado el límite de edición tampoco se crean reservas nuevas (antes solo se bloqueaban al empezar el turno). El cierre
+  manda aunque el límite de edición del turno sea mayor que el de borrado.
+- El **cuartelero** (perfil Cuartelero, `mesas.gestionar`) edita menús y precios, ve todas las reservas con nombre y
+  reserva en nombre de otro socio (`usuarioId` en `POST /turnos/{id}/reservas`), sin plazos.
+- `GET /api/mesas/turnos/proximos`: turnos que no han empezado con programa, precios, nº de platos, aforo, la reserva
+  del usuario (`miReservaId`), su `modo` (LIBRE, SOLO_AUMENTAR, CERRADA) y los límites de borrado y edición.
 
 Facturación: cada reserva actualiza una factura de menús por usuario y local (`facturas`, `usuario_id` informado). Si ya hay cobros que superan el nuevo importe, la reserva se rechaza (`IMPORTE_INFERIOR_COBRADO`). Por eso una reserva con cobros parciales no se puede borrar.
 

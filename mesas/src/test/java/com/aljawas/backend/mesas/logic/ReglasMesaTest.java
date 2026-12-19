@@ -71,4 +71,12 @@ class ReglasMesaTest {
         assertEquals(ReglasMesa.ModoEdicion.CERRADA,
             ReglasMesa.modoEdicion(LocalDateTime.of(2026, 11, 25, 22, 0), inicio, 72, 24));
     }
+
+    @Test
+    void conLimiteDeEdicionMayorQueElDeBorradoElCierreMandaSobreElBorrado() {
+        LocalDateTime inicio = LocalDateTime.of(2030, 1, 10, 14, 0);
+        // 30 días antes: dentro del límite de borrado (24 h) pero fuera del de edición (1000 h)
+        assertEquals(ReglasMesa.ModoEdicion.CERRADA,
+            ReglasMesa.modoEdicion(inicio.minusDays(30), inicio, 24, 1000));
+    }
 }
