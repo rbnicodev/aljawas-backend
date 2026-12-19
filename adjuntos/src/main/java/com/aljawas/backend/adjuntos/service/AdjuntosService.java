@@ -13,6 +13,10 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.List;
+import org.jboss.logging.Logger;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.UUID;
@@ -24,6 +28,8 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
  */
 @ApplicationScoped
 public class AdjuntosService {
+
+    private static final Logger LOG = Logger.getLogger(AdjuntosService.class);
 
     @PersistenceContext
     EntityManager em;
@@ -97,6 +103,56 @@ public class AdjuntosService {
                 || (subidoPor != null && !subidoPor.equals(a.getSubidoPor()))) {
             throw AdjuntoException.noEncontrado();
         }
+    }
+
+    /** Comprueba que una imagen se puede poner en una noticia: es del tablón, del local y es una foto (no un PDF). */
+    public void verificarImagenTablon(Integer id, Integer localId) {
+        Adjunto a = em.find(Adjunto.class, id);
+        if (a == null || !a.getLocalId().equals(localId) || a.ambito() != Adjunto.Ambito.TABLON) {
+            throw new AdjuntoException(Response.Status.BAD_REQUEST, "IMAGEN_INVALIDA", "Una de las fotos no existe");
+        }
+        if (!a.getTipoMime().startsWith("image/")) {
+            throw new AdjuntoException(Response.Status.BAD_REQUEST, "IMAGEN_INVALIDA", "En el tablón solo se admiten fotos");
+        }
+    }
+
+    /**
+     * Borra los adjuntos que nadie usa (ni un movimiento ni una noticia) y tienen más de {@code antiguedad}: fotos
+     * subidas que no se llegaron a guardar, o quitadas después. Devuelve las rutas de los archivos a borrar del disco,
+     * que se borran una vez confirmada la transacción ({@link #borrarArchivos}).
+     */
+    @Transactional
+    @SuppressWarnings("unchecked")
+    public List<String> quitarHuerfanos(Duration antiguedad) {
+        List<Object[]> filas = em.createNativeQuery("SELECT a.id, a.ruta FROM adjuntos a "
+                + "WHERE a.fecha_creacion < :limite "
+                + "AND NOT EXISTS (SELECT 1 FROM movimientos m WHERE m.adjunto_id = a.id) "
+                + "AND NOT EXISTS (SELECT 1 FROM noticia_imagenes n WHERE n.adjunto_id = a.id)")
+            .setParameter("limite", LocalDateTime.now().minus(antiguedad))
+            .getResultList();
+        if (filas.isEmpty()) {
+            return List.of();
+        }
+        em.createNativeQuery("DELETE FROM adjuntos WHERE id IN (:ids)")
+            .setParameter("ids", filas.stream().map(f -> ((Number) f[0]).intValue()).toList())
+            .executeUpdate();
+        return filas.stream().map(f -> (String) f[1]).toList();
+    }
+
+    /** Borra del disco; lo que falle se queda (y se avisa en el log), nunca rompe la limpieza. */
+    public int borrarArchivos(List<String> rutas) {
+        int borrados = 0;
+        for (String ruta : rutas) {
+            Path p = raiz().resolve(ruta).normalize();
+            try {
+                if (p.startsWith(raiz()) && Files.deleteIfExists(p)) {
+                    borrados++;
+                }
+            } catch (IOException e) {
+                LOG.warnf(e, "No se pudo borrar el adjunto %s", ruta);
+            }
+        }
+        return borrados;
     }
 
     public Path archivo(Adjunto a) {

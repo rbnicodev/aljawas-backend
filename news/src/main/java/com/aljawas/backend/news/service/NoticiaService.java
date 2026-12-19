@@ -7,7 +7,9 @@ import com.aljawas.backend.shared.error.ApiException;
 import com.aljawas.backend.shared.paginacion.ConsultaPaginada;
 import com.aljawas.backend.shared.paginacion.Pagina;
 import com.aljawas.backend.shared.paginacion.PeticionPagina;
+import com.aljawas.backend.adjuntos.service.AdjuntosService;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
@@ -17,6 +19,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /** Tablón del local: avisos y noticias, con borradores y avisos fijados arriba. */
@@ -24,14 +27,19 @@ import java.util.Optional;
 public class NoticiaService {
 
     static final int MAX_TITULO = 255;
+    static final int MAX_IMAGENES = 10;
 
     @PersistenceContext
     private EntityManager em;
+
+    @Inject
+    AdjuntosService adjuntos;
 
     @Transactional
     public Noticia crear(Integer localId, Integer autorId, CreateNoticiaDto dto) {
         Noticia noticia = new Noticia(localId, null, null, autorId);
         aplicar(noticia, dto);
+        noticia.setImagenes(imagenes(localId, dto.imagenes()));
         noticia.setPublicada(Boolean.TRUE.equals(dto.publicar()));
         em.persist(noticia);
         return noticia;
@@ -41,6 +49,9 @@ public class NoticiaService {
     public Noticia actualizar(Integer id, CreateNoticiaDto dto) {
         Noticia noticia = obtener(id);
         aplicar(noticia, dto);
+        if (dto.imagenes() != null) {
+            noticia.setImagenes(imagenes(noticia.getLocalId(), dto.imagenes()));
+        }
         return noticia;
     }
 
@@ -116,7 +127,22 @@ public class NoticiaService {
             n.getFechaCreacion(), n.getFechaActualizacion());
         dto.setAutorNombre(autorNombre);
         dto.setFijada(n.getFijada());
+        dto.setImagenes(List.copyOf(n.getImagenes()));
         return dto;
+    }
+
+    /** Fotos subidas al tablón de este mismo local, sin repetir y como mucho {@link #MAX_IMAGENES}. */
+    private List<Integer> imagenes(Integer localId, List<Integer> ids) {
+        if (ids == null) {
+            return List.of();
+        }
+        List<Integer> unicas = ids.stream().filter(Objects::nonNull).distinct().toList();
+        if (unicas.size() > MAX_IMAGENES) {
+            throw new ApiException(Response.Status.BAD_REQUEST, "DEMASIADAS_IMAGENES",
+                "Una noticia admite hasta " + MAX_IMAGENES + " fotos");
+        }
+        unicas.forEach(id -> adjuntos.verificarImagenTablon(id, localId));
+        return unicas;
     }
 
     private static void aplicar(Noticia noticia, CreateNoticiaDto dto) {

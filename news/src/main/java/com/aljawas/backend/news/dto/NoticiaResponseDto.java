@@ -1,6 +1,7 @@
 package com.aljawas.backend.news.dto;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -16,6 +17,7 @@ public class NoticiaResponseDto {
     private String autorNombre;
     private Boolean fijada;
     private String imagenUrl;
+    private List<Integer> imagenes;
     private Boolean publicada;
     private LocalDateTime fechaPublicacion;
     private LocalDateTime fechaCreacion;
@@ -74,6 +76,10 @@ public class NoticiaResponseDto {
     public String getImagenUrl() { return imagenUrl; }
     public void setImagenUrl(String imagenUrl) { this.imagenUrl = imagenUrl; }
     
+    /** Ids de adjuntos ({@code GET /api/adjuntos/{id}}); el primero es la portada. */
+    public List<Integer> getImagenes() { return imagenes; }
+    public void setImagenes(List<Integer> imagenes) { this.imagenes = imagenes; }
+
     public Boolean getPublicada() { return publicada; }
     public void setPublicada(Boolean publicada) { this.publicada = publicada; }
     

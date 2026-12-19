@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-19 · 203 tests en verde (`mvn clean install`)
+**Última revisión**: 2026-12-19 · 206 tests en verde (`mvn clean install`)
 
 ---
 
@@ -112,12 +112,15 @@ Cada socio reserva el local para un día entero. Como mucho una reserva activa p
 - [x] `GET /api/news` - Publicadas del local del token: primero las fijadas y luego de la más reciente (`news.listar`)
 - [x] `GET /api/news/borradores` - Borradores del local (`news.crear` o `news.editar`)
 - [x] `GET /api/news/{id}` - Un borrador solo lo ve quien puede redactar; para el resto, 404
-- [x] `POST /api/news` - `{ titulo, contenido, subtitulo?, pie?, imagenUrl?, fijada?, publicar? }` (`news.crear`). El
+- [x] `POST /api/news` - `{ titulo, contenido, subtitulo?, pie?, imagenUrl?, fijada?, publicar?, imagenes? }` (`news.crear`). El
   autor es siempre el usuario del token y el local, el suyo (el god indica `localId`). Sin `publicar` queda en borrador
-- [x] `PUT /api/news/{id}` - Título, textos y `fijada` (`news.editar`)
+- [x] `PUT /api/news/{id}` - Título, textos, `fijada` e `imagenes` (`news.editar`; `imagenes` null las deja como están)
 - [x] `PUT /api/news/{id}/publish` publica (fecha de ahora) y `DELETE /api/news/{id}/publish` la retira a borradores
 - [x] `DELETE /api/news/{id}` (`news.eliminar`)
 - Respuesta con `autorNombre` y `fijada` (V33). Título y subtítulo hasta 255 caracteres (`DATOS_INVALIDOS`)
+- [x] Fotos (V38, `noticia_imagenes`): `imagenes` son ids de adjuntos del ámbito TABLON del mismo local, en orden (la
+  primera es la portada), sin repetir y hasta 10 (`DEMASIADAS_IMAGENES`); si alguna no vale, `IMAGEN_INVALIDA` (otro
+  local, un justificante de tesorería o un PDF). Se suben antes con `POST /api/adjuntos` (`ambito=TABLON`).
 
 ### 4. Módulo MESAS M&C
 Reservas de mesa para comer/cenar por turno (módulo `mesas`, migraciones V12, V13 y V14):
@@ -227,8 +230,10 @@ Pendiente:
   TABLON: todo el local. Si no, 404.
 - Los archivos se guardan en `aljawas.adjuntos.directorio` (`ALJAWAS_ADJUNTOS_DIR`) como `local/año/mes/uuid.ext`.
   **En producción ese directorio debe estar en un volumen persistente y entrar en las copias de seguridad.**
-- [ ] Borrar los adjuntos huérfanos (subidos y nunca ligados) pasado un tiempo.
-- [ ] Imágenes en las noticias del tablón.
+- [x] Limpieza nocturna (`LimpiezaAdjuntos`, 03:45, `aljawas.adjuntos.cron-limpieza`): borra la fila y el archivo
+  de los adjuntos que no usa ningún movimiento ni noticia y tienen más de `aljawas.adjuntos.margen-huerfanos` (P2D):
+  fotos subidas y nunca guardadas, quitadas de una noticia o de noticias borradas.
+- [x] Fotos en las noticias del tablón (ver módulo TABLÓN).
 
 ### 7. Módulo EMAIL y enlaces de contraseña
 Módulo `mail` (`EmailService` sobre `quarkus-mailer`, SMTP configurable con `ALJAWAS_SMTP_*` / `QUARKUS_MAILER_*`) y enlaces de un solo uso (tabla `tokens_contrasena`, V25; solo se guarda el hash SHA-256 del token):
@@ -248,6 +253,6 @@ Módulo `mail` (`EmailService` sobre `quarkus-mailer`, SMTP configurable con `AL
 - 401 sin autenticar, 403 sin permiso, 404 si el recurso no existe **o es de otro local**.
 - **Permisos**: un permiso nuevo se crea en una migración y se concede por nombre de rol (`WHERE r.nombre IN (...)`), así llega al rol global y a sus copias en cada local.
 - Parámetros configurables por local en la tabla `parametros`; los nuevos se añaden a `ParametrosPorDefecto` y su tooltip a `parametros.properties`.
-- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V37).
+- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V38).
 - Tests: los módulos usan H2 en memoria; `app` usa la BBDD PostgreSQL `aljawas_test` (ver README).
 - Git Flow (ver `AGENTS.md`).
