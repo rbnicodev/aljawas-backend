@@ -115,6 +115,11 @@ Reservas de mesa para comer/cenar por turno (módulo `mesas`, migraciones V12, V
 - [x] `PUT/DELETE /api/mesas/plantillas/{id}` - Editar / desactivar plantilla (baja lógica)
 - [x] `GET/POST /api/mesas/programas` - Programas (fiestas) que generan sus turnos desde las plantillas
 - [x] `GET /api/mesas/programas/{id}/turnos` - Turnos de un programa
+- [x] `PUT/DELETE /api/mesas/programas/{id}` - Renombrar o mover el programa (mueve todos los turnos; no si ya ha
+  empezado: `PROGRAMA_EMPEZADO`) y borrarlo con sus turnos y menús (no con reservas: `PROGRAMA_CON_RESERVAS`)
+- [x] `POST /api/mesas/programas/{id}/turnos`, `PUT/DELETE /api/mesas/turnos/{id}` - Turnos sueltos: añadir, cambiar
+  nombre, día u hora (no si ha empezado) y borrar sin reservas (`TURNO_CON_RESERVAS`)
+- [x] `POST /api/mesas/turnos/{id}/menu/copiar` - Copia precios y platos de otro turno sin duplicar nombres
 - [x] `GET /api/mesas/turnos/{id}/menu` - Menú del turno (precios de adulto y niño + platos)
 - [x] `PUT /api/mesas/turnos/{id}/menu/precios` - Precio del menú de adulto y de niño (por menú, no por plato)
 - [x] `GET/POST /api/mesas/turnos/{id}/menu/platos` - Platos del menú (tipo entrante, principal o postre)

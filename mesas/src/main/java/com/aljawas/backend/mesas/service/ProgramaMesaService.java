@@ -14,6 +14,7 @@ import jakarta.ws.rs.core.Response;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 
@@ -90,6 +91,143 @@ public class ProgramaMesaService {
             em.persist(new MenuMesa(localId, turno.getId()));
         }
         return programa;
+    }
+
+    /**
+     * Cambia el nombre y, si cambia la fecha de inicio, mueve todos los turnos los mismos días. No se mueve un programa
+     * que ya ha empezado ni a una fecha pasada.
+     */
+    @Transactional
+    public ProgramaMesa actualizarPrograma(Integer id, String nombre, LocalDate fechaInicio) {
+        if (nombre == null || nombre.isBlank() || fechaInicio == null) {
+            throw new MesasException(Response.Status.BAD_REQUEST, "DATOS_INVALIDOS", "Indica nombre y fecha de inicio");
+        }
+        ProgramaMesa programa = programa(id);
+        long dias = java.time.temporal.ChronoUnit.DAYS.between(programa.getFechaInicio(), fechaInicio);
+        if (dias != 0) {
+            List<TurnoMesa> turnos = turnosDePrograma(id);
+            LocalDateTime ahora = LocalDateTime.now();
+            if (turnos.stream().anyMatch(t -> !t.inicio().isAfter(ahora))) {
+                throw new MesasException(Response.Status.CONFLICT, "PROGRAMA_EMPEZADO",
+                    "El programa ya ha empezado: mueve los turnos uno a uno");
+            }
+            if (turnos.stream().anyMatch(t -> !t.inicio().plusDays(dias).isAfter(ahora))) {
+                throw new MesasException(Response.Status.BAD_REQUEST, "FECHA_INVALIDA", "Algún turno quedaría en el pasado");
+            }
+            turnos.forEach(t -> t.setFecha(t.getFecha().plusDays(dias)));
+            programa.setFechaInicio(fechaInicio);
+        }
+        programa.setNombre(nombre.trim());
+        return programa;
+    }
+
+    /** Borra el programa con sus turnos, menús y platos. Con reservas no se borra. */
+    @Transactional
+    public void eliminarPrograma(Integer id) {
+        ProgramaMesa programa = programa(id);
+        if (reservasEn("t.programaId = :id", id) > 0) {
+            throw new MesasException(Response.Status.CONFLICT, "PROGRAMA_CON_RESERVAS",
+                "El programa tiene reservas: bórralas antes o deja el programa");
+        }
+        em.remove(programa);
+        em.flush();
+    }
+
+    /** Añade un turno a mano (p. ej. una cena extra), con su menú vacío. */
+    @Transactional
+    public TurnoMesa crearTurno(Integer programaId, String nombre, LocalDate fecha, LocalTime horaInicio) {
+        ProgramaMesa programa = programa(programaId);
+        validarTurno(nombre, fecha, horaInicio);
+        Integer orden = em.createQuery("SELECT COALESCE(MAX(t.orden), 0) FROM TurnoMesa t WHERE t.programaId = :id", Integer.class)
+            .setParameter("id", programaId)
+            .getSingleResult();
+        TurnoMesa turno = new TurnoMesa();
+        turno.setLocalId(programa.getLocalId());
+        turno.setProgramaId(programaId);
+        turno.setNombre(nombre.trim());
+        turno.setOrden(orden + 1);
+        turno.setFecha(fecha);
+        turno.setHoraInicio(horaInicio);
+        em.persist(turno);
+        em.persist(new MenuMesa(programa.getLocalId(), turno.getId()));
+        return turno;
+    }
+
+    /** Cambia nombre, día u hora. Un turno que ya ha empezado no se mueve. */
+    @Transactional
+    public TurnoMesa actualizarTurno(Integer id, String nombre, LocalDate fecha, LocalTime horaInicio) {
+        TurnoMesa turno = turno(id);
+        boolean mueve = !fecha.equals(turno.getFecha()) || !horaInicio.equals(turno.getHoraInicio());
+        if (mueve) {
+            validarTurno(nombre, fecha, horaInicio);
+            if (!turno.inicio().isAfter(LocalDateTime.now())) {
+                throw new MesasException(Response.Status.CONFLICT, "TURNO_INICIADO", "El turno ya ha empezado");
+            }
+        } else if (nombre == null || nombre.isBlank()) {
+            throw new MesasException(Response.Status.BAD_REQUEST, "DATOS_INVALIDOS", "Indica el nombre del turno");
+        }
+        turno.setNombre(nombre.trim());
+        turno.setFecha(fecha);
+        turno.setHoraInicio(horaInicio);
+        return turno;
+    }
+
+    /** Borra un turno sin reservas (con su menú y platos). */
+    @Transactional
+    public void eliminarTurno(Integer id) {
+        TurnoMesa turno = turno(id);
+        if (reservasEn("t.id = :id", id) > 0) {
+            throw new MesasException(Response.Status.CONFLICT, "TURNO_CON_RESERVAS",
+                "El turno tiene reservas: bórralas antes");
+        }
+        em.remove(turno);
+        em.flush();
+    }
+
+    /**
+     * Copia precios y platos de otro turno del mismo local. Los platos que ya existen en el destino (mismo nombre) se
+     * dejan como están; el resto se añaden.
+     */
+    @Transactional
+    public MenuMesa copiarMenu(Integer turnoDestinoId, Integer turnoOrigenId) {
+        if (turnoDestinoId.equals(turnoOrigenId)) {
+            throw new MesasException(Response.Status.BAD_REQUEST, "DATOS_INVALIDOS", "Elige otro turno de origen");
+        }
+        TurnoMesa destino = turno(turnoDestinoId);
+        TurnoMesa origen = turno(turnoOrigenId);
+        if (!origen.getLocalId().equals(destino.getLocalId())) {
+            throw new MesasException(Response.Status.NOT_FOUND, "TURNO_NO_ENCONTRADO", "Turno no encontrado");
+        }
+        MenuMesa menuOrigen = menuDeTurno(turnoOrigenId);
+        MenuMesa menuDestino = menuDeTurno(turnoDestinoId);
+        menuDestino.setPrecioAdulto(menuOrigen.getPrecioAdulto());
+        menuDestino.setPrecioNino(menuOrigen.getPrecioNino());
+        java.util.Set<String> existentes = new java.util.HashSet<>();
+        platosDeMenu(menuDestino.getId()).forEach(p -> existentes.add(p.getNombre()));
+        for (PlatoMesa p : platosDeMenu(menuOrigen.getId())) {
+            if (existentes.add(p.getNombre())) {
+                PlatoMesa copia = new PlatoMesa(menuDestino.getId(), p.getTipo(), p.getNombre(), p.getDescripcion());
+                copia.setDisponible(p.getDisponible());
+                em.persist(copia);
+            }
+        }
+        em.flush();
+        return menuDestino;
+    }
+
+    private long reservasEn(String condicion, Integer id) {
+        return em.createQuery("SELECT COUNT(r) FROM ReservaMesa r, TurnoMesa t WHERE r.turnoId = t.id AND " + condicion, Long.class)
+            .setParameter("id", id)
+            .getSingleResult();
+    }
+
+    private void validarTurno(String nombre, LocalDate fecha, LocalTime horaInicio) {
+        if (nombre == null || nombre.isBlank() || fecha == null || horaInicio == null) {
+            throw new MesasException(Response.Status.BAD_REQUEST, "DATOS_INVALIDOS", "Indica nombre, día y hora del turno");
+        }
+        if (!LocalDateTime.of(fecha, horaInicio).isAfter(LocalDateTime.now())) {
+            throw new MesasException(Response.Status.BAD_REQUEST, "FECHA_INVALIDA", "El turno no puede empezar en el pasado");
+        }
     }
 
     public ProgramaMesa programa(Integer id) {
