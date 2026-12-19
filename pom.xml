@@ -20,6 +20,9 @@
         <surefire-plugin.version>3.5.2</surefire-plugin.version>
         <failsafe-plugin.version>3.5.2</failsafe-plugin.version>
         <postgresql.version>42.7.3</postgresql.version>
+        <poi.version>6.0.1</poi.version>
+        <openpdf.version>4.0.1</openpdf.version>
+        <log4j2-jboss-logmanager.version>2.0.1.Final</log4j2-jboss-logmanager.version>
     </properties>
 
     <modules>
@@ -110,6 +113,22 @@
                 <groupId>org.postgresql</groupId>
                 <artifactId>postgresql</artifactId>
                 <version>${postgresql.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.poi</groupId>
+                <artifactId>poi-ooxml</artifactId>
+                <version>${poi.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.librepdf</groupId>
+                <artifactId>openpdf</artifactId>
+                <version>${openpdf.version}</version>
+            </dependency>
+            <dependency>
+                <!-- POI escribe su log con Log4j; esto lo lleva al log de Quarkus -->
+                <groupId>org.jboss.logmanager</groupId>
+                <artifactId>log4j2-jboss-logmanager</artifactId>
+                <version>${log4j2-jboss-logmanager.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
