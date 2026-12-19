@@ -35,6 +35,11 @@ public class ReservaDayService {
         if (diaOcupado(localId, fechaReserva)) {
             throw diaOcupado();
         }
+        if (!em.createQuery("SELECT d.id FROM DiaComun d WHERE d.localId = :local AND d.fecha = :fecha")
+                .setParameter("local", localId).setParameter("fecha", fechaReserva).getResultList().isEmpty()) {
+            throw new ApiException(Response.Status.CONFLICT, "DIA_COMUN",
+                "Ese día es común para todo el local y no se puede reservar");
+        }
         ReservaDay reserva = new ReservaDay(usuarioId, localId, fechaReserva);
         if (descripcion != null && !descripcion.isBlank()) {
             reserva.setDescripcion(descripcion.trim());
