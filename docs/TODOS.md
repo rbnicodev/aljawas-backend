@@ -33,7 +33,7 @@ El frontend actual (`reserva-app`) es un prototipo sin backend; se rehará sobre
 - [x] **Perfiles fijos por local** (decidido 2026-12-19): Usuario Estándar, Tesorero, Redactor de Noticias, Chef / Gestor de Menús y Administrador Local (`PerfilesInicializador.PERFILES`). Se crean al dar de alta el local, con sus roles copiados de los globales; V28 los sembró en los locales que no tenían (antes solo LOCAL_DEMO: en un local nuevo no se podía dar de alta usuarios). `GET /api/perfiles` incluye los `permisos` de cada perfil. Si un local necesita perfiles propios, se añadiría su CRUD (el modelo ya es por local).
 
 ### P3 - Calidad e infraestructura
-- [ ] **CI** con GitHub Actions: `mvn verify` con un servicio PostgreSQL para la BBDD `aljawas_test`.
+- [x] **CI** con GitHub Actions (`.github/workflows/ci.yml`): `mvn verify` con PostgreSQL 15 como servicio (`aljawas_test`) y claves JWT efímeras. Se ejecuta en push a `develop`/`master`, en PRs contra ellas y a mano.
 - [x] Tests de endpoint de mesas (`MesasSeguridadTest`): permisos y rechazo entre locales (plantillas, turnos, menú, platos, reservas).
 - [x] Quitados los `/health` manuales de cada módulo: se usa `quarkus-smallrye-health` (`/q/health`, `/q/health/live`, `/q/health/ready`).
 - [ ] Limpiar la documentación de la raíz (unos 20 `.md` de noviembre, varios obsoletos) y los scripts que se solapan.

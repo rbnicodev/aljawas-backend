@@ -1,5 +1,7 @@
 # 🏠 Aljawas Backend API
 
+[![CI](https://github.com/rbnicodev/aljawas-backend/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/rbnicodev/aljawas-backend/actions/workflows/ci.yml)
+
 Backend moderno para gestión de locales de ocio (reservas, noticias, menús, pagos). Construido con **Quarkus**, **PostgreSQL**, **Flyway**, **OAuth2**, y **JWT**.
 
 **Version**: 0.1.0-MVP  
