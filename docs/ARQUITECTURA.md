@@ -33,7 +33,7 @@ permisos ──N:M── roles ──N:M── perfiles ──1:N── usuarios
 - **Rol:** un grupo de permisos. Los roles de sistema globales (`local_id` NULL) son la plantilla, y cada
   local tiene su copia. Un rol inactivo no concede permisos.
 - **Perfil:** lo que se asigna a un usuario (uno por usuario). Cada local tiene los mismos cinco perfiles:
-  Usuario Estándar, Tesorero, Redactor de Noticias, Chef / Gestor de Menús y Administrador Local. Se definen
+  Usuario Estándar, Tesorero, Redactor de Noticias, Cuartelero y Administrador Local. Se definen
   en `PerfilesInicializador.PERFILES` y se crean al dar de alta el local.
 - **God:** `usuarios.es_god`. Tiene todos los permisos y ve todos los locales. Solo se asigna desde la BBDD.
 

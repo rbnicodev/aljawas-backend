@@ -4,6 +4,7 @@ import org.jboss.resteasy.reactive.ResponseStatus;
 import com.aljawas.backend.auth.annotation.Secure;
 import static com.aljawas.backend.auth.annotation.Permisos.*;
 import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
+import com.aljawas.backend.mesas.dto.TurnoProximoResponse;
 import com.aljawas.backend.mesas.dto.ActualizarPlatoMesaRequest;
 import com.aljawas.backend.mesas.dto.DisponibilidadTurnoResponse;
 import com.aljawas.backend.mesas.dto.PlantillaTurnoRequest;
@@ -133,6 +134,16 @@ public class MesasResource {
         List<TurnoMesaResponse> data = programas.turnosDePrograma(id).stream()
             .map(TurnoMesaResponse::from).toList();
         return ok(data, "Turnos del programa");
+    }
+
+    /**
+     * Turnos que aún no han empezado, con aforo, precios, la reserva del usuario y su plazo (modo, límites).
+     */
+    @GET
+    @Path("/turnos/proximos")
+    @Secure(permissions = {MESAS_LISTAR})
+    public ApiResponse<List<TurnoProximoResponse>> proximos(@QueryParam("localId") Integer localId) {
+        return ok(reservas.proximos(principal(), localId), "Próximos turnos");
     }
 
     @GET

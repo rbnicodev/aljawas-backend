@@ -8,6 +8,8 @@ public record ReservaMesaResponse(
     Integer localId,
     Integer turnoId,
     Integer usuarioId,
+    /** Nombre del socio que reserva */
+    String usuarioNombre,
     Integer comensales,
     Integer ninos,
     BigDecimal precioTotal,
