@@ -3,11 +3,14 @@ package com.aljawas.backend.auth.filter;
 import com.aljawas.backend.auth.annotation.Secure;
 import com.aljawas.backend.auth.dto.JwtPayload;
 import com.aljawas.backend.auth.util.JwtValidator;
+import com.aljawas.backend.shared.ApiResponse;
+import com.aljawas.backend.shared.error.CodigosError;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
 import jakarta.ws.rs.container.ResourceInfo;
 import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.Provider;
 import org.jboss.logging.Logger;
@@ -43,7 +46,8 @@ public class JwtFilter implements ContainerRequestFilter {
             log.debug("No valid Authorization header found");
             requestContext.abortWith(
                     Response.status(Response.Status.UNAUTHORIZED)
-                    .entity("Missing or invalid Authorization header")
+                    .type(MediaType.APPLICATION_JSON)
+                    .entity(ApiResponse.error(CodigosError.NO_AUTENTICADO, "No autenticado. Por favor inicia sesión"))
                     .build()
             );
             return;
@@ -60,7 +64,8 @@ public class JwtFilter implements ContainerRequestFilter {
                 log.debug("JWT validation failed: payload is null");
                 requestContext.abortWith(
                         Response.status(Response.Status.UNAUTHORIZED)
-                        .entity("Invalid JWT token")
+                        .type(MediaType.APPLICATION_JSON)
+                        .entity(ApiResponse.error(CodigosError.NO_AUTENTICADO, "No autenticado. Por favor inicia sesión"))
                         .build()
                 );
                 return;
@@ -75,7 +80,8 @@ public class JwtFilter implements ContainerRequestFilter {
                 log.debug("Acceso denegado por permisos para user: " + payload.sub);
                 requestContext.abortWith(
                         Response.status(Response.Status.FORBIDDEN)
-                        .entity("Permisos insuficientes para este recurso")
+                        .type(MediaType.APPLICATION_JSON)
+                        .entity(ApiResponse.error(CodigosError.SIN_PERMISOS, "No tienes permisos para acceder a este recurso"))
                         .build()
                 );
             }
@@ -84,7 +90,8 @@ public class JwtFilter implements ContainerRequestFilter {
             log.error("Error validating JWT", e);
             requestContext.abortWith(
                     Response.status(Response.Status.UNAUTHORIZED)
-                    .entity("JWT validation error: " + e.getMessage())
+                    .type(MediaType.APPLICATION_JSON)
+                    .entity(ApiResponse.error(CodigosError.NO_AUTENTICADO, "No autenticado. Por favor inicia sesión"))
                     .build()
             );
         }

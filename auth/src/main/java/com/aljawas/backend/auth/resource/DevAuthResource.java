@@ -35,23 +35,16 @@ public class DevAuthResource {
             @QueryParam("email") @DefaultValue("admin@aljawas.local") String email,
             @QueryParam("local_id") @DefaultValue("1") Integer localId,
             @QueryParam("es_god") @DefaultValue("true") Boolean esGod) {
-        try {
-            String jwt = jwtService.generarJwt(
-                usuarioId,
-                email,
-                localId,
-                esGod,
-                permisosUsuarioService.permisosDe(usuarioId),
-                "swagger-test-device"
-            );
+        String jwt = jwtService.generarJwt(
+            usuarioId,
+            email,
+            localId,
+            esGod,
+            permisosUsuarioService.permisosDe(usuarioId),
+            "swagger-test-device"
+        );
 
-            return Response.ok(new TestTokenResponse(jwt)).build();
-        } catch (Exception e) {
-            java.util.logging.Logger.getLogger("DevAuthResource").log(java.util.logging.Level.SEVERE, "Error generando token", e);
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                    .entity(new ErrorResponse("Error generando token: " + e.getMessage()))
-                    .build();
-        }
+        return Response.ok(new TestTokenResponse(jwt)).build();
     }
 
     static class TestTokenResponse {
@@ -63,16 +56,6 @@ public class DevAuthResource {
         public TestTokenResponse(String token) {
             this.token = token;
             this.instructions = "Copy this token and use it in Swagger: click 'Authorize' and paste: Bearer " + token;
-        }
-    }
-
-    static class ErrorResponse {
-        public String error;
-        public String timestamp;
-
-        public ErrorResponse(String error) {
-            this.error = error;
-            this.timestamp = LocalDateTime.now().toString();
         }
     }
 }

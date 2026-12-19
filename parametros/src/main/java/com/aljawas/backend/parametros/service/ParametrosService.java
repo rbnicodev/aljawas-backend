@@ -75,7 +75,7 @@ public class ParametrosService {
                 "La clave no puede superar 100 caracteres");
         }
         if (obtener(localId, clave).isPresent()) {
-            throw new ParametroException(Response.Status.CONFLICT, "CONFLICT",
+            throw new ParametroException(Response.Status.CONFLICT, "CONFLICTO",
                 "Ya existe el parámetro " + clave + " en este local");
         }
         TipoParametro tipo = dto.tipo() == null ? TipoParametro.STRING : tipoValido(dto.tipo());

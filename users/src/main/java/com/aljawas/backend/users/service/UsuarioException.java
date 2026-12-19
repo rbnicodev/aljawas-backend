@@ -1,23 +1,12 @@
 package com.aljawas.backend.users.service;
 
+import com.aljawas.backend.shared.error.ApiException;
 import jakarta.ws.rs.core.Response;
 
-public class UsuarioException extends RuntimeException {
-
-    private final Response.Status status;
-    private final String codigo;
+/** Error de negocio del módulo de usuarios. Se convierte en respuesta de error con {@code ApiExceptionMapper}. */
+public class UsuarioException extends ApiException {
 
     public UsuarioException(Response.Status status, String codigo, String mensaje) {
-        super(mensaje);
-        this.status = status;
-        this.codigo = codigo;
-    }
-
-    public Response.Status getStatus() {
-        return status;
-    }
-
-    public String getCodigo() {
-        return codigo;
+        super(status, codigo, mensaje);
     }
 }

@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-19 · 145 tests en verde (`mvn clean install`)
+**Última revisión**: 2026-12-19 · 151 tests en verde (`mvn clean install`)
 
 ---
 
@@ -21,8 +21,10 @@ Documento vivo: qué está implementado y qué queda pendiente, por prioridad. S
 
 ### P2 - Contrato de la API para el nuevo frontend
 El frontend actual (`reserva-app`) es un prototipo sin backend; se rehará sobre esta API. Antes conviene fijar el contrato:
-- [ ] **Formato de error único** con un `ExceptionMapper` global. Hoy conviven `ApiResponse` (`success/error/message`), el `ErrorResponse` de auth (`error/timestamp`) y los mappers propios de mesas y pagos.
-- [ ] **Un solo `ApiResponse`**: existe en `shared` y duplicado en `users/dto`.
+- [x] **Formato de error único**: todo error responde `{ "success": false, "error": "CODIGO", "message": "..." }`. Las excepciones de dominio extienden `shared.error.ApiException` (un solo mapper); `ErroresGenericosMapper` cubre 404 de ruta, 405, 415, JSON mal formado (`JSON_INVALIDO`) y excepciones no previstas (500 `ERROR_INTERNO`, con log y sin filtrar detalles internos). `JwtFilter` (401 `NO_AUTENTICADO`, 403 `SIN_PERMISOS`) y auth usan el mismo formato. Códigos genéricos en `CodigosError`; los que estaban en inglés (`NOT_FOUND`, `CONFLICT`...) pasan a español.
+- [x] **Un solo `ApiResponse`**, en `shared`.
+- [ ] **Decidir si las respuestas de éxito de auth se envuelven** en `ApiResponse`. Hoy login, refresh, `me` y las URL de OAuth devuelven el objeto directamente (estilo OAuth), a diferencia del resto de la API.
+- [ ] Quitar los `try/catch` de `UsersResource` y `ParametrosResource` que solo convierten su excepción: ya lo hace el mapper.
 - [ ] **Paginación** en los listados (usuarios, noticias, reservas, cobros, facturas). Estaba en el estándar de respuesta pero no se implementó.
 - [ ] **OpenAPI como contrato**: documentar DTOs y códigos de error con anotaciones (`quarkus-smallrye-openapi` ya está en `app`) para que el frontend genere su cliente desde `/openapi.json`. Sustituye al `docs/API_CONTRACTS.md` que nunca llegó a existir.
 - [ ] **Gestión de perfiles**: solo existe `GET /api/perfiles`. Decidir si los perfiles (y sus permisos) son fijos o editables por el administrador del local y, si lo son, añadir su CRUD.
@@ -205,7 +207,7 @@ Módulo `mail` (`EmailService` sobre `quarkus-mailer`, SMTP configurable con `AL
 ## Convenciones vigentes
 
 - **Respuesta de éxito**: `{ "success": true, "data": ..., "message": "..." }` (`ApiResponse`).
-- **Errores**: código HTTP + código de error en mayúsculas (`NO_ENCONTRADO`, `FUERA_DE_PLAZO`, `PLATO_EN_USO`...). Pendiente de unificar (ver P2).
+- **Errores**: `{ "success": false, "error": "CODIGO", "message": "..." }`. El código es estable, en español y en mayúsculas (`NO_ENCONTRADO`, `FUERA_DE_PLAZO`, `PLATO_EN_USO`...); el frontend decide por `error`, no por `message`. Para un error de negocio, lanzar la excepción del módulo (extiende `ApiException`).
 - 401 sin autenticar, 403 sin permiso, 404 si el recurso no existe **o es de otro local**.
 - Parámetros configurables por local en la tabla `parametros`; los nuevos se añaden a `ParametrosPorDefecto` y su tooltip a `parametros.properties`.
 - Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V27).

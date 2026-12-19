@@ -23,7 +23,7 @@ import com.aljawas.backend.mesas.service.ParametrosMesaService;
 import com.aljawas.backend.mesas.service.PermisosService;
 import com.aljawas.backend.mesas.service.ProgramaMesaService;
 import com.aljawas.backend.mesas.service.ReservaMesaService;
-import com.aljawas.backend.users.dto.ApiResponse;
+import com.aljawas.backend.shared.ApiResponse;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;

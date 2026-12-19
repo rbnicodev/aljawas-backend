@@ -7,7 +7,7 @@ import com.aljawas.backend.parametros.dto.CrearParametroDto;
 import com.aljawas.backend.parametros.dto.ParametroDto;
 import com.aljawas.backend.parametros.service.ParametroException;
 import com.aljawas.backend.parametros.service.ParametrosService;
-import com.aljawas.backend.users.dto.ApiResponse;
+import com.aljawas.backend.shared.ApiResponse;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.Context;
@@ -134,7 +134,7 @@ public class ParametrosResource {
 
     private Response noEncontrado(String clave) {
         return Response.status(Response.Status.NOT_FOUND)
-            .entity(ApiResponse.error("NOT_FOUND", "Parámetro no encontrado: " + clave))
+            .entity(ApiResponse.error("NO_ENCONTRADO", "Parámetro no encontrado: " + clave))
             .build();
     }
 
