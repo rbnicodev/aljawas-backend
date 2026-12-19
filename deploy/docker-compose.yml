@@ -37,7 +37,8 @@ services:
     volumes:
       - ./claves:/claves:ro
       - ./datos/adjuntos:/datos/adjuntos
-    mem_limit: 1536m
+    # En la máquina de 1 GB (E2.1.Micro) poner ALJAWAS_MEMORIA_BACKEND=600m en .env
+    mem_limit: ${ALJAWAS_MEMORIA_BACKEND:-1536m}
     networks: [interna]
 
   caddy:

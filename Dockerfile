@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1
-# Imagen de producción del backend (JVM). Se construye para arm64 (Oracle Ampere) y amd64.
+# Imagen de producción del backend (JVM), para arm64 (Oracle Ampere A1) y amd64 (Oracle E2.1.Micro).
 
-FROM maven:3.9-eclipse-temurin-25 AS build
+# El .jar es igual en todas las arquitecturas: se compila una vez, en la del runner, y solo la imagen final es
+# por arquitectura (así no hace falta emular Maven).
+FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /src
 COPY . .
 RUN --mount=type=cache,target=/root/.m2 \
