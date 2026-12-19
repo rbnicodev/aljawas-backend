@@ -53,6 +53,8 @@ type(scope): resumen en imperativo
 
 - **Devuelven `ApiResponse<T>` con el tipo concreto**, nunca `jakarta.ws.rs.core.Response`. Así el OpenAPI
   documenta el esquema de `data`, y el frontend genera su cliente a partir de él.
+- Única excepción: las descargas de archivos (`GET /api/adjuntos/{id}`) devuelven `Response` con el contenido y su
+  tipo MIME; `ContratoOpenApiTest` admite respuestas que no son JSON.
 - Las altas llevan `@ResponseStatus(201)`; las operaciones sin datos que devolver son `void` (204).
 - **Errores: se lanza `ApiException`** (o la excepción del módulo, que extiende de ella) con un código
   estable en mayúsculas y en español (`FUERA_DE_PLAZO`). No se traducen con try/catch: los mappers de
