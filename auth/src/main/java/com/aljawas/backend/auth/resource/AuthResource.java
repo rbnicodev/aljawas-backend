@@ -82,7 +82,8 @@ public class AuthResource {
             return dispositivoRequerido();
         }
         String state = estadosOAuth.emitir("google", dispositivoId);
-        return Response.ok(new LoginUrlResponse(oauthService.generarUrlLoginGoogle(state), state)).build();
+        return Response.ok(ApiResponse.success(
+                new LoginUrlResponse(oauthService.generarUrlLoginGoogle(state), state), "URL de login generada")).build();
     }
     
     /**
@@ -95,7 +96,8 @@ public class AuthResource {
             return dispositivoRequerido();
         }
         String state = estadosOAuth.emitir("facebook", dispositivoId);
-        return Response.ok(new LoginUrlResponse(oauthService.generarUrlLoginFacebook(state), state)).build();
+        return Response.ok(ApiResponse.success(
+                new LoginUrlResponse(oauthService.generarUrlLoginFacebook(state), state), "URL de login generada")).build();
     }
     
     /**
@@ -108,7 +110,8 @@ public class AuthResource {
             return dispositivoRequerido();
         }
         String state = estadosOAuth.emitir("apple", dispositivoId);
-        return Response.ok(new LoginUrlResponse(oauthService.generarUrlLoginApple(state), state)).build();
+        return Response.ok(ApiResponse.success(
+                new LoginUrlResponse(oauthService.generarUrlLoginApple(state), state), "URL de login generada")).build();
     }
     
     /**
@@ -135,7 +138,7 @@ public class AuthResource {
                 ipAddress
             );
             
-            return Response.ok(response).build();
+            return Response.ok(ApiResponse.success(response, "Sesión iniciada")).build();
         } catch (Exception e) {
             log.warn("Login OAuth fallido", e);
             return Response.status(Response.Status.UNAUTHORIZED)
@@ -167,7 +170,7 @@ public class AuthResource {
                 ipAddress
             );
             
-            return Response.ok(response).build();
+            return Response.ok(ApiResponse.success(response, "Sesión iniciada")).build();
         } catch (Exception e) {
             log.warn("Login OAuth fallido", e);
             return Response.status(Response.Status.UNAUTHORIZED)
@@ -199,7 +202,7 @@ public class AuthResource {
                 ipAddress
             );
             
-            return Response.ok(response).build();
+            return Response.ok(ApiResponse.success(response, "Sesión iniciada")).build();
         } catch (Exception e) {
             log.warn("Login OAuth fallido", e);
             return Response.status(Response.Status.UNAUTHORIZED)
@@ -222,7 +225,8 @@ public class AuthResource {
         }
         try {
             JwtService.Refresco refresco = jwtService.refrescarJwt(request.refreshToken, request.dispositivoId);
-            return Response.ok(new RefreshResponse(refresco.accessToken(), refresco.refreshToken())).build();
+            return Response.ok(ApiResponse.success(
+                    new RefreshResponse(refresco.accessToken(), refresco.refreshToken()), "Token refrescado")).build();
         } catch (SecurityException e) {
             return Response.status(Response.Status.UNAUTHORIZED)
                     .entity(ApiResponse.error("REFRESH_INVALIDO", "Refresh fallido: " + e.getMessage()))
@@ -264,12 +268,12 @@ public class AuthResource {
                     .entity(ApiResponse.error("USUARIO_NO_DISPONIBLE", "Usuario no disponible"))
                     .build();
         }
-        return Response.ok(new MeResponse(
+        return Response.ok(ApiResponse.success(new MeResponse(
                 usuario.usuarioId(),
                 usuario.email(),
                 usuario.localId(),
                 usuario.esGod(),
-                permisosUsuarioService.permisosDe(usuario.usuarioId()))).build();
+                permisosUsuarioService.permisosDe(usuario.usuarioId())), "Usuario autenticado")).build();
     }
     
     /**
@@ -291,11 +295,11 @@ public class AuthResource {
             return limitado;
         }
         return passwordAuthService.autenticar(request.email, request.password)
-                .map(usuario -> Response.ok(passwordAuthService.abrirSesion(
+                .map(usuario -> Response.ok(ApiResponse.success(passwordAuthService.abrirSesion(
                         usuario,
                         request.dispositivoId,
                         headers.getHeaderString("User-Agent"),
-                        ip)).build())
+                        ip), "Sesión iniciada")).build())
                 .orElseGet(() -> Response.status(Response.Status.UNAUTHORIZED)
                         .entity(ApiResponse.error("CREDENCIALES_INCORRECTAS", "Credenciales incorrectas"))
                         .build());

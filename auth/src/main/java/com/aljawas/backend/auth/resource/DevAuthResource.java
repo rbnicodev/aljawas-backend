@@ -1,5 +1,6 @@
 package com.aljawas.backend.auth.resource;
 
+import com.aljawas.backend.shared.ApiResponse;
 import com.aljawas.backend.auth.service.JwtService;
 import com.aljawas.backend.auth.service.PermisosUsuarioService;
 import io.quarkus.arc.profile.IfBuildProfile;
@@ -44,7 +45,7 @@ public class DevAuthResource {
             "swagger-test-device"
         );
 
-        return Response.ok(new TestTokenResponse(jwt)).build();
+        return Response.ok(ApiResponse.success(new TestTokenResponse(jwt), "Token de prueba generado")).build();
     }
 
     static class TestTokenResponse {
