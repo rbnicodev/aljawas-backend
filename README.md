@@ -3,7 +3,7 @@
 [![CI](https://github.com/rbnicodev/aljawas-backend/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/rbnicodev/aljawas-backend/actions/workflows/ci.yml)
 
 API REST para la gestión de locales de ocio (peñas, sociedades gastronómicas): socios, reservas de días,
-reservas de mesa por turnos con sus menús, tablón de noticias, facturas y cobros. Cada local es un
+reservas de mesa por turnos con sus menús, tablón de noticias y tesorería (cuotas, cargos, cobros, gastos y cuentas). Cada local es un
 inquilino aislado; un usuario *god* administra todos.
 
 **Stack:** Java 25 · Quarkus 3 · PostgreSQL 15 · Flyway · JWT RS256 · OAuth (Google, Facebook, Apple).
@@ -80,7 +80,7 @@ parametros/     Parámetros configurables por local
 reservations/   Reservas de días
 mesas/          Reservas de mesa por turnos, menús y aforo
 news/           Tablón de noticias
-payments/       Facturas y cobros
+payments/       Tesorería (cuentas, movimientos, cuotas)
 ```
 
 ## Repositorios relacionados

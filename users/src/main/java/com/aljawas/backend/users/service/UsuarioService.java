@@ -3,7 +3,6 @@ package com.aljawas.backend.users.service;
 import com.aljawas.backend.users.model.Usuario;
 import com.aljawas.backend.users.dto.ActualizarUsuarioDto;
 import com.aljawas.backend.users.dto.CrearUsuarioDto;
-import com.aljawas.backend.users.dto.FacturaPagadaDto;
 import com.aljawas.backend.users.dto.PerfilDto;
 import com.aljawas.backend.users.dto.UsuarioResponseDto;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -11,8 +10,6 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.core.Response;
-import java.math.BigDecimal;
-import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -23,9 +20,6 @@ import java.util.Optional;
 @ApplicationScoped
 public class UsuarioService {
 
-    private static final String COBRADO_POR_FACTURA =
-        "SELECT factura_id, SUM(monto) AS cobrado FROM pagos WHERE factura_id IS NOT NULL GROUP BY factura_id";
-    
     @PersistenceContext
     private EntityManager em;
     
@@ -200,34 +194,6 @@ public class UsuarioService {
     public Usuario cargar(Integer id) {
         return obtenerPorId(id).orElseThrow(() ->
             new UsuarioException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Usuario no encontrado"));
-    }
-
-    /** Deuda pendiente: importes de las facturas del usuario menos lo cobrado por pagos ligados a cada factura. */
-    public BigDecimal deudaPendiente(Integer usuarioId) {
-        Object total = em.createNativeQuery(
-                "SELECT COALESCE(SUM(f.importe - COALESCE(c.cobrado, 0)), 0) FROM facturas f "
-                + "LEFT JOIN (" + COBRADO_POR_FACTURA + ") c ON c.factura_id = f.id "
-                + "WHERE f.usuario_id = :usuarioId")
-            .setParameter("usuarioId", usuarioId)
-            .getSingleResult();
-        return new BigDecimal(total.toString());
-    }
-
-    /** Facturas del usuario ya cubiertas por completo por sus pagos, más recientes primero. */
-    @SuppressWarnings("unchecked")
-    public List<FacturaPagadaDto> facturasPagadas(Integer usuarioId) {
-        List<Object[]> filas = em.createNativeQuery(
-                "SELECT f.id, f.concepto, f.descripcion, f.importe, COALESCE(c.cobrado, 0), f.fecha_creacion "
-                + "FROM facturas f LEFT JOIN (" + COBRADO_POR_FACTURA + ") c ON c.factura_id = f.id "
-                + "WHERE f.usuario_id = :usuarioId AND COALESCE(c.cobrado, 0) >= f.importe "
-                + "ORDER BY f.fecha_creacion DESC")
-            .setParameter("usuarioId", usuarioId)
-            .getResultList();
-        return filas.stream()
-            .map(f -> new FacturaPagadaDto(
-                (Integer) f[0], (String) f[1], (String) f[2], (BigDecimal) f[3], (BigDecimal) f[4],
-                ((Timestamp) f[5]).toLocalDateTime()))
-            .toList();
     }
 
     private void requerirTexto(String valor, String campo) {

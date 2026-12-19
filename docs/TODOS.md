@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-19 · 186 tests en verde (`mvn clean install`)
+**Última revisión**: 2026-12-19 · 193 tests en verde (`mvn clean install`)
 
 ---
 
@@ -27,7 +27,7 @@ El frontend actual (`reserva-app`) es un prototipo sin backend; se rehará sobre
 - [x] **Un solo `ApiResponse`**, en `shared`.
 - [x] **Respuestas de éxito de auth envueltas** en `ApiResponse` como el resto de la API: login, callbacks OAuth, refresh, `me` y URL de OAuth devuelven `{ success, data, message }` (los campos de `data` no cambian: `access_token`, `refresh_token`...).
 - [x] Los recursos ya no traducen excepciones con `try/catch`: lanzan `ApiException` y la convierte el mapper.
-- [x] **Paginación** con `?page=` (desde 1) y `?pageSize=` (20 por defecto, máx. 100; fuera de rango → 400 `PAGINACION_INVALIDA`). La respuesta añade `pagination: { total, page, pageSize, hasMore }`. En BBDD (`ConsultaPaginada`): noticias, reservas de días, cobros y facturas. En memoria (`Pagina.de`): usuarios. `GET /api/news` ya no carga las noticias de todos los locales para filtrarlas en Java.
+- [x] **Paginación** con `?page=` (desde 1) y `?pageSize=` (20 por defecto, máx. 100; fuera de rango → 400 `PAGINACION_INVALIDA`). La respuesta añade `pagination: { total, page, pageSize, hasMore }`. En BBDD (`ConsultaPaginada`): noticias, reservas de días y movimientos de tesorería. En memoria (`Pagina.de`): usuarios. `GET /api/news` ya no carga las noticias de todos los locales para filtrarlas en Java.
 - [ ] Paginación en mesas (reservas de un turno, mis reservas) si llegan a crecer.
 - [x] **OpenAPI como contrato** (`/openapi.json`, guía en [`docs/API.md`](API.md)). Los endpoints devuelven `ApiResponse<T>` tipado en vez de `Response`, así el spec trae el esquema de cada `data`. `ContratoApiFilter` publica la seguridad de `@Secure` (esquema Bearer, 401/403, permisos), el 201 de `@ResponseStatus`, el esquema de error común `RespuestaError`, una etiqueta por módulo y operationIds cortos. `ContratoOpenApiTest` impide que un endpoint quede sin tipar.
 - [x] Los fallos de Bean Validation (`@Valid`) responden 400 `DATOS_INVALIDOS` con el formato común (antes, el formato propio de Quarkus).
@@ -67,9 +67,6 @@ Endpoints para gestión de usuarios:
   - Response: `{ id, name, email, photo?, localId, roles, perfil }`
   - Autenticación: `users.listar` + acceso al local
   
-- [x] `GET /api/users/{id}/balance` - Deuda total del usuario ✅ COMPLETADO
-  - Deuda = suma de (importe − cobrado) de sus facturas. Excluye facturas comunes (sin usuario).
-  - Autenticación: `payments.listar`
 - [x] `POST /api/users` - Crear usuario ✅ COMPLETADO (`users.crear`)
 - [x] `PUT /api/users/{id}` - Actualizar usuario ✅ COMPLETADO (`users.editar`)
 - [x] `DELETE /api/users/{id}` - Desactivar usuario (baja lógica; no se puede desactivar a uno mismo) ✅ COMPLETADO (`users.eliminar`)
@@ -138,7 +135,7 @@ Plazos (por turno, horas antes del inicio):
 - `GET /api/mesas/turnos/proximos`: turnos que no han empezado con programa, precios, nº de platos, aforo, la reserva
   del usuario (`miReservaId`), su `modo` (LIBRE, SOLO_AUMENTAR, CERRADA) y los límites de borrado y edición.
 
-Facturación: cada reserva actualiza una factura de menús por usuario y local (`facturas`, `usuario_id` informado). Si ya hay cobros que superan el nuevo importe, la reserva se rechaza (`IMPORTE_INFERIOR_COBRADO`). Por eso una reserva con cobros parciales no se puede borrar.
+Cobro de menús: cada reserva con importe genera un **cargo** en la cuenta del socio (tesorería, categoría «Comidas y cenas», `origen = MENU_MESA`). Al cambiar el importe se anula y se crea otro; al borrar la reserva se anula. Una reserva ya pagada se puede modificar: el saldo del socio lo refleja.
 
 ### 4b. Módulo PARÁMETROS
 Parámetros por local (tabla `parametros`, sembrados al crear el local desde `ParametrosPorDefecto`):
@@ -154,32 +151,45 @@ Parámetros por local (tabla `parametros`, sembrados al crear el local desde `Pa
 El módulo genérico `/api/menus` era un resto de una versión anterior y se eliminó junto con su tabla (V32). Los menús
 reales son los de cada turno de mesa (sección Mesas). Los permisos `menus.*` siguen protegiendo los platos de mesa.
 
-### 6. Módulo PAGOS (facturas y cobros)
-Dos conceptos separados (migración V18):
-- **Factura** (`facturas`): obligación de pago. `usuario_id` NULL = común del local (p. ej. mensualidades). Con `usuario_id` = por usuario (p. ej. menús de mesa, `concepto = menus_mesa`).
-- **Cobro** (`pagos`): hecho de pagar. Puede referenciar una factura (`factura_id`) o ser libre.
-- El estado (pendiente / pagado) se calcula: `pendiente = importe − SUM(cobros)`. No se almacena.
-- Un cobro no puede superar lo pendiente de la factura (bloqueo pesimista). Un cobro sobre una factura de otro usuario se rechaza.
+### 6. Módulo TESORERÍA (`payments`, `/api/tesoreria`)
+Contabilidad de la asociación (V34; sustituye a facturas y cobros). Decisiones (2026-12-19): cuota mensual igual para
+todos los socios; el libro y las cuentas solo los ven tesorero y junta (`payments.listar`); varias cuentas de dinero;
+justificantes con foto (pendiente, ver abajo).
 
-Endpoints:
-- [x] `GET /api/payments` - Listar cobros del local ✅ COMPLETADO
-  - Autenticación: `payments.listar`
-- [x] `POST /api/payments` - Registrar cobro (opcionalmente contra una factura) ✅ COMPLETADO
-  - Autenticación: `payments.procesar`
-- [x] `GET /api/payments/{id}` y `GET /api/payments/usuario/{id}` - Cobros por id o por usuario ✅ COMPLETADO
-  - Autenticación: `payments.listar`
-- [x] `GET /api/payments/facturas/local/{localId}` - Facturas del local (con cobrado y pendiente) ✅ COMPLETADO
-  - Autenticación: `payments.listar`
-- [x] `POST /api/payments/facturas` - Crear factura común o por usuario ✅ COMPLETADO
-  - Autenticación: `payments.procesar`
-- [x] `GET /api/payments/facturas/usuario/{usuarioId}` - Facturas de un usuario y las comunes del local. Lo puede ver el propio usuario, un god o quien tenga `payments.listar` (comprobado en código)
-- [x] `GET /api/payments/facturas/{id}` - Factura por id ✅ COMPLETADO
-  - Autenticación: `payments.listar`
-- Eliminado: `GET /api/payments/usuario/{id}/saldo`. El saldo se obtiene de las facturas.
-  
-- [x] `GET /api/users/{id}/balance-history` - Facturas pagadas del usuario (sin CRUD propio) ✅ COMPLETADO
-  - Facturas con cobrado ≥ importe.
-  - Autenticación: `payments.listar`
+Modelo:
+- **Cuentas de dinero** (`cuentas_tesoreria`): caja, bancos... con saldo inicial. Todo local nace con «Caja». Una
+  cuenta con saldo no se puede cerrar (`CUENTA_CON_SALDO`).
+- **Categorías** (`categorias_contables`) de ingreso o gasto: comunes (con `codigo`; `CUOTAS`, `APORTACIONES` y
+  `COMIDAS` las usa el sistema) y propias de cada local.
+- **Movimientos** (`movimientos`): libro único. Por tipo: `INGRESO`/`GASTO` (cuenta + categoría), `TRASPASO`
+  (cuenta → cuenta), `CARGO` (lo que debe un socio: cuotas, aportaciones, menús), `COBRO` (el socio paga, entra en una
+  cuenta), `GASTO_SOCIO` (gasto adelantado por un socio, pendiente de aprobación) y `PAGO_SOCIO` (se le devuelve
+  dinero). La forma de cada tipo la garantiza un CHECK. **No se editan ni se borran: se anulan** (quién, cuándo, motivo).
+- Criterio de devengo: el resultado (ingresos − gastos por categoría) cuenta cargos, ingresos, gastos y gastos de socio
+  aprobados; los cobros y pagos a socios solo mueven dinero y la deuda del socio.
+- **Saldo del socio** = cargos + pagos al socio − cobros − gastos aprobados (positivo = debe).
+- **Cuotas**: parámetro `tesoreria.cuota_mensual` (0 = sin cuotas) y `usuarios.exento_cuota`. `CuotasProgramadas`
+  genera cada día (03:15, `aljawas.tesoreria.cron-cuotas`) las del mes en curso que falten, a los socios activos no
+  exentos dados de alta antes de fin de mes. Una cuota anulada no se regenera.
+
+Endpoints (`payments.listar` para leer, `payments.procesar` para apuntar; god con `?localId=`):
+- [x] Socio: `GET /mi-cuenta` (saldo, cuota, exento, gastos pendientes), `GET /mi-cuenta/movimientos`,
+  `POST /mi-cuenta/gastos` (comunica un gasto adelantado), `DELETE /mi-cuenta/gastos/{id}` (lo retira si sigue pendiente),
+  `GET /categorias`, `GET /movimientos/{id}` (solo los suyos).
+- [x] `GET /resumen?anio=` - Saldos de cuentas, lo que deben los socios y lo que se les debe, gastos pendientes y
+  resultado del año por categoría.
+- [x] `GET/POST /cuentas`, `PUT /cuentas/{id}`; `POST /categorias`, `PUT /categorias/{id}` (solo propias).
+- [x] `GET /movimientos` (paginado; filtros `desde`, `hasta`, `tipo`, `estado`, `cuentaId`, `categoriaId`, `usuarioId`,
+  `anulados`), `POST /movimientos`, `POST /movimientos/{id}/anular`.
+- [x] `POST /cargos` - Pago puntual a varios socios o a todos (agrupados por `lote`).
+- [x] `POST /movimientos/{id}/aprobar` (categoría y, opcionalmente, cuenta desde la que se le devuelve en el acto) y
+  `/rechazar` (motivo).
+- [x] `GET /socios`, `GET /socios/{id}` (saldos), `PUT /socios/{id}/exencion`, `PUT /cuota`, `POST /cuotas/generar`.
+- Eliminados: `/api/payments/*`, `GET /api/users/{id}/balance` y `/balance-history`.
+
+Pendiente:
+- [ ] Justificantes: subida de archivos (foto del ticket) y `adjunto_id` en los movimientos.
+- [ ] Exportar el libro y el resumen anual para la gestoría.
 
 ### 7. Módulo EMAIL y enlaces de contraseña
 Módulo `mail` (`EmailService` sobre `quarkus-mailer`, SMTP configurable con `ALJAWAS_SMTP_*` / `QUARKUS_MAILER_*`) y enlaces de un solo uso (tabla `tokens_contrasena`, V25; solo se guarda el hash SHA-256 del token):
@@ -199,6 +209,6 @@ Módulo `mail` (`EmailService` sobre `quarkus-mailer`, SMTP configurable con `AL
 - 401 sin autenticar, 403 sin permiso, 404 si el recurso no existe **o es de otro local**.
 - **Permisos**: un permiso nuevo se crea en una migración y se concede por nombre de rol (`WHERE r.nombre IN (...)`), así llega al rol global y a sus copias en cada local.
 - Parámetros configurables por local en la tabla `parametros`; los nuevos se añaden a `ParametrosPorDefecto` y su tooltip a `parametros.properties`.
-- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V28).
+- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V34).
 - Tests: los módulos usan H2 en memoria; `app` usa la BBDD PostgreSQL `aljawas_test` (ver README).
 - Git Flow (ver `AGENTS.md`).
