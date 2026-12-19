@@ -56,6 +56,8 @@ class FlujoAuthHttpTest {
             .when().get("/api/auth/me")
             .then().statusCode(200)
             .body("success", equalTo(true))
-            .body("data.email", equalTo(email));
+            .body("data.email", equalTo(email))
+            .body("data.nombre", equalTo("Flujo"))
+            .body("data.local_nombre", notNullValue());
     }
 }
