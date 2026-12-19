@@ -2,6 +2,9 @@ package com.aljawas.backend.news.model;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import org.hibernate.annotations.BatchSize;
 
 @Entity
 @Table(name = "noticias")
@@ -32,6 +35,14 @@ public class Noticia {
     @Column(name = "imagen_url", length = 500)
     private String imagenUrl;
     
+    /** Adjuntos (ámbito TABLON) en orden; el primero es la portada. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "noticia_imagenes", joinColumns = @JoinColumn(name = "noticia_id"))
+    @OrderColumn(name = "orden")
+    @Column(name = "adjunto_id")
+    @BatchSize(size = 50)
+    private List<Integer> imagenes = new ArrayList<>();
+
     @Column(name = "publicada", nullable = false)
     private Boolean publicada = false;
     
@@ -187,5 +198,11 @@ public class Noticia {
                 ", titulo='" + titulo + '\'' +
                 ", publicada=" + publicada +
                 '}';
+    }
+
+    public List<Integer> getImagenes() { return imagenes; }
+    public void setImagenes(List<Integer> imagenes) {
+        this.imagenes.clear();
+        this.imagenes.addAll(imagenes);
     }
 }
