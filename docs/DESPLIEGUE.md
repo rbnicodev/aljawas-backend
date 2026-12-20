@@ -158,11 +158,27 @@ Configuración en GitHub (Settings → Environments → crea `produccion` en cad
 | backend | secret | `DEPLOY_USER` | `ubuntu` |
 | backend | secret | `DEPLOY_SSH_KEY` | Clave privada **solo para despliegues** (ver abajo) |
 | backend | secret | `DEPLOY_KNOWN_HOSTS` | Salida de `ssh-keyscan IP` |
-| frontend | variable | `API_URL` | `https://aljawas-api.duckdns.org` |
+| frontend | variable | `API_URL` | `https://aljawas-app-backend.duckdns.org` |
 | frontend | secret | `FIREBASE_SERVICE_ACCOUNT_ALJAWAS_APP` | Lo crea `firebase init hosting:github` (sección 5) |
 
-- **Clave de despliegue**: genérala con `ssh-keygen -t ed25519 -f despliegue -N ''`. Añade `despliegue.pub` a
-  `~/.ssh/authorized_keys` de la máquina y pega el contenido de `despliegue` en el secret.
+- **Clave de despliegue**: genérala con `ssh-keygen -t ed25519 -f despliegue -N ''` y pega el contenido de `despliegue`
+  en el secret. En la máquina, la clave solo puede ejecutar un script: el CD le pasa el commit y nada más.
+  - `~/desplegar.sh` (con `chmod 700`). Va fuera del repo porque el propio script lo actualiza:
+
+    ```bash
+    #!/bin/bash
+    set -euo pipefail
+    v="${SSH_ORIGINAL_COMMAND:-}"
+    [[ "$v" =~ ^[0-9a-f]{7,40}$ ]] || { echo 'Uso: ssh ... <sha de master>' >&2; exit 2; }
+    cd ~/aljawas-prod
+    git fetch -q origin
+    git merge-base --is-ancestor "$v" origin/master || { echo "$v no está en master" >&2; exit 3; }
+    git checkout -q master
+    git merge -q --ff-only origin/master
+    exec deploy/actualizar.sh "$v"
+    ```
+
+  - En `~/.ssh/authorized_keys`: `command="/home/ubuntu/desplegar.sh",restrict ssh-ed25519 AAAA... github-cd`.
 
 Mientras falten estos valores, los workflows publican lo que pueden y avisan, sin fallar.
 
