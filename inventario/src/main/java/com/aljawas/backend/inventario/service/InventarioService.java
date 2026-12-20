@@ -197,6 +197,10 @@ public class InventarioService {
         if (m.anulado) {
             throw new ApiException(Response.Status.CONFLICT, "YA_ANULADO", "Ya está deshecho");
         }
+        if (m.tipo == Tipo.CONSUMO && m.precioUnitario != null && m.pendiente < m.cantidad) {
+            throw new ApiException(Response.Status.CONFLICT, "YA_REPUESTO",
+                "Ya se ha repuesto en parte: deshaz antes la reposición");
+        }
         if (!deshacible(m, actorId, gestiona)) {
             throw new ApiException(Response.Status.FORBIDDEN, "NO_DESHACIBLE",
                 m.tipo == Tipo.RECUENTO ? "Un recuento no se deshace: haz otro recuento"
@@ -205,10 +209,6 @@ public class InventarioService {
         Producto p = bloquear(localId, m.productoId);
         switch (m.tipo) {
             case CONSUMO -> {
-                if (m.precioUnitario != null && m.pendiente < m.cantidad) {
-                    throw new ApiException(Response.Status.CONFLICT, "YA_REPUESTO",
-                        "Ya se ha repuesto en parte: deshaz antes la reposición");
-                }
                 m.pendiente = 0;
                 sincronizarCargo(m, p, "Consumo deshecho");
             }
@@ -343,6 +343,10 @@ public class InventarioService {
 
     static boolean deshacible(MovimientoInventario m, Integer actorId, boolean gestiona) {
         if (m.anulado || m.tipo == Tipo.RECUENTO) {
+            return false;
+        }
+        // Un consumo ya repuesto en parte no se deshace: antes hay que deshacer la reposición
+        if (m.tipo == Tipo.CONSUMO && m.precioUnitario != null && m.pendiente < m.cantidad) {
             return false;
         }
         if (gestiona) {
