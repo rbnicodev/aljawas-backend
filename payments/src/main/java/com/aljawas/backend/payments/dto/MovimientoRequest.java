@@ -9,7 +9,7 @@ import java.time.LocalDate;
 
 /**
  * Apunte manual del tesorero. Qué campos lleva depende del tipo:
- * INGRESO/GASTO cuenta y categoría; TRASPASO cuenta y cuentaDestino; CARGO socio y categoría;
+ * INGRESO/GASTO cuenta y categoría; TRASPASO cuenta y cuentaDestino; CARGO/ABONO socio y categoría;
  * COBRO/PAGO_SOCIO socio y cuenta; GASTO_SOCIO socio y categoría.
  */
 public record MovimientoRequest(

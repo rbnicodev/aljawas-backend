@@ -261,6 +261,15 @@ public class TesoreriaResource {
         return ApiResponse.success(tesoreria.cargarASocios(local(localId), principal().getUserId(), req), "Cargos creados");
     }
 
+    /** Abono a varios socios (o a todos): lo contrario del cargo masivo, p. ej. el sobrante de una derrama. */
+    @POST
+    @Path("/abonos")
+    @ResponseStatus(201)
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public ApiResponse<CargoMasivoResponse> abonarASocios(@Valid CargoMasivoRequest req, @QueryParam("localId") Integer localId) {
+        return ApiResponse.success(tesoreria.abonarASocios(local(localId), principal().getUserId(), req), "Abonos creados");
+    }
+
     @POST
     @Path("/movimientos/{id}/anular")
     @Secure(permissions = {PAYMENTS_PROCESAR})

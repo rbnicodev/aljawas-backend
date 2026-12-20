@@ -234,6 +234,12 @@ Pendiente:
   diario con autofiltro y Socios; totales como fórmulas ya calculadas) y PDF con OpenPDF (`ExportadorPdf`, A4).
   `FORMATO_INVALIDO` y `RANGO_INVALIDO` (inicio posterior al fin o más de ~10 años).
 
+#### Abono a socio (V41)
+- [x] Tipo `ABONO`: lo contrario del cargo. Rebaja lo que debe el socio y resta ingreso de su categoría (de ingreso;
+  por defecto Aportaciones), sin mover dinero. Para el sobrante de una derrama, descuentos o cargos equivocados. Uno
+  suelto con `POST /movimientos` (`tipo: ABONO`) o a varios/todos con `POST /api/tesoreria/abonos` (mismo cuerpo que
+  `/cargos`). Lo que queda a favor del socio se le devuelve con `PAGO_SOCIO` o se descuenta de las próximas cuotas
+
 #### Aviso de deudas (V40)
 - [x] El día `tesoreria.dia_aviso_deudas` de cada mes (por defecto 5; 0 = no se envía; en meses cortos, el último
   día) se envía un email a cada socio activo con saldo pendiente, una vez por local y mes (`avisos_enviados`); si no
