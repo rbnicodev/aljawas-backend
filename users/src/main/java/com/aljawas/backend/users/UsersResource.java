@@ -6,6 +6,7 @@ import com.aljawas.backend.users.service.UsuarioException;
 import com.aljawas.backend.users.service.UsuarioService;
 import com.aljawas.backend.users.dto.ActualizarUsuarioDto;
 import com.aljawas.backend.users.dto.CrearUsuarioDto;
+import com.aljawas.backend.users.dto.MisDatosDto;
 import com.aljawas.backend.users.dto.UsuarioResponseDto;
 import com.aljawas.backend.shared.ApiResponse;
 import com.aljawas.backend.shared.paginacion.Pagina;
@@ -61,6 +62,35 @@ public class UsersResource {
             pagina.page(), pagina.pageSize()), "Usuarios obtenidos exitosamente");
     }
     
+    /**
+     * GET /api/users/me - Ficha completa del propio usuario (incluidos sus datos personales de socio).
+     */
+    @GET
+    @Path("/me")
+    @Produces(MediaType.APPLICATION_JSON)
+    @Secure
+    public ApiResponse<UsuarioResponseDto> misDatos() {
+        return ApiResponse.success(usuarioService.convertirADto(usuarioService.cargar(solicitante().getUserId())),
+            "Datos obtenidos");
+    }
+
+    /**
+     * PUT /api/users/me - El propio socio edita su nombre y datos personales. No puede cambiar email, nº de socio,
+     * perfil ni fecha de alta.
+     */
+    @PUT
+    @Path("/me")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    @Secure
+    public ApiResponse<UsuarioResponseDto> actualizarMisDatos(MisDatosDto dto) {
+        if (dto == null) {
+            throw new ApiException(Response.Status.BAD_REQUEST, "BODY_REQUERIDO", "Debe enviar los datos a modificar");
+        }
+        Usuario usuario = usuarioService.actualizarMisDatos(solicitante().getUserId(), dto);
+        return ApiResponse.success(usuarioService.convertirADto(usuario), "Datos actualizados");
+    }
+
     /**
      * GET /api/users/{id} - Obtener detalles de un usuario visible para el llamante.
      * Si no es visible se responde 404 para no revelar su existencia.
