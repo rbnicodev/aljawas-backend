@@ -48,7 +48,7 @@ public class InformeContableService {
         BigDecimal gastos = suma(categorias, "GASTO");
         return new InformeContable(asociacion(localId), desde, hasta, LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES),
             nombreUsuario(autorId), ingresos, gastos, ingresos.subtract(gastos), categorias,
-            cuentas(localId, desde, hasta), apuntes(localId, desde, hasta), socios(localId, hasta));
+            cuentas(localId, desde, hasta), apuntes(localId, desde, hasta), socios(localId, hasta), acreedores(localId, hasta));
     }
 
     private Asociacion asociacion(Integer localId) {
@@ -77,9 +77,8 @@ public class InformeContableService {
     @SuppressWarnings("unchecked")
     private List<LineaCategoria> categorias(Integer localId, LocalDate desde, LocalDate hasta) {
         List<Object[]> filas = em.createNativeQuery("SELECT c.nombre, c.tipo, SUM(" + TesoreriaService.IMPORTE_RESULTADO + ") "
-                + "FROM movimientos m JOIN categorias_contables c ON c.id = m.categoria_id "
-                + "WHERE m.local_id = :l AND NOT m.anulado AND m.estado = 'CONFIRMADO' "
-                + "AND m.fecha BETWEEN :desde AND :hasta "
+                + "FROM " + TesoreriaService.DEVENGOS + " m JOIN categorias_contables c ON c.id = m.categoria_id "
+                + "WHERE m.fecha BETWEEN :desde AND :hasta "
                 + "GROUP BY c.id, c.nombre, c.tipo ORDER BY c.tipo DESC, SUM(" + TesoreriaService.IMPORTE_RESULTADO + ") DESC, c.nombre")
             .setParameter("l", localId).setParameter("desde", desde).setParameter("hasta", hasta)
             .getResultList();
@@ -166,6 +165,25 @@ public class InformeContableService {
         return filas.stream()
             .map(f -> new LineaSocio(f[0] == null ? null : ((Number) f[0]).intValue(), (String) f[1], (BigDecimal) f[2]))
             .toList();
+    }
+
+    /**
+     * Pagos pendientes al cierre: los que tocaban hasta esa fecha y no se habían pagado (siguen pendientes, o se
+     * pagaron después). Los descartados no cuentan.
+     */
+    @SuppressWarnings("unchecked")
+    private List<InformeContable.LineaAcreedor> acreedores(Integer localId, LocalDate hasta) {
+        List<Object[]> filas = em.createNativeQuery("SELECT p.fecha, p.concepto, c.nombre, p.importe FROM pagos_pendientes p "
+                + "JOIN categorias_contables c ON c.id = p.categoria_id "
+                + "LEFT JOIN movimientos m ON m.id = p.movimiento_id "
+                + "WHERE p.local_id = :l AND p.fecha <= :hasta "
+                + "AND (p.estado = 'PENDIENTE' OR p.estado = 'PAGADO' AND m.fecha > :hasta) "
+                + "ORDER BY p.fecha, p.id")
+            .setParameter("l", localId).setParameter("hasta", hasta)
+            .getResultList();
+        return filas.stream().map(f -> new InformeContable.LineaAcreedor(
+            f[0] instanceof java.sql.Date d ? d.toLocalDate() : (LocalDate) f[0], (String) f[1], (String) f[2],
+            (BigDecimal) f[3])).toList();
     }
 
     private static boolean tiene(String s) {

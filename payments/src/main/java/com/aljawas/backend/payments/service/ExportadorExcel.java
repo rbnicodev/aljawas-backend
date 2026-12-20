@@ -31,7 +31,8 @@ import org.apache.poi.xssf.usermodel.XSSFFont;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 /**
- * Contabilidad en Excel: una hoja de resumen, el libro diario con filtros y los saldos de socios. Los totales son
+ * Contabilidad en Excel: una hoja de resumen con el balance, el libro diario con filtros, los saldos de socios y los
+ * pagos pendientes. Los totales son
  * fórmulas (ya calculadas, para que también se vean en visores que no recalculan).
  */
 public final class ExportadorExcel {
@@ -97,6 +98,7 @@ public final class ExportadorExcel {
         e.resumen(informe);
         e.libroDiario(informe);
         e.socios(informe);
+        e.acreedores(informe);
         e.libro.getCreationHelper().createFormulaEvaluator().evaluateAll();
         try (XSSFWorkbook libro = e.libro; ByteArrayOutputStream salida = new ByteArrayOutputStream()) {
             libro.write(salida);
@@ -164,12 +166,32 @@ public final class ExportadorExcel {
         }
         f += 2;
 
-        celda(h, f++, 0, "Socios al acabar el periodo", seccion);
-        celda(h, f, 0, "Deben los socios", texto);
+        celda(h, f++, 0, "Situación al " + inf.hasta().format(FECHA), seccion);
+        celda(h, f, 0, "Lo que tiene la asociación", textoTotal);
+        celda(h, f++, 1, "", textoTotal);
+        int filaActivo = f;
+        celda(h, f, 0, "Dinero en cuentas", texto);
+        importe(h, f++, 1, inf.dineroFinal(), euros);
+        celda(h, f, 0, "Le deben los socios", texto);
         importe(h, f++, 1, inf.debenSocios(), euros);
-        celda(h, f, 0, "Se debe a socios", texto);
+        celda(h, f, 0, "Total", textoTotal);
+        sumaColumna(h, f, 1, filaActivo, f - 1);
+        int totalActivo = f++;
+        celda(h, f, 0, "Lo que debe", textoTotal);
+        celda(h, f++, 1, "", textoTotal);
+        int filaPasivo = f;
+        celda(h, f, 0, "A socios", texto);
         importe(h, f++, 1, inf.seDebeASocios(), euros);
-        celda(h, f, 0, "El detalle está en la hoja Socios.", etiqueta);
+        celda(h, f, 0, "Pagos pendientes (acreedores)", texto);
+        importe(h, f++, 1, inf.pendienteDePago(), euros);
+        celda(h, f, 0, "Total", textoTotal);
+        sumaColumna(h, f, 1, filaPasivo, f - 1);
+        int totalPasivo = f++;
+        celda(h, f, 0, "Patrimonio neto", textoTotal);
+        formula(h, f++, 1, ref(totalActivo, 1) + "-" + ref(totalPasivo, 1), eurosTotal);
+        celda(h, f, 0, "El detalle está en las hojas Socios y Pendientes de pago.", etiqueta);
+        f += 2;
+        celda(h, f, 0, "Criterio de devengo: los gastos fijos cuentan en el mes que tocaban, aunque se paguen después.", etiqueta);
 
         h.getPrintSetup().setPaperSize(PrintSetup.A4_PAPERSIZE);
         h.setFitToPage(true);
@@ -272,6 +294,32 @@ public final class ExportadorExcel {
         celda(h, f, 0, "", textoTotal);
         celda(h, f, 1, "Total", textoTotal);
         sumaColumna(h, f, 2, 3, f - 1);
+        sumaColumna(h, f, 3, 3, f - 1);
+        h.createFreezePane(0, 3);
+    }
+
+    private void acreedores(InformeContable inf) {
+        Sheet h = libro.createSheet("Pendientes de pago");
+        h.setColumnWidth(0, 13 * 256);
+        h.setColumnWidth(1, 40 * 256);
+        h.setColumnWidth(2, 26 * 256);
+        h.setColumnWidth(3, 15 * 256);
+        celda(h, 0, 0, "Pagos pendientes a " + inf.hasta().format(FECHA), seccion);
+        cabeceras(h, 2, "Tocaba el", "Concepto", "Categoría", "Importe");
+        int f = 3;
+        for (InformeContable.LineaAcreedor a : inf.acreedores()) {
+            celda(h, f, 0, a.fecha().format(FECHA), texto);
+            celda(h, f, 1, a.concepto(), texto);
+            celda(h, f, 2, a.categoria(), etiqueta);
+            importe(h, f, 3, a.importe(), euros);
+            f++;
+        }
+        if (inf.acreedores().isEmpty()) {
+            celda(h, f++, 1, "No hay nada pendiente de pago", etiqueta);
+        }
+        celda(h, f, 0, "", textoTotal);
+        celda(h, f, 1, "Total", textoTotal);
+        celda(h, f, 2, "", textoTotal);
         sumaColumna(h, f, 3, 3, f - 1);
         h.createFreezePane(0, 3);
     }

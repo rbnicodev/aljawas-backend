@@ -6,8 +6,10 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * Contabilidad de un periodo tal como se entrega a la gestoría: resultado por categorías, cómo ha cambiado el
- * dinero de cada cuenta, el libro diario y lo que deben o se debe a los socios al cierre.
+ * Contabilidad de un periodo tal como se entrega a la gestoría: resultado por categorías (devengo: los gastos fijos
+ * del local cuentan en el mes que tocaban, aunque se paguen después o aún no se hayan pagado), cómo ha cambiado el
+ * dinero de cada cuenta, el libro diario y la situación al cierre: lo que deben o se debe a los socios y los pagos
+ * pendientes (acreedores).
  */
 public record InformeContable(
     Asociacion asociacion,
@@ -21,7 +23,8 @@ public record InformeContable(
     List<LineaCategoria> categorias,
     List<LineaCuenta> cuentas,
     List<Apunte> apuntes,
-    List<LineaSocio> socios) {
+    List<LineaSocio> socios,
+    List<LineaAcreedor> acreedores) {
 
     public record Asociacion(String nombre, String nif, String numeroRegistro, String domicilio) {
     }
@@ -45,6 +48,28 @@ public record InformeContable(
 
     /** saldo positivo = lo que debe el socio; negativo = lo que se le debe. */
     public record LineaSocio(Integer numeroSocio, String nombre, BigDecimal saldo) {
+    }
+
+    /** Lo que el local debía pagar y al cierre aún no había pagado. */
+    public record LineaAcreedor(LocalDate fecha, String concepto, String categoria, BigDecimal importe) {
+    }
+
+    public BigDecimal pendienteDePago() {
+        return acreedores.stream().map(LineaAcreedor::importe).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Lo que tiene la asociación al cierre: dinero en cuentas más lo que le deben los socios. */
+    public BigDecimal activo() {
+        return dineroFinal().add(debenSocios());
+    }
+
+    /** Lo que debe al cierre: a socios y pagos pendientes. */
+    public BigDecimal pasivo() {
+        return seDebeASocios().add(pendienteDePago());
+    }
+
+    public BigDecimal patrimonio() {
+        return activo().subtract(pasivo());
     }
 
     public BigDecimal debenSocios() {

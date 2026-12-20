@@ -109,8 +109,62 @@ public final class ExportadorPdf {
         titulo(doc, "Dinero en cuentas");
         doc.add(cuentas());
 
+        titulo(doc, "Situación a " + inf.hasta().format(FECHA));
+        doc.add(balance());
+        Paragraph nota = new Paragraph("Criterio de devengo: los gastos fijos cuentan en el mes que tocaban, aunque se "
+            + "paguen después.", fuente(normal, 8, GRIS));
+        nota.setSpacingBefore(4);
+        doc.add(nota);
+
         titulo(doc, "Socios a " + inf.hasta().format(FECHA));
         doc.add(socios());
+
+        titulo(doc, "Pagos pendientes a " + inf.hasta().format(FECHA));
+        doc.add(acreedores());
+    }
+
+    /** Lo que tiene la asociación, lo que debe y la diferencia (patrimonio neto). */
+    private PdfPTable balance() {
+        PdfPTable t = tabla(new float[] {7, 2});
+        t.addCell(total("Lo que tiene la asociación", 2));
+        t.addCell(texto("Dinero en cuentas"));
+        t.addCell(dato(euros(inf.dineroFinal()), TINTA));
+        t.addCell(texto("Le deben los socios"));
+        t.addCell(dato(euros(inf.debenSocios()), TINTA));
+        t.addCell(total("Total", 1));
+        t.addCell(totalImporte(inf.activo()));
+        t.addCell(total("Lo que debe", 2));
+        t.addCell(texto("A socios"));
+        t.addCell(dato(euros(inf.seDebeASocios()), TINTA));
+        t.addCell(texto("Pagos pendientes (acreedores)"));
+        t.addCell(dato(euros(inf.pendienteDePago()), TINTA));
+        t.addCell(total("Total", 1));
+        t.addCell(totalImporte(inf.pasivo()));
+        PdfPCell rotulo = celda(new Phrase("Patrimonio neto", fuente(negrita, 10, Color.WHITE)));
+        rotulo.setBackgroundColor(TINTA);
+        t.addCell(rotulo);
+        PdfPCell valor = celda(new Phrase(euros(inf.patrimonio()), fuente(negrita, 10, Color.WHITE)));
+        valor.setBackgroundColor(TINTA);
+        valor.setHorizontalAlignment(Element.ALIGN_RIGHT);
+        t.addCell(valor);
+        return t;
+    }
+
+    private PdfPTable acreedores() {
+        PdfPTable t = tabla(new float[] {1.6f, 5, 3, 2});
+        cabeceras(t, "Tocaba el", "Concepto", "Categoría", "Importe");
+        if (inf.acreedores().isEmpty()) {
+            t.addCell(vacia("No hay nada pendiente de pago", 4));
+        }
+        for (InformeContable.LineaAcreedor a : inf.acreedores()) {
+            t.addCell(dato(a.fecha().format(FECHA), GRIS, Element.ALIGN_LEFT));
+            t.addCell(texto(a.concepto()));
+            t.addCell(texto(a.categoria()));
+            t.addCell(dato(euros(a.importe()), TINTA));
+        }
+        t.addCell(total("Total", 3));
+        t.addCell(totalImporte(inf.pendienteDePago()));
+        return t;
     }
 
     private PdfPTable cifras() {
@@ -284,7 +338,8 @@ public final class ExportadorPdf {
     }
 
     private static boolean esImporte(String cabecera) {
-        return List.of("Al empezar", "Entradas", "Salidas", "Al acabar", "Debe", "Se le debe", "Ingreso", "Gasto", "Otros")
+        return List.of("Al empezar", "Entradas", "Salidas", "Al acabar", "Debe", "Se le debe", "Ingreso", "Gasto", "Otros",
+                "Importe")
             .contains(cabecera);
     }
 

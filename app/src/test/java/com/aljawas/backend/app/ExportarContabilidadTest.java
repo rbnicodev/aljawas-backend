@@ -12,6 +12,9 @@ import java.nio.charset.Charset;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.Set;
+import com.aljawas.backend.payments.dto.GastoFijoRequest;
+import com.aljawas.backend.payments.service.GastosFijosService;
+import java.math.BigDecimal;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -36,6 +39,9 @@ class ExportarContabilidadTest {
 
     @Inject
     EntityManager em;
+
+    @Inject
+    GastosFijosService gastosFijos;
 
     private Integer local;
     private Integer ana;
@@ -103,7 +109,9 @@ class ExportarContabilidadTest {
             assertEquals(50.0, filaCaja.getCell(4).getNumericCellValue());
             assertEquals(60.0, filaCaja.getCell(5).getNumericCellValue());
             assertEquals(969.5, filaQueEmpieza(resumen, "Banco").getCell(5).getNumericCellValue());
-            assertEquals(15.0, valorJunto(resumen, "Deben los socios"));
+            assertEquals(15.0, valorJunto(resumen, "Le deben los socios"));
+            assertEquals(0.0, valorJunto(resumen, "Pagos pendientes (acreedores)"));
+            assertEquals(1044.5, valorJunto(resumen, "Patrimonio neto"));
 
             Sheet diario = libro.getSheet("Libro diario");
             // Cabecera + 4 apuntes (ni el anulado ni los de fuera del periodo) + total
@@ -119,6 +127,37 @@ class ExportarContabilidadTest {
             assertTrue(socios.getRow(3).getCell(1).getStringCellValue().startsWith("Ana "));
             assertEquals(15.0, socios.getRow(3).getCell(2).getNumericCellValue());
         }
+    }
+
+    @Test
+    void gastosFijosPorDevengoYPendientesComoAcreedores() throws Exception {
+        Integer alquiler = gastosFijos.crear(local, new GastoFijoRequest("Alquiler", BigDecimal.valueOf(300),
+            categoria("ALQUILER"), null, banco, 1, true, false, true), LocalDate.of(anio, 5, 10)).id();
+        gastosFijos.apuntarTodos(LocalDate.of(anio, 6, 2));
+        // El de junio se paga en julio (fuera del periodo); el de mayo sigue sin pagar
+        Integer junio = como(tesorero()).get("/api/tesoreria/pagos-pendientes").then().statusCode(200)
+            .extract().path("data.find { it.periodo == '" + anio + "-06' }.id");
+        como(tesorero()).body(Map.of("fecha", fecha(anio, 7, 3), "cuentaId", banco))
+            .post("/api/tesoreria/pagos-pendientes/" + junio + "/pagar").then().statusCode(200);
+
+        byte[] xlsx = exportar("xlsx").then().statusCode(200).extract().asByteArray();
+        try (XSSFWorkbook libro = new XSSFWorkbook(new ByteArrayInputStream(xlsx))) {
+            Sheet resumen = libro.getSheet("Resumen");
+            // Los dos alquileres son gasto del semestre aunque ninguno se pagara en él
+            assertEquals(680.5, valorJunto(resumen, "Gastos"));
+            assertEquals(969.5, filaQueEmpieza(resumen, "Banco").getCell(5).getNumericCellValue());
+            assertEquals(600.0, valorJunto(resumen, "Pagos pendientes (acreedores)"));
+            assertEquals(444.5, valorJunto(resumen, "Patrimonio neto"));
+
+            Sheet pendientes = libro.getSheet("Pendientes de pago");
+            assertEquals("Alquiler (mayo " + anio + ")", pendientes.getRow(3).getCell(1).getStringCellValue());
+            assertEquals("Alquiler (junio " + anio + ")", pendientes.getRow(4).getCell(1).getStringCellValue());
+            assertEquals(600.0, pendientes.getRow(5).getCell(3).getNumericCellValue());
+        }
+        // El resumen de la app usa el mismo criterio
+        como(tesorero()).queryParam("anio", anio).get("/api/tesoreria/resumen").then().statusCode(200)
+            .body("data.gastos", equalTo(720.5f));
+        assertTrue(alquiler > 0);
     }
 
     @Test
@@ -139,6 +178,8 @@ class ExportarContabilidadTest {
         assertTrue(portada.contains("DÉFICIT"), portada);
         assertTrue(portada.contains("55,50 €"), portada);
         assertTrue(portada.contains("969,50 €"), portada);
+        assertTrue(portada.contains("Patrimonio neto") && portada.contains("1.044,50 €"), portada);
+        assertTrue(portada.contains("No hay nada pendiente de pago"), portada);
         assertTrue(diario.contains("Recibo de la luz"), diario);
         assertTrue(!diario.contains("Gasto de otoño") && !diario.contains("Error"), diario);
     }
