@@ -2,6 +2,7 @@ package com.aljawas.backend.users.service;
 
 import com.aljawas.backend.users.model.Usuario;
 import com.aljawas.backend.users.dto.ActualizarUsuarioDto;
+import com.aljawas.backend.users.dto.MisDatosDto;
 import com.aljawas.backend.users.dto.CrearUsuarioDto;
 import com.aljawas.backend.users.dto.PerfilDto;
 import com.aljawas.backend.users.dto.UsuarioResponseDto;
@@ -172,6 +173,14 @@ public class UsuarioService {
         validarDatosDeSocio(usuario, null);
         em.persist(usuario);
         return usuario;
+    }
+
+    /** El propio socio edita sus datos personales; lo demás (email, nº de socio, perfil, alta) queda igual. */
+    @Transactional
+    public Usuario actualizarMisDatos(Integer id, MisDatosDto dto) {
+        return actualizarPorAdmin(id, new ActualizarUsuarioDto(dto.nombre(), null, null, null, null, null, null,
+            dto.telefono(), dto.dni(), dto.direccion(), dto.codigoPostal(), dto.localidad(), dto.provincia(),
+            dto.fechaNacimiento(), null));
     }
 
     /**
