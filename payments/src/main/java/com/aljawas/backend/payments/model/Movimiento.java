@@ -28,6 +28,8 @@ public class Movimiento {
         TRASPASO,
         /** Lo que debe un socio: cuota, aportación, menú. */
         CARGO,
+        /** Lo contrario de un cargo: rebaja lo que debe el socio y resta ingreso (sobrante, descuento, error). */
+        ABONO,
         /** El socio paga: entra dinero y baja su deuda. */
         COBRO,
         /** Gasto que adelantó un socio: la asociación se lo debe. */

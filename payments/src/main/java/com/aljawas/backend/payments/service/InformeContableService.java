@@ -76,11 +76,11 @@ public class InformeContableService {
 
     @SuppressWarnings("unchecked")
     private List<LineaCategoria> categorias(Integer localId, LocalDate desde, LocalDate hasta) {
-        List<Object[]> filas = em.createNativeQuery("SELECT c.nombre, c.tipo, SUM(m.importe) "
+        List<Object[]> filas = em.createNativeQuery("SELECT c.nombre, c.tipo, SUM(" + TesoreriaService.IMPORTE_RESULTADO + ") "
                 + "FROM movimientos m JOIN categorias_contables c ON c.id = m.categoria_id "
                 + "WHERE m.local_id = :l AND NOT m.anulado AND m.estado = 'CONFIRMADO' "
                 + "AND m.fecha BETWEEN :desde AND :hasta "
-                + "GROUP BY c.id, c.nombre, c.tipo ORDER BY c.tipo DESC, SUM(m.importe) DESC, c.nombre")
+                + "GROUP BY c.id, c.nombre, c.tipo ORDER BY c.tipo DESC, SUM(" + TesoreriaService.IMPORTE_RESULTADO + ") DESC, c.nombre")
             .setParameter("l", localId).setParameter("desde", desde).setParameter("hasta", hasta)
             .getResultList();
         return filas.stream().map(f -> new LineaCategoria((String) f[0], (String) f[1], (BigDecimal) f[2])).toList();
@@ -143,6 +143,7 @@ public class InformeContableService {
         BigDecimal otros = null;
         switch (m.tipo()) {
             case "INGRESO", "CARGO" -> ingreso = m.importe();
+            case "ABONO" -> ingreso = m.importe().negate();
             case "GASTO", "GASTO_SOCIO" -> gasto = m.importe();
             default -> otros = m.importe();
         }

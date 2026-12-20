@@ -53,15 +53,19 @@ public class TesoreriaService {
 
     /** Cómo cambia la deuda del socio cada movimiento (SQL; alias m). */
     static final String EFECTO_SOCIO = "CASE WHEN m.tipo IN ('CARGO', 'PAGO_SOCIO') THEN m.importe "
-        + "WHEN m.tipo = 'COBRO' THEN -m.importe "
+        + "WHEN m.tipo IN ('COBRO', 'ABONO') THEN -m.importe "
         + "WHEN m.tipo = 'GASTO_SOCIO' AND m.estado = 'CONFIRMADO' THEN -m.importe ELSE 0 END";
 
     /** Nombre visible de un socio (SQL; alias u). */
     static final String NOMBRE_SOCIO = "u.nombre";
 
     private static final Set<Tipo> CON_CUENTA = EnumSet.of(Tipo.INGRESO, Tipo.GASTO, Tipo.TRASPASO, Tipo.COBRO, Tipo.PAGO_SOCIO);
-    private static final Set<Tipo> CON_CATEGORIA = EnumSet.of(Tipo.INGRESO, Tipo.GASTO, Tipo.CARGO, Tipo.GASTO_SOCIO);
-    private static final Set<Tipo> CON_SOCIO = EnumSet.of(Tipo.CARGO, Tipo.COBRO, Tipo.GASTO_SOCIO, Tipo.PAGO_SOCIO);
+    private static final Set<Tipo> CON_CATEGORIA = EnumSet.of(Tipo.INGRESO, Tipo.GASTO, Tipo.CARGO, Tipo.ABONO,
+        Tipo.GASTO_SOCIO);
+    private static final Set<Tipo> CON_SOCIO = EnumSet.of(Tipo.CARGO, Tipo.ABONO, Tipo.COBRO, Tipo.GASTO_SOCIO,
+        Tipo.PAGO_SOCIO);
+    /** Importe de un movimiento en el resultado de su categoría (SQL; alias m): el abono resta. */
+    static final String IMPORTE_RESULTADO = "CASE WHEN m.tipo = 'ABONO' THEN -m.importe ELSE m.importe END";
 
     @PersistenceContext
     EntityManager em;
@@ -249,7 +253,7 @@ public class TesoreriaService {
             m.setCuentaDestinoId(cuentaUtilizable(localId, req.cuentaDestinoId()).getId());
         }
         if (CON_CATEGORIA.contains(tipo)) {
-            Integer categoriaId = req.categoriaId() == null && tipo == Tipo.CARGO
+            Integer categoriaId = req.categoriaId() == null && (tipo == Tipo.CARGO || tipo == Tipo.ABONO)
                 ? categoriaDeSistema(CategoriaContable.APORTACIONES) : req.categoriaId();
             m.setCategoriaId(categoriaUtilizable(localId, categoriaId, tipo).getId());
         }
@@ -287,8 +291,18 @@ public class TesoreriaService {
     /** Un pago puntual (lotería, derrama...) cargado a varios socios a la vez. */
     @Transactional
     public CargoMasivoResponse cargarASocios(Integer localId, Integer autorId, CargoMasivoRequest req) {
+        return aVariosSocios(localId, autorId, req, Tipo.CARGO);
+    }
+
+    /** Abono a varios socios a la vez (p. ej. lo que sobró de una derrama). */
+    @Transactional
+    public CargoMasivoResponse abonarASocios(Integer localId, Integer autorId, CargoMasivoRequest req) {
+        return aVariosSocios(localId, autorId, req, Tipo.ABONO);
+    }
+
+    private CargoMasivoResponse aVariosSocios(Integer localId, Integer autorId, CargoMasivoRequest req, Tipo tipo) {
         Integer categoriaId = categoriaUtilizable(localId, req.categoriaId() == null
-            ? categoriaDeSistema(CategoriaContable.APORTACIONES) : req.categoriaId(), Tipo.CARGO).getId();
+            ? categoriaDeSistema(CategoriaContable.APORTACIONES) : req.categoriaId(), tipo).getId();
         List<Integer> socios;
         if (req.usuarioIds() == null || req.usuarioIds().isEmpty()) {
             socios = em.createQuery("SELECT u.id FROM Usuario u WHERE u.localId = :l AND u.activo = true "
@@ -300,13 +314,14 @@ public class TesoreriaService {
             socios.forEach(id -> verificarSocio(localId, id));
         }
         if (socios.isEmpty()) {
-            throw TesoreriaException.invalido("No hay socios a los que cargar");
+            throw TesoreriaException.invalido(tipo == Tipo.CARGO ? "No hay socios a los que cargar"
+                : "No hay socios a los que abonar");
         }
         String lote = UUID.randomUUID().toString();
         for (Integer socio : socios) {
             Movimiento m = new Movimiento();
             m.setLocalId(localId);
-            m.setTipo(Tipo.CARGO);
+            m.setTipo(tipo);
             m.setFecha(req.fecha());
             m.setConcepto(req.concepto().trim());
             m.setNotas(vacioANull(req.notas()));
@@ -463,7 +478,7 @@ public class TesoreriaService {
             throw TesoreriaException.invalido("Indica la categoría");
         }
         CategoriaContable c = categoria(localId, id);
-        String esperado = tipo == Tipo.INGRESO || tipo == Tipo.CARGO ? "INGRESO" : "GASTO";
+        String esperado = tipo == Tipo.INGRESO || tipo == Tipo.CARGO || tipo == Tipo.ABONO ? "INGRESO" : "GASTO";
         if (!esperado.equals(c.getTipo())) {
             throw TesoreriaException.invalido("La categoría «" + c.getNombre() + "» no es de "
                 + ("INGRESO".equals(esperado) ? "ingreso" : "gasto"));
@@ -559,11 +574,11 @@ public class TesoreriaService {
             .setParameter("l", localId)
             .getSingleResult();
 
-        List<Object[]> filas = em.createNativeQuery("SELECT c.id, c.nombre, c.tipo, SUM(m.importe) "
+        List<Object[]> filas = em.createNativeQuery("SELECT c.id, c.nombre, c.tipo, SUM(" + IMPORTE_RESULTADO + ") "
                 + "FROM movimientos m JOIN categorias_contables c ON c.id = m.categoria_id "
                 + "WHERE m.local_id = :l AND NOT m.anulado AND m.estado = 'CONFIRMADO' "
                 + "AND m.fecha BETWEEN :desde AND :hasta "
-                + "GROUP BY c.id, c.nombre, c.tipo, c.orden ORDER BY c.tipo DESC, SUM(m.importe) DESC")
+                + "GROUP BY c.id, c.nombre, c.tipo, c.orden ORDER BY c.tipo DESC, SUM(" + IMPORTE_RESULTADO + ") DESC")
             .setParameter("l", localId)
             .setParameter("desde", LocalDate.of(anio, 1, 1))
             .setParameter("hasta", LocalDate.of(anio, 12, 31))
@@ -614,7 +629,7 @@ public class TesoreriaService {
         }
         return switch (m.tipo()) {
             case CARGO, PAGO_SOCIO -> m.getImporte();
-            case COBRO -> m.getImporte().negate();
+            case COBRO, ABONO -> m.getImporte().negate();
             case GASTO_SOCIO -> m.estado() == Estado.CONFIRMADO ? m.getImporte().negate() : null;
             default -> null;
         };
