@@ -33,6 +33,10 @@ public class ReservaDay {
     @Column(name = "motivo_cancelacion")
     private String motivoCancelacion;
     
+    /** Cuándo se envió el email recordando dejar el local limpio (null: aún no). */
+    @Column(name = "recordatorio_enviado_en")
+    private LocalDateTime recordatorioEnviadoEn;
+
     @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private LocalDateTime fechaCreacion;
     
