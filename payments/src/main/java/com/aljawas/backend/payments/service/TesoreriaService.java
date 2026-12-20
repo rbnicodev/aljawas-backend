@@ -67,6 +67,18 @@ public class TesoreriaService {
     /** Importe de un movimiento en el resultado de su categoría (SQL; alias m): el abono resta. */
     static final String IMPORTE_RESULTADO = "CASE WHEN m.tipo = 'ABONO' THEN -m.importe ELSE m.importe END";
 
+    /**
+     * Lo que cuenta para el resultado, con su fecha de devengo (parámetro {@code :l}): los movimientos confirmados con
+     * categoría, salvo que un gasto que paga un pago pendiente cuenta en la fecha en que tocaba; y los pagos pendientes
+     * aún sin pagar, como gasto de su fecha. Así el alquiler de diciembre es gasto de diciembre aunque se pague en enero.
+     */
+    static final String DEVENGOS = "(SELECT m.categoria_id, m.tipo, m.importe, COALESCE(p.fecha, m.fecha) AS fecha "
+        + "  FROM movimientos m LEFT JOIN pagos_pendientes p ON p.movimiento_id = m.id AND p.estado = 'PAGADO' "
+        + "  WHERE m.local_id = :l AND NOT m.anulado AND m.estado = 'CONFIRMADO' AND m.categoria_id IS NOT NULL "
+        + " UNION ALL "
+        + " SELECT p.categoria_id, 'GASTO', p.importe, p.fecha FROM pagos_pendientes p "
+        + "  WHERE p.local_id = :l AND p.estado = 'PENDIENTE')";
+
     @PersistenceContext
     EntityManager em;
 
@@ -579,9 +591,8 @@ public class TesoreriaService {
             .getSingleResult();
 
         List<Object[]> filas = em.createNativeQuery("SELECT c.id, c.nombre, c.tipo, SUM(" + IMPORTE_RESULTADO + ") "
-                + "FROM movimientos m JOIN categorias_contables c ON c.id = m.categoria_id "
-                + "WHERE m.local_id = :l AND NOT m.anulado AND m.estado = 'CONFIRMADO' "
-                + "AND m.fecha BETWEEN :desde AND :hasta "
+                + "FROM " + DEVENGOS + " m JOIN categorias_contables c ON c.id = m.categoria_id "
+                + "WHERE m.fecha BETWEEN :desde AND :hasta "
                 + "GROUP BY c.id, c.nombre, c.tipo, c.orden ORDER BY c.tipo DESC, SUM(" + IMPORTE_RESULTADO + ") DESC")
             .setParameter("l", localId)
             .setParameter("desde", LocalDate.of(anio, 1, 1))
