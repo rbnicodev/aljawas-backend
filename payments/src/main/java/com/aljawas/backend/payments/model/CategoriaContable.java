@@ -17,6 +17,7 @@ public class CategoriaContable {
     public static final String CUOTAS = "CUOTAS";
     public static final String APORTACIONES = "APORTACIONES";
     public static final String COMIDAS = "COMIDAS";
+    public static final String CONSUMICIONES = "CONSUMICIONES";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -34,6 +34,9 @@ public final class Permisos {
     public static final String MESAS_RESERVAR = "mesas.reservar";
     public static final String MESAS_GESTIONAR = "mesas.gestionar";
 
+    public static final String INVENTARIO_USAR = "inventario.usar";
+    public static final String INVENTARIO_GESTIONAR = "inventario.gestionar";
+
     public static final String ADMIN_USUARIOS = "admin.usuarios";
     public static final String ADMIN_PARAMETROS = "admin.parametros";
     public static final String ADMIN_PERFILES = "admin.perfiles";

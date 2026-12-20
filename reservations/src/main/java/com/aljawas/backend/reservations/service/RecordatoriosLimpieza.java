@@ -15,6 +15,7 @@ import org.jboss.logging.Logger;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.Locale;
 
 /**
@@ -71,7 +72,7 @@ public class RecordatoriosLimpieza {
     private ResultadoEnvio recorrer(Integer soloLocal, LocalDate desde, LocalDate hasta, LocalDate hoy, boolean segunNorma) {
         List<?> filas = QuarkusTransaction.requiringNew().call(() -> {
             var consulta = em.createNativeQuery("""
-                    SELECT r.id, r.local_id, r.fecha_reserva, u.nombre, u.email, l.nombre
+                    SELECT r.id, r.local_id, r.fecha_reserva, u.nombre, u.email, l.nombre, u.id
                     FROM reservas_day r
                     JOIN usuarios u ON u.id = r.usuario_id
                     JOIN locales l ON l.id = r.local_id
@@ -101,7 +102,7 @@ public class RecordatoriosLimpieza {
                 }
             }
             try {
-                enviar((String) f[4], (String) f[3], (String) f[5], dia, hoy);
+                enviar((String) f[4], (String) f[3], (String) f[5], dia, hoy, sinReponer(((Number) f[6]).intValue()));
                 QuarkusTransaction.requiringNew().run(() -> em.createNativeQuery(
                         "UPDATE reservas_day SET recordatorio_enviado_en = CURRENT_TIMESTAMP WHERE id = :id")
                     .setParameter("id", reserva).executeUpdate());
@@ -114,7 +115,22 @@ public class RecordatoriosLimpieza {
         return new ResultadoEnvio(enviados, fallidos);
     }
 
-    private void enviar(String destinatario, String nombre, String local, LocalDate dia, LocalDate hoy) {
+    /** Lo que el socio gastó del inventario y aún no ha repuesto, p. ej. «2 × Botella de ron (20,00 €)». */
+    private List<String> sinReponer(int usuarioId) {
+        List<?> filas = QuarkusTransaction.requiringNew().call(() -> em.createNativeQuery("""
+                SELECT p.nombre, sum(m.pendiente), sum(m.pendiente * m.precio_unitario)
+                FROM movimientos_inventario m JOIN productos_inventario p ON p.id = m.producto_id
+                WHERE m.usuario_id = :u AND m.tipo = 'CONSUMO' AND m.anulado = false AND m.pendiente > 0
+                GROUP BY p.nombre ORDER BY p.nombre""")
+            .setParameter("u", usuarioId).getResultList());
+        return filas.stream().map(fila -> {
+            Object[] f = (Object[]) fila;
+            return ((Number) f[1]).intValue() + " × " + f[0] + " (" + java.text.NumberFormat.getCurrencyInstance(ES).format(f[2]) + ")";
+        }).toList();
+    }
+
+    private void enviar(String destinatario, String nombre, String local, LocalDate dia, LocalDate hoy,
+                        List<String> sinReponer) {
         String cuando = dia.equals(hoy)
             ? "Hoy tienes reservado " + local + "."
             : "El " + FECHA.format(dia) + " tuviste reservado " + local + ".";
@@ -125,10 +141,16 @@ public class RecordatoriosLimpieza {
             "<p>Hola " + escapar(nombre) + ",</p>"
                 + "<p>" + escapar(cuando) + " " + deber + "</p>"
                 + "<ul><li>Limpio</li><li>Recogido</li><li>Con las existencias repuestas</li></ul>"
+                + (sinReponer.isEmpty() ? "" : "<p>Según lo que apuntaste, tienes sin reponer:</p><ul>"
+                    + sinReponer.stream().map(s -> "<li>" + escapar(s) + "</li>").collect(Collectors.joining())
+                    + "</ul><p>Si lo repones, apúntalo en Existencias y se te quita de tu cuenta.</p>")
                 + "<p>Así lo encuentra bien el siguiente socio. ¡Gracias por cuidarlo entre todos!</p>"
                 + "<p><a href=\"" + app + "\">Abrir Aljawas</a></p>",
             "Hola " + nombre + ",\n\n" + cuando + " " + deber + "\n"
                 + "- Limpio\n- Recogido\n- Con las existencias repuestas\n\n"
+                + (sinReponer.isEmpty() ? "" : "Según lo que apuntaste, tienes sin reponer:\n"
+                    + sinReponer.stream().map(s -> "- " + s + "\n").collect(Collectors.joining())
+                    + "Si lo repones, apúntalo en Existencias y se te quita de tu cuenta.\n\n")
                 + "Así lo encuentra bien el siguiente socio. ¡Gracias por cuidarlo entre todos!\n" + app);
     }
 

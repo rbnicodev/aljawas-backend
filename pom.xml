@@ -34,6 +34,7 @@
         <module>news</module>
         <module>payments</module>
         <module>mesas</module>
+        <module>inventario</module>
         <module>parametros</module>
         <module>locales</module>
         <module>mail</module>
@@ -87,6 +88,11 @@
             <dependency>
                 <groupId>com.aljawas.backend</groupId>
                 <artifactId>mesas</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.aljawas.backend</groupId>
+                <artifactId>inventario</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
