@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.aljawas.backend</groupId>
         <artifactId>aljawas-backend-parent</artifactId>
-        <version>1.8.1</version>
+        <version>1.9.0</version>
     </parent>
 
     <artifactId>app</artifactId>
@@ -44,6 +44,10 @@
         <dependency>
             <groupId>com.aljawas.backend</groupId>
             <artifactId>mesas</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.aljawas.backend</groupId>
+            <artifactId>inventario</artifactId>
         </dependency>
         <dependency>
             <groupId>com.aljawas.backend</groupId>
