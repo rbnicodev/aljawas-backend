@@ -357,6 +357,10 @@ public class TesoreriaService {
             throw new TesoreriaException(Response.Status.CONFLICT, "YA_ANULADO", "El movimiento ya está anulado");
         }
         m.anular(autorId, motivo.trim());
+        // Si con él se pagó un pago pendiente (alquiler del mes...), la deuda vuelve a estar pendiente
+        em.createNativeQuery("UPDATE pagos_pendientes SET estado = 'PENDIENTE', movimiento_id = NULL, resuelto_por = NULL, "
+                + "fecha_resolucion = NULL WHERE movimiento_id = :m AND estado = 'PAGADO'")
+            .setParameter("m", id).executeUpdate();
         return aDto(m);
     }
 

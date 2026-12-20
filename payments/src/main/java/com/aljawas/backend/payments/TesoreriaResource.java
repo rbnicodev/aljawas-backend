@@ -26,6 +26,8 @@ import com.aljawas.backend.payments.dto.MiCuentaResponse;
 import com.aljawas.backend.payments.dto.MotivoRequest;
 import com.aljawas.backend.payments.dto.MovimientoRequest;
 import com.aljawas.backend.payments.dto.MovimientoResponse;
+import com.aljawas.backend.payments.dto.PagarPendienteRequest;
+import com.aljawas.backend.payments.dto.PagoPendienteResponse;
 import com.aljawas.backend.payments.dto.ResumenResponse;
 import com.aljawas.backend.payments.dto.SocioSaldoResponse;
 import com.aljawas.backend.payments.service.AvisosDeuda;
@@ -387,6 +389,31 @@ public class TesoreriaResource {
     @Secure(permissions = {PAYMENTS_PROCESAR})
     public void borrarGastoFijo(@PathParam("id") Integer id, @QueryParam("localId") Integer localId) {
         gastosFijos.borrar(local(localId), id);
+    }
+
+    /** Lo que el local debe pagar (gastos fijos no domiciliados) y aún no ha salido de ninguna cuenta. */
+    @GET
+    @Path("/pagos-pendientes")
+    @Secure(permissions = {PAYMENTS_LISTAR})
+    public ApiResponse<List<PagoPendienteResponse>> pagosPendientes(@QueryParam("localId") Integer localId) {
+        return ApiResponse.success(gastosFijos.pendientes(local(localId)), "Pagos pendientes");
+    }
+
+    /** Se ha pagado: se apunta el gasto con la cuenta, fecha e importe reales. */
+    @POST
+    @Path("/pagos-pendientes/{id}/pagar")
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public ApiResponse<MovimientoResponse> pagarPendiente(@PathParam("id") Integer id, @Valid PagarPendienteRequest req,
+                                                          @QueryParam("localId") Integer localId) {
+        return ApiResponse.success(gastosFijos.pagar(local(localId), id, principal().getUserId(), req), "Pago apuntado");
+    }
+
+    /** No hay que pagarlo: deja de estar pendiente sin apuntar ningún gasto. */
+    @POST
+    @Path("/pagos-pendientes/{id}/descartar")
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public void descartarPendiente(@PathParam("id") Integer id, @Valid MotivoRequest req, @QueryParam("localId") Integer localId) {
+        gastosFijos.descartar(local(localId), id, principal().getUserId(), req.motivo());
     }
 
     // ========== AVISO DE DEUDAS ==========

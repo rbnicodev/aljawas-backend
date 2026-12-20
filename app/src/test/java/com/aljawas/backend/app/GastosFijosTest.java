@@ -24,7 +24,7 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** Gastos fijos mensuales: los paga un socio (se le abona) o el local desde una cuenta. */
+/** Gastos fijos mensuales: los paga un socio (se le abona) o el local (pago pendiente hasta pagarlo, o domiciliado). */
 @QuarkusTest
 class GastosFijosTest {
 
@@ -73,12 +73,17 @@ class GastosFijosTest {
         assertEquals(1, apuntes(internet));
         assertEquals(1, apuntes(alquiler));
 
-        // Internet queda a favor de Rubén (gasto de socio ya aprobado); el alquiler sale de la caja
+        // Internet queda a favor de Rubén (gasto de socio ya aprobado); el alquiler queda pendiente de pagar
         como(tesorero()).get("/api/tesoreria/socios").then().statusCode(200)
             .body("data.find { it.usuarioId == " + ruben + " }.saldo", equalTo(-10.0f))
             .body("data.find { it.usuarioId == " + ruben + " }.gastosPendientes", equalTo(0));
         como(tesorero()).get("/api/tesoreria/cuentas").then()
-            .body("data.find { it.id == " + caja + " }.saldo", equalTo(-300.0f));
+            .body("data.find { it.id == " + caja + " }.saldo", equalTo(0.0f));
+        como(tesorero()).get("/api/tesoreria/pagos-pendientes").then().statusCode(200)
+            .body("data", hasSize(1))
+            .body("data[0].concepto", equalTo("Alquiler (marzo 2090)"))
+            .body("data[0].fecha", equalTo("2090-03-05"))
+            .body("data[0].cuentaId", equalTo(caja));
         como(tesorero()).get("/api/tesoreria/movimientos?usuarioId=" + ruben).then().statusCode(200)
             .body("data[0].tipo", equalTo("GASTO_SOCIO"))
             .body("data[0].estado", equalTo("CONFIRMADO"))
@@ -89,6 +94,50 @@ class GastosFijosTest {
             .body("data.find { it.id == " + internet + " }.ultimoMes", equalTo("2090-03"))
             .body("data.find { it.id == " + internet + " }.usuarioId", equalTo(ruben))
             .body("data.find { it.id == " + alquiler + " }.cuentaId", equalTo(caja));
+    }
+
+    @Test
+    void elPagoPendienteSoloSaleDeLaCuentaAlPagarlo() {
+        LocalDate marzo = LocalDate.of(2090, 3, 10);
+        Integer alquiler = gastosFijos.crear(local, req("Alquiler", 300, null, caja, 1, true), marzo).id();
+        Integer pendiente = como(tesorero()).get("/api/tesoreria/pagos-pendientes").then().extract().path("data[0].id");
+
+        // Se paga más tarde y con otro importe: sale de la caja con la fecha real
+        Integer gasto = como(tesorero()).body(Map.of("fecha", "2090-03-12", "cuentaId", caja, "importe", 310))
+            .post("/api/tesoreria/pagos-pendientes/" + pendiente + "/pagar").then().statusCode(200)
+            .body("data.tipo", equalTo("GASTO"))
+            .body("data.fecha", equalTo("2090-03-12"))
+            .body("data.origen", equalTo("GASTO_FIJO"))
+            .extract().path("data.id");
+        como(tesorero()).get("/api/tesoreria/cuentas").then()
+            .body("data.find { it.id == " + caja + " }.saldo", equalTo(-310.0f));
+        como(tesorero()).get("/api/tesoreria/pagos-pendientes").then().body("data", hasSize(0));
+        como(tesorero()).body(Map.of("fecha", "2090-03-12", "cuentaId", caja))
+            .post("/api/tesoreria/pagos-pendientes/" + pendiente + "/pagar").then().statusCode(409);
+
+        // Anular el gasto devuelve la deuda a pendiente; y el mes no se vuelve a generar
+        como(tesorero()).body(Map.of("motivo", "Error")).post("/api/tesoreria/movimientos/" + gasto + "/anular")
+            .then().statusCode(200);
+        como(tesorero()).get("/api/tesoreria/pagos-pendientes").then().body("data", hasSize(1));
+        gastosFijos.apuntarTodos(LocalDate.of(2090, 3, 20));
+        assertEquals(1, apuntes(alquiler));
+
+        // Descartar: deja de estar pendiente sin mover dinero
+        como(tesorero()).body(Map.of("motivo", "Este mes no se cobró"))
+            .post("/api/tesoreria/pagos-pendientes/" + pendiente + "/descartar").then().statusCode(204);
+        como(tesorero()).get("/api/tesoreria/pagos-pendientes").then().body("data", hasSize(0));
+        como(tesorero()).get("/api/tesoreria/cuentas").then()
+            .body("data.find { it.id == " + caja + " }.saldo", equalTo(0.0f));
+    }
+
+    @Test
+    void elDomiciliadoSeApuntaDirectamente() {
+        Integer luz = gastosFijos.crear(local, new GastoFijoRequest("Luz", BigDecimal.valueOf(40), suministros, null, caja, 1,
+            true, true, true), LocalDate.of(2090, 3, 10)).id();
+        assertEquals(1, apuntes(luz));
+        como(tesorero()).get("/api/tesoreria/pagos-pendientes").then().body("data", hasSize(0));
+        como(tesorero()).get("/api/tesoreria/cuentas").then()
+            .body("data.find { it.id == " + caja + " }.saldo", equalTo(-40.0f));
     }
 
     @Test
@@ -154,17 +203,20 @@ class GastosFijosTest {
 
     /** Activo; {@code esteMes} decide (al crear) si el mes en curso ya cuenta. */
     private GastoFijoRequest req(String concepto, int importe, Integer usuario, Integer cuenta, int dia, boolean esteMes) {
-        return new GastoFijoRequest(concepto, BigDecimal.valueOf(importe), suministros, usuario, cuenta, dia, true, esteMes);
+        return new GastoFijoRequest(concepto, BigDecimal.valueOf(importe), suministros, usuario, cuenta, dia, true, false, esteMes);
     }
 
     private GastoFijoRequest pausado(String concepto, int importe, Integer usuario, int dia) {
-        return new GastoFijoRequest(concepto, BigDecimal.valueOf(importe), suministros, usuario, null, dia, false, null);
+        return new GastoFijoRequest(concepto, BigDecimal.valueOf(importe), suministros, usuario, null, dia, false, false, null);
     }
 
+    /** Meses generados: movimientos no anulados más pagos pendientes de meses sin movimiento. */
     private int apuntes(Integer gastoFijo) {
-        return ((Number) em.createNativeQuery("SELECT COUNT(*) FROM movimientos WHERE origen = 'GASTO_FIJO' "
-                + "AND origen_ref LIKE :ref AND NOT anulado")
-            .setParameter("ref", gastoFijo + ":%").getSingleResult()).intValue();
+        return ((Number) em.createNativeQuery("SELECT COUNT(DISTINCT periodo) FROM ("
+                + "SELECT SUBSTRING(origen_ref FROM POSITION(':' IN origen_ref) + 1) AS periodo FROM movimientos "
+                + "WHERE origen = 'GASTO_FIJO' AND origen_ref LIKE :ref AND NOT anulado "
+                + "UNION ALL SELECT periodo FROM pagos_pendientes WHERE gasto_fijo_id = :id) t")
+            .setParameter("ref", gastoFijo + ":%").setParameter("id", gastoFijo).getSingleResult()).intValue();
     }
 
     private String socio() {
