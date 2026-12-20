@@ -70,6 +70,7 @@ public record InformeContable(
             case "GASTO" -> "Gasto";
             case "TRASPASO" -> "Traspaso";
             case "CARGO" -> "Cargo a socio";
+            case "ABONO" -> "Abono a socio";
             case "COBRO" -> "Cobro a socio";
             case "GASTO_SOCIO" -> "Gasto adelantado";
             case "PAGO_SOCIO" -> "Pago a socio";
