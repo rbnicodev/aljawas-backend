@@ -126,6 +126,8 @@ public final class ExportadorPdf {
     /** Lo que tiene la asociación, lo que debe y la diferencia (patrimonio neto). */
     private PdfPTable balance() {
         PdfPTable t = tabla(new float[] {7, 2});
+        // El balance se lee de un vistazo: si no cabe entero, pasa a la página siguiente
+        t.setKeepTogether(true);
         t.addCell(total("Lo que tiene la asociación", 2));
         t.addCell(texto("Dinero en cuentas"));
         t.addCell(dato(euros(inf.dineroFinal()), TINTA));

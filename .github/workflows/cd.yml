@@ -60,6 +60,8 @@ jobs:
   desplegar:
     name: Desplegar
     needs: imagen
+    # A mano (workflow_dispatch) solo se despliega si se lanza desde master
+    if: github.event_name == 'workflow_run' || github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: produccion
@@ -87,5 +89,6 @@ jobs:
       - name: Actualizar el servidor
         if: steps.hay.outputs.si == 'true'
         run: |
-          ssh "${{ secrets.DEPLOY_USER }}@$HOST" \
-            "cd ~/aljawas-backend && git fetch -q origin master && git checkout -q ${{ needs.imagen.outputs.version }} && deploy/actualizar.sh ${{ needs.imagen.outputs.version }}"
+          # La clave solo puede lanzar ~/desplegar.sh en el servidor (command= en authorized_keys): recibe el sha,
+          # comprueba que está en master, actualiza el repo y ejecuta deploy/actualizar.sh (que vuelve atrás si falla).
+          ssh "${{ secrets.DEPLOY_USER }}@$HOST" "${{ needs.imagen.outputs.version }}"
