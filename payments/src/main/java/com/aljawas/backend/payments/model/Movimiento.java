@@ -42,6 +42,7 @@ public class Movimiento {
 
     public static final String ORIGEN_CUOTA = "CUOTA";
     public static final String ORIGEN_MENU = "MENU_MESA";
+    public static final String ORIGEN_INVENTARIO = "INVENTARIO";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

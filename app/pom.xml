@@ -47,6 +47,10 @@
         </dependency>
         <dependency>
             <groupId>com.aljawas.backend</groupId>
+            <artifactId>inventario</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.aljawas.backend</groupId>
             <artifactId>parametros</artifactId>
         </dependency>
         <dependency>
