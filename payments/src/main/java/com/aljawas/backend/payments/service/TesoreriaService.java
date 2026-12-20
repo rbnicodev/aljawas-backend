@@ -462,7 +462,7 @@ public class TesoreriaService {
         return new Pagina<>(aDtos(pagina.items()), pagina.total(), pagina.page(), pagina.pageSize());
     }
 
-    private CuentaTesoreria cuentaUtilizable(Integer localId, Integer id) {
+    CuentaTesoreria cuentaUtilizable(Integer localId, Integer id) {
         if (id == null) {
             throw TesoreriaException.invalido("Indica la cuenta");
         }
@@ -473,7 +473,7 @@ public class TesoreriaService {
         return c;
     }
 
-    private CategoriaContable categoriaUtilizable(Integer localId, Integer id, Tipo tipo) {
+    CategoriaContable categoriaUtilizable(Integer localId, Integer id, Tipo tipo) {
         if (id == null) {
             throw TesoreriaException.invalido("Indica la categoría");
         }
