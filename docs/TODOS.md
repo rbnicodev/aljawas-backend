@@ -34,6 +34,11 @@ El frontend actual (`reserva-app`) es un prototipo sin backend; se rehará sobre
 - [x] **Mesas usa `@Secure(permissions)`** como el resto de módulos. Antes comprobaba los permisos con una consulta propia a BBDD (`PermisosService`, eliminado) que no filtraba los roles inactivos. Ahora sale del token como en toda la API, y la falta de permiso responde 403 `SIN_PERMISOS` (antes `PERMISO_DENEGADO`). La regla de gestor dentro de las reservas usa `JwtPrincipal.tienePermiso`. Constantes `MESAS_*` en `Permisos`.
 - [x] **Perfiles fijos por local** (decidido 2026-12-19): Usuario Estándar, Tesorero, Redactor de Noticias, Cuartelero (antes Chef / Gestor de Menús, V31) y Administrador Local (`PerfilesInicializador.PERFILES`). Se crean al dar de alta el local, con sus roles copiados de los globales; V28 los sembró en los locales que no tenían (antes solo LOCAL_DEMO: en un local nuevo no se podía dar de alta usuarios). `GET /api/perfiles` incluye los `permisos` de cada perfil. Si un local necesita perfiles propios, se añadiría su CRUD (el modelo ya es por local).
 
+### P2b - Funcionalidad nueva
+- [ ] **Inventario de existencias** del local: bebida, comida, limpieza, enseres… Por definir: categorías, unidades,
+  stock mínimo con aviso, quién lo gestiona (¿cuartelero?), si las reservas o el recordatorio de limpieza descuentan o
+  piden reponer, y si las compras de tesorería suman existencias.
+
 ### P3 - Calidad e infraestructura
 - [x] **CI** con GitHub Actions (`.github/workflows/ci.yml`): `mvn verify` con PostgreSQL 15 como servicio (`aljawas_test`) y claves JWT efímeras. Se ejecuta en push a `develop`/`master`, en PRs contra ellas y a mano.
 - [x] Tests de endpoint de mesas (`MesasSeguridadTest`): permisos y rechazo entre locales (plantillas, turnos, menú, platos, reservas).
@@ -108,6 +113,10 @@ Cada socio reserva el local para un día entero. Como mucho una reserva activa p
 - [x] Días comunes (`/api/reservations/dias-comunes`, V30): fiestas, reuniones… que nadie puede reservar (`DIA_COMUN`, 409).
   Los ve quien ve las reservas; los marca y quita quien tiene `reservations.editar`. No se marca un día ya reservado
   (`DIA_OCUPADO`): hay que cancelar antes esa reserva
+- [x] Recordatorio de limpieza (V39): N días después del día reservado se envía a quien reservó un email para dejar el
+  local limpio, recogido y con las existencias repuestas. Norma `reservas.dias_recordatorio_limpieza` (por defecto 1;
+  0 = el mismo día; -1 = desactivado). Tarea diaria a las 10:00 (`aljawas.reservas.cron-recordatorio-limpieza`); uno
+  por reserva (`recordatorio_enviado_en`), se reintenta 2 días si el correo falla y no se manda a canceladas
 
 ### 3. Módulo TABLÓN (`/api/news`)
 - [x] `GET /api/news` - Publicadas del local del token: primero las fijadas y luego de la más reciente (`news.listar`)

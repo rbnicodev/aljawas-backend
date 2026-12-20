@@ -1,0 +1,120 @@
+package com.aljawas.backend.reservations.service;
+
+import com.aljawas.backend.mail.EmailException;
+import com.aljawas.backend.mail.EmailService;
+import com.aljawas.backend.parametros.service.ParametrosService;
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.quarkus.scheduler.Scheduled;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.jboss.logging.Logger;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Tras una reserva de día, envía a quien reservó un email recordando dejar el local limpio, recogido y con las
+ * existencias repuestas. Cada local decide cuántos días después del día reservado (norma
+ * {@value #CLAVE}; 0 = el mismo día, negativo = desactivado). Cada reserva recibe un único recordatorio; si el servidor
+ * estuvo parado o falló el correo, se reintenta durante {@value #MARGEN_DIAS} días más y después se da por perdido.
+ */
+@ApplicationScoped
+public class RecordatoriosLimpieza {
+
+    public static final String CLAVE = "reservas.dias_recordatorio_limpieza";
+    static final int MARGEN_DIAS = 2;
+    /** Más que el máximo que ofrece la pantalla de normas: solo acota la consulta. */
+    private static final int DIAS_MAXIMOS = 60;
+    private static final Locale ES = Locale.forLanguageTag("es-ES");
+    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", ES);
+    private static final Logger LOG = Logger.getLogger(RecordatoriosLimpieza.class);
+
+    @Inject
+    EntityManager em;
+
+    @Inject
+    ParametrosService parametros;
+
+    @Inject
+    EmailService email;
+
+    @ConfigProperty(name = "aljawas.frontend.base-url", defaultValue = "http://localhost:4321")
+    String frontendBaseUrl;
+
+    @Scheduled(cron = "{aljawas.reservas.cron-recordatorio-limpieza:0 0 10 * * ?}", identity = "recordatorio-limpieza")
+    void programado() {
+        int enviados = enviarPendientes(LocalDate.now());
+        if (enviados > 0) {
+            LOG.infof("Recordatorios de limpieza enviados: %d", enviados);
+        }
+    }
+
+    /** Envía los recordatorios que tocan hoy (o que se retrasaron como mucho {@value #MARGEN_DIAS} días). */
+    public int enviarPendientes(LocalDate hoy) {
+        List<?> filas = QuarkusTransaction.requiringNew().call(() -> em.createNativeQuery("""
+                SELECT r.id, r.local_id, r.fecha_reserva, u.nombre, u.email, l.nombre
+                FROM reservas_day r
+                JOIN usuarios u ON u.id = r.usuario_id
+                JOIN locales l ON l.id = r.local_id
+                WHERE r.cancelada = false AND r.recordatorio_enviado_en IS NULL AND u.activo = true
+                  AND r.fecha_reserva BETWEEN :desde AND :hasta
+                ORDER BY r.fecha_reserva, r.id""")
+            .setParameter("desde", hoy.minusDays(DIAS_MAXIMOS + MARGEN_DIAS))
+            .setParameter("hasta", hoy)
+            .getResultList());
+
+        int enviados = 0;
+        for (Object fila : filas) {
+            Object[] f = (Object[]) fila;
+            int reserva = ((Number) f[0]).intValue();
+            int local = ((Number) f[1]).intValue();
+            LocalDate dia = fecha(f[2]);
+            int dias = parametros.entero(local, CLAVE).orElse(1);
+            LocalDate cuando = dia.plusDays(Math.max(dias, 0));
+            if (dias < 0 || cuando.isAfter(hoy) || cuando.isBefore(hoy.minusDays(MARGEN_DIAS))) {
+                continue;
+            }
+            try {
+                enviar((String) f[4], (String) f[3], (String) f[5], dia, hoy);
+                QuarkusTransaction.requiringNew().run(() -> em.createNativeQuery(
+                        "UPDATE reservas_day SET recordatorio_enviado_en = CURRENT_TIMESTAMP WHERE id = :id")
+                    .setParameter("id", reserva).executeUpdate());
+                enviados++;
+            } catch (EmailException e) {
+                LOG.errorf(e, "No se pudo enviar el recordatorio de limpieza de la reserva %d", reserva);
+            }
+        }
+        return enviados;
+    }
+
+    private void enviar(String destinatario, String nombre, String local, LocalDate dia, LocalDate hoy) {
+        String cuando = dia.equals(hoy)
+            ? "Hoy tienes reservado " + local + "."
+            : "El " + FECHA.format(dia) + " tuviste reservado " + local + ".";
+        String deber = dia.equals(hoy) ? "Recuerda que al terminar el local tiene que quedar:"
+            : "Te recordamos que el local tiene que quedar:";
+        String app = frontendBaseUrl.replaceAll("/+$", "");
+        email.enviar(destinatario, "Recuerda dejar el local listo",
+            "<p>Hola " + escapar(nombre) + ",</p>"
+                + "<p>" + escapar(cuando) + " " + deber + "</p>"
+                + "<ul><li>Limpio</li><li>Recogido</li><li>Con las existencias repuestas</li></ul>"
+                + "<p>Así lo encuentra bien el siguiente socio. ¡Gracias por cuidarlo entre todos!</p>"
+                + "<p><a href=\"" + app + "\">Abrir Aljawas</a></p>",
+            "Hola " + nombre + ",\n\n" + cuando + " " + deber + "\n"
+                + "- Limpio\n- Recogido\n- Con las existencias repuestas\n\n"
+                + "Así lo encuentra bien el siguiente socio. ¡Gracias por cuidarlo entre todos!\n" + app);
+    }
+
+    private static LocalDate fecha(Object valor) {
+        return valor instanceof java.sql.Date d ? d.toLocalDate() : (LocalDate) valor;
+    }
+
+    private static String escapar(String texto) {
+        return texto == null ? "" : texto.replace("&", "&amp;").replace("<", "&lt;")
+            .replace(">", "&gt;").replace("\"", "&quot;");
+    }
+}
