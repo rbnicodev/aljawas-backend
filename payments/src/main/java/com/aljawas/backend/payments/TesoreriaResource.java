@@ -17,6 +17,8 @@ import com.aljawas.backend.payments.dto.CuentaRequest;
 import com.aljawas.backend.payments.dto.CuentaResponse;
 import com.aljawas.backend.payments.dto.CuotaRequest;
 import com.aljawas.backend.payments.dto.ExencionRequest;
+import com.aljawas.backend.payments.dto.GastoFijoRequest;
+import com.aljawas.backend.payments.dto.GastoFijoResponse;
 import com.aljawas.backend.payments.dto.GastoSocioRequest;
 import com.aljawas.backend.payments.dto.GenerarCuotasRequest;
 import com.aljawas.backend.payments.dto.GenerarCuotasResponse;
@@ -33,6 +35,7 @@ import com.aljawas.backend.payments.service.ExportadorPdf;
 import com.aljawas.backend.payments.service.InformeContable;
 import com.aljawas.backend.payments.service.InformeContableService;
 import com.aljawas.backend.payments.service.FiltroMovimientos;
+import com.aljawas.backend.payments.service.GastosFijosService;
 import com.aljawas.backend.payments.service.TesoreriaException;
 import com.aljawas.backend.payments.service.TesoreriaService;
 import com.aljawas.backend.payments.model.Movimiento;
@@ -77,6 +80,9 @@ public class TesoreriaResource {
 
     @Inject
     AvisosDeuda avisos;
+
+    @Inject
+    GastosFijosService gastosFijos;
 
     @Inject
     InformeContableService informes;
@@ -347,6 +353,40 @@ public class TesoreriaResource {
                                                             @QueryParam("localId") Integer localId) {
         int creadas = cuotas.generar(local(localId), YearMonth.parse(req.periodo()), principal().getUserId());
         return ApiResponse.success(new GenerarCuotasResponse(req.periodo(), creadas), "Cuotas generadas");
+    }
+
+    // ========== GASTOS FIJOS ==========
+
+    /** Gastos que se repiten cada mes, pagados por un socio o por el local desde una cuenta. */
+    @GET
+    @Path("/gastos-fijos")
+    @Secure(permissions = {PAYMENTS_LISTAR})
+    public ApiResponse<List<GastoFijoResponse>> gastosFijos(@QueryParam("localId") Integer localId) {
+        return ApiResponse.success(gastosFijos.listar(local(localId)), "Gastos fijos");
+    }
+
+    @POST
+    @Path("/gastos-fijos")
+    @ResponseStatus(201)
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public ApiResponse<GastoFijoResponse> crearGastoFijo(@Valid GastoFijoRequest req, @QueryParam("localId") Integer localId) {
+        return ApiResponse.success(gastosFijos.crear(local(localId), req, LocalDate.now()), "Gasto fijo creado");
+    }
+
+    @PUT
+    @Path("/gastos-fijos/{id}")
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public ApiResponse<GastoFijoResponse> actualizarGastoFijo(@PathParam("id") Integer id, @Valid GastoFijoRequest req,
+                                                              @QueryParam("localId") Integer localId) {
+        return ApiResponse.success(gastosFijos.actualizar(local(localId), id, req, LocalDate.now()), "Gasto fijo actualizado");
+    }
+
+    /** Deja de apuntarse; lo ya apuntado en meses anteriores se queda. */
+    @DELETE
+    @Path("/gastos-fijos/{id}")
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public void borrarGastoFijo(@PathParam("id") Integer id, @QueryParam("localId") Integer localId) {
+        gastosFijos.borrar(local(localId), id);
     }
 
     // ========== AVISO DE DEUDAS ==========
