@@ -2,6 +2,7 @@ package com.aljawas.backend.reservations.service;
 
 import com.aljawas.backend.mail.EmailException;
 import com.aljawas.backend.mail.EmailService;
+import com.aljawas.backend.mail.ResultadoEnvio;
 import com.aljawas.backend.parametros.service.ParametrosService;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.scheduler.Scheduled;
@@ -29,6 +30,7 @@ public class RecordatoriosLimpieza {
     static final int MARGEN_DIAS = 2;
     /** Más que el máximo que ofrece la pantalla de normas: solo acota la consulta. */
     private static final int DIAS_MAXIMOS = 60;
+    static final int DIAS_A_MANO = 7;
     private static final Locale ES = Locale.forLanguageTag("es-ES");
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", ES);
     private static final Logger LOG = Logger.getLogger(RecordatoriosLimpieza.class);
@@ -55,28 +57,48 @@ public class RecordatoriosLimpieza {
 
     /** Envía los recordatorios que tocan hoy (o que se retrasaron como mucho {@value #MARGEN_DIAS} días). */
     public int enviarPendientes(LocalDate hoy) {
-        List<?> filas = QuarkusTransaction.requiringNew().call(() -> em.createNativeQuery("""
-                SELECT r.id, r.local_id, r.fecha_reserva, u.nombre, u.email, l.nombre
-                FROM reservas_day r
-                JOIN usuarios u ON u.id = r.usuario_id
-                JOIN locales l ON l.id = r.local_id
-                WHERE r.cancelada = false AND r.recordatorio_enviado_en IS NULL AND u.activo = true
-                  AND r.fecha_reserva BETWEEN :desde AND :hasta
-                ORDER BY r.fecha_reserva, r.id""")
-            .setParameter("desde", hoy.minusDays(DIAS_MAXIMOS + MARGEN_DIAS))
-            .setParameter("hasta", hoy)
-            .getResultList());
+        return recorrer(null, hoy.minusDays(DIAS_MAXIMOS + MARGEN_DIAS), hoy, hoy, true).enviados();
+    }
+
+    /**
+     * Envío a mano desde la gestión de reservas: avisa ya a quien tuvo el local en los últimos {@value #DIAS_A_MANO}
+     * días (hoy incluido) y aún no recibió el recordatorio, sea cual sea la norma del local.
+     */
+    public ResultadoEnvio enviarAhora(Integer localId, LocalDate hoy) {
+        return recorrer(localId, hoy.minusDays(DIAS_A_MANO - 1), hoy, hoy, false);
+    }
+
+    private ResultadoEnvio recorrer(Integer soloLocal, LocalDate desde, LocalDate hasta, LocalDate hoy, boolean segunNorma) {
+        List<?> filas = QuarkusTransaction.requiringNew().call(() -> {
+            var consulta = em.createNativeQuery("""
+                    SELECT r.id, r.local_id, r.fecha_reserva, u.nombre, u.email, l.nombre
+                    FROM reservas_day r
+                    JOIN usuarios u ON u.id = r.usuario_id
+                    JOIN locales l ON l.id = r.local_id
+                    WHERE r.cancelada = false AND r.recordatorio_enviado_en IS NULL AND u.activo = true
+                      AND r.fecha_reserva BETWEEN :desde AND :hasta""" + (soloLocal == null ? "" : " AND r.local_id = :local")
+                    + " ORDER BY r.fecha_reserva, r.id")
+                .setParameter("desde", desde)
+                .setParameter("hasta", hasta);
+            if (soloLocal != null) {
+                consulta.setParameter("local", soloLocal);
+            }
+            return consulta.getResultList();
+        });
 
         int enviados = 0;
+        int fallidos = 0;
         for (Object fila : filas) {
             Object[] f = (Object[]) fila;
             int reserva = ((Number) f[0]).intValue();
             int local = ((Number) f[1]).intValue();
             LocalDate dia = fecha(f[2]);
-            int dias = parametros.entero(local, CLAVE).orElse(1);
-            LocalDate cuando = dia.plusDays(Math.max(dias, 0));
-            if (dias < 0 || cuando.isAfter(hoy) || cuando.isBefore(hoy.minusDays(MARGEN_DIAS))) {
-                continue;
+            if (segunNorma) {
+                int dias = parametros.entero(local, CLAVE).orElse(1);
+                LocalDate cuando = dia.plusDays(Math.max(dias, 0));
+                if (dias < 0 || cuando.isAfter(hoy) || cuando.isBefore(hoy.minusDays(MARGEN_DIAS))) {
+                    continue;
+                }
             }
             try {
                 enviar((String) f[4], (String) f[3], (String) f[5], dia, hoy);
@@ -85,10 +107,11 @@ public class RecordatoriosLimpieza {
                     .setParameter("id", reserva).executeUpdate());
                 enviados++;
             } catch (EmailException e) {
+                fallidos++;
                 LOG.errorf(e, "No se pudo enviar el recordatorio de limpieza de la reserva %d", reserva);
             }
         }
-        return enviados;
+        return new ResultadoEnvio(enviados, fallidos);
     }
 
     private void enviar(String destinatario, String nombre, String local, LocalDate dia, LocalDate hoy) {

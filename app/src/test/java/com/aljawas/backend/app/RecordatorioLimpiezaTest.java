@@ -1,5 +1,6 @@
 package com.aljawas.backend.app;
 
+import com.aljawas.backend.auth.service.JwtService;
 import com.aljawas.backend.reservations.service.RecordatoriosLimpieza;
 import io.quarkus.mailer.Mail;
 import io.quarkus.mailer.MockMailbox;
@@ -12,7 +13,10 @@ import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 
+import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.equalTo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -25,6 +29,9 @@ class RecordatorioLimpiezaTest {
 
     @Inject
     RecordatoriosLimpieza recordatorios;
+
+    @Inject
+    JwtService jwtService;
 
     @Inject
     MockMailbox mailbox;
@@ -91,6 +98,24 @@ class RecordatorioLimpiezaTest {
         assertEquals(1, mailbox.getMailsSentTo(reciente).size());
     }
 
+    @Test
+    void laAdministracionLoEnviaAManoAunqueLaNormaLoDesactive() {
+        norma("-1");
+        LocalDate hoy = LocalDate.now();
+        String reciente = reserva("reciente", hoy.minusDays(3), false);
+        String antigua = reserva("antigua", hoy.minusDays(10), false);
+
+        como(jwtService.generarJwt(1, "socio@example.com", local, false, Set.of("reservations.listar"), "t"))
+            .post("/api/reservations/day/recordatorio-limpieza").then().statusCode(403);
+        String admin = jwtService.generarJwt(1, "admin@example.com", local, false, Set.of("reservations.editar"), "t");
+        como(admin).post("/api/reservations/day/recordatorio-limpieza").then().statusCode(200)
+            .body("data.enviados", equalTo(1));
+        assertEquals(1, mailbox.getMailsSentTo(reciente).size());
+        assertEquals(0, mailbox.getMailsSentTo(antigua).size());
+        como(admin).post("/api/reservations/day/recordatorio-limpieza").then().statusCode(200)
+            .body("data.enviados", equalTo(0));
+    }
+
     private void norma(String valor) {
         QuarkusTransaction.requiringNew().run(() -> em.createNativeQuery("""
                 INSERT INTO parametros (local_id, clave, valor, tipo) VALUES (:l, :c, :v, 'integer')
@@ -113,5 +138,9 @@ class RecordatorioLimpiezaTest {
                 .executeUpdate();
         });
         return email;
+    }
+
+    private static io.restassured.specification.RequestSpecification como(String token) {
+        return given().header("Authorization", "Bearer " + token);
     }
 }

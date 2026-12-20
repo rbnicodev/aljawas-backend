@@ -5,7 +5,9 @@ import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
 import com.aljawas.backend.reservations.dto.CreateReservaDayDto;
 import com.aljawas.backend.reservations.dto.ReservaDayResponseDto;
 import com.aljawas.backend.reservations.model.ReservaDay;
+import com.aljawas.backend.reservations.service.RecordatoriosLimpieza;
 import com.aljawas.backend.reservations.service.ReservaDayService;
+import com.aljawas.backend.mail.ResultadoEnvio;
 import com.aljawas.backend.shared.ApiResponse;
 import com.aljawas.backend.shared.error.ApiException;
 import com.aljawas.backend.shared.paginacion.Pagina;
@@ -35,6 +37,9 @@ public class ReservaDayResource {
 
     @Inject
     ReservaDayService reservaDayService;
+
+    @Inject
+    RecordatoriosLimpieza recordatorios;
 
     @Context
     SecurityContext securityContext;
@@ -167,6 +172,28 @@ public class ReservaDayResource {
     public void cancelarReserva(@PathParam("id") Integer id, @QueryParam("motivo") String motivo) {
         ReservaDay reserva = reservaModificable(id);
         reservaDayService.cancelarReserva(reserva.getId(), motivo != null && !motivo.isBlank() ? motivo : "Sin especificar");
+    }
+
+    /**
+     * POST /api/reservations/day/recordatorio-limpieza - Envía ya el email de dejar el local limpio a quien lo tuvo
+     * reservado en los últimos 7 días y aún no lo recibió. Lo mismo hace cada día el servidor según la norma del local.
+     */
+    @POST
+    @Path("/recordatorio-limpieza")
+    @Produces(MediaType.APPLICATION_JSON)
+    @Secure(permissions = {RESERVATIONS_EDITAR})
+    public ApiResponse<ResultadoEnvio> enviarRecordatorioLimpieza(@QueryParam("localId") Integer localId) {
+        JwtPrincipal p = principal();
+        Integer local = Boolean.TRUE.equals(p.isGod()) ? localId : p.getLocalId();
+        if (local == null) {
+            throw new ApiException(Response.Status.BAD_REQUEST, "LOCAL_REQUERIDO", "Indica localId");
+        }
+        ResultadoEnvio r = recordatorios.enviarAhora(local, LocalDate.now());
+        if (r.enviados() == 0 && r.fallidos() > 0) {
+            throw new ApiException(Response.Status.SERVICE_UNAVAILABLE, "EMAIL_NO_ENVIADO",
+                "No se ha podido enviar ningún email. Inténtalo más tarde.");
+        }
+        return ApiResponse.success(r, r.enviados() == 0 ? "No había nadie a quien avisar" : "Recordatorios enviados");
     }
 
     private JwtPrincipal principal() {
