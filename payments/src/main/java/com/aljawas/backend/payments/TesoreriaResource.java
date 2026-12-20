@@ -5,7 +5,9 @@ import static com.aljawas.backend.auth.annotation.Permisos.PAYMENTS_PROCESAR;
 
 import com.aljawas.backend.auth.annotation.Secure;
 import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
+import com.aljawas.backend.mail.ResultadoEnvio;
 import com.aljawas.backend.payments.dto.AdjuntarRequest;
+import com.aljawas.backend.payments.dto.AvisoDeudasRequest;
 import com.aljawas.backend.payments.dto.AprobarGastoRequest;
 import com.aljawas.backend.payments.dto.CargoMasivoRequest;
 import com.aljawas.backend.payments.dto.CargoMasivoResponse;
@@ -24,6 +26,7 @@ import com.aljawas.backend.payments.dto.MovimientoRequest;
 import com.aljawas.backend.payments.dto.MovimientoResponse;
 import com.aljawas.backend.payments.dto.ResumenResponse;
 import com.aljawas.backend.payments.dto.SocioSaldoResponse;
+import com.aljawas.backend.payments.service.AvisosDeuda;
 import com.aljawas.backend.payments.service.CuotasService;
 import com.aljawas.backend.payments.service.ExportadorExcel;
 import com.aljawas.backend.payments.service.ExportadorPdf;
@@ -71,6 +74,9 @@ public class TesoreriaResource {
 
     @Inject
     CuotasService cuotas;
+
+    @Inject
+    AvisosDeuda avisos;
 
     @Inject
     InformeContableService informes;
@@ -332,6 +338,37 @@ public class TesoreriaResource {
                                                             @QueryParam("localId") Integer localId) {
         int creadas = cuotas.generar(local(localId), YearMonth.parse(req.periodo()), principal().getUserId());
         return ApiResponse.success(new GenerarCuotasResponse(req.periodo(), creadas), "Cuotas generadas");
+    }
+
+    // ========== AVISO DE DEUDAS ==========
+
+    /** Día del mes del aviso automático a deudores y cuándo salió el último. */
+    @GET
+    @Path("/aviso-deudas")
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public ApiResponse<AvisosDeuda.Configuracion> avisoDeudas(@QueryParam("localId") Integer localId) {
+        return ApiResponse.success(avisos.configuracion(local(localId)), "Aviso de deudas");
+    }
+
+    @PUT
+    @Path("/aviso-deudas")
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public ApiResponse<AvisosDeuda.Configuracion> fijarAvisoDeudas(@Valid AvisoDeudasRequest req,
+                                                                 @QueryParam("localId") Integer localId) {
+        return ApiResponse.success(avisos.fijarDia(local(localId), req.dia()), "Aviso de deudas actualizado");
+    }
+
+    /** Envía ya el email a cada socio que debe dinero (lo mismo que hace el servidor el día configurado). */
+    @POST
+    @Path("/aviso-deudas/enviar")
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public ApiResponse<ResultadoEnvio> enviarAvisoDeudas(@QueryParam("localId") Integer localId) {
+        ResultadoEnvio r = avisos.enviarAMano(local(localId), java.time.LocalDate.now());
+        if (r.enviados() == 0 && r.fallidos() > 0) {
+            throw new TesoreriaException(Response.Status.SERVICE_UNAVAILABLE, "EMAIL_NO_ENVIADO",
+                "No se ha podido enviar ningún email. Inténtalo más tarde.");
+        }
+        return ApiResponse.success(r, r.enviados() == 0 ? "Nadie debe dinero" : "Avisos enviados");
     }
 
     // ========== AUXILIARES ==========
