@@ -12,6 +12,8 @@ import java.math.BigDecimal;
 /**
  * Alta o edición de un gasto fijo mensual. Lo paga un socio ({@code usuarioId}) o el local desde una cuenta
  * ({@code cuentaId}): uno de los dos. {@code dia}: 1–31 (en meses más cortos, el último día).
+ * {@code pagoAutomatico} (solo si lo paga el local): domiciliado, se apunta el gasto directamente; si no, cada mes
+ * queda un pago pendiente hasta que se paga de verdad.
  * {@code esteMes} (solo al crear): si ya se apunta el de este mes cuando llegue su día; si no, empieza el mes que viene.
  */
 public record GastoFijoRequest(
@@ -22,5 +24,6 @@ public record GastoFijoRequest(
     Integer cuentaId,
     @NotNull @Min(1) @Max(31) Integer dia,
     Boolean activo,
+    Boolean pagoAutomatico,
     Boolean esteMes) {
 }

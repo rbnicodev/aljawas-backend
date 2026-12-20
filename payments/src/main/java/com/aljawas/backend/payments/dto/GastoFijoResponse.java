@@ -16,5 +16,6 @@ public record GastoFijoResponse(
     Integer dia,
     String desde,
     Boolean activo,
+    Boolean pagoAutomatico,
     String ultimoMes) {
 }
