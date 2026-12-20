@@ -117,6 +117,8 @@ Cada socio reserva el local para un día entero. Como mucho una reserva activa p
   local limpio, recogido y con las existencias repuestas. Norma `reservas.dias_recordatorio_limpieza` (por defecto 1;
   0 = el mismo día; -1 = desactivado). Tarea diaria a las 10:00 (`aljawas.reservas.cron-recordatorio-limpieza`); uno
   por reserva (`recordatorio_enviado_en`), se reintenta 2 días si el correo falla y no se manda a canceladas
+- [x] `POST /api/reservations/day/recordatorio-limpieza` (`reservations.editar`): envío a mano a quien tuvo el local
+  en los últimos 7 días y aún no lo recibió, aunque la norma esté desactivada. Devuelve `{enviados, fallidos}`
 
 ### 3. Módulo TABLÓN (`/api/news`)
 - [x] `GET /api/news` - Publicadas del local del token: primero las fijadas y luego de la más reciente (`news.listar`)
@@ -231,6 +233,13 @@ Pendiente:
   ingreso / gasto / otros) y saldos de socios al cierre. Excel con Apache POI (`ExportadorExcel`: hojas Resumen, Libro
   diario con autofiltro y Socios; totales como fórmulas ya calculadas) y PDF con OpenPDF (`ExportadorPdf`, A4).
   `FORMATO_INVALIDO` y `RANGO_INVALIDO` (inicio posterior al fin o más de ~10 años).
+
+#### Aviso de deudas (V40)
+- [x] El día `tesoreria.dia_aviso_deudas` de cada mes (por defecto 5; 0 = no se envía; en meses cortos, el último
+  día) se envía un email a cada socio activo con saldo pendiente, una vez por local y mes (`avisos_enviados`); si no
+  sale ninguno se reintenta 2 días. Tarea diaria a las 10:05 (`aljawas.tesoreria.cron-aviso-deudas`)
+- [x] `GET/PUT /api/tesoreria/aviso-deudas` (`payments.procesar`): día del aviso y último envío
+- [x] `POST /api/tesoreria/aviso-deudas/enviar` (`payments.procesar`): envío a mano; cuenta como el del mes
 
 ### 6b. Módulo ADJUNTOS (`/api/adjuntos`, V35)
 - [x] `POST /api/adjuntos` (multipart: `archivo`, `ambito` TESORERIA por defecto o TABLON) → `{ id, nombre, tipoMime, tamano }`.
