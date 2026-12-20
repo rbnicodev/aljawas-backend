@@ -78,6 +78,7 @@ apellidos (ya no es único: se entra con el email; `nombre_completo` se unificó
 `accesoPendiente` (no ha puesto contraseña ni vinculado Google/Apple). En los PUT, un texto vacío borra el dato.
 - [x] `GET /api/users?bajas=true` - Socios dados de baja (solo quien gestiona usuarios); `GET /{id}` también los devuelve.
 - [x] `POST /api/users/{id}/enlace-acceso` - Reenvía el email para poner contraseña (`users.crear` o `users.editar`; 409 `USUARIO_DE_BAJA`).
+- [x] `GET/PUT /api/users/me` - Cada socio consulta y edita su nombre y datos personales (teléfono, DNI, nacimiento, dirección). Solo requiere sesión; email, nº de socio, perfil y fecha de alta no se tocan.
 
 Endpoints para gestión de usuarios:
 - [x] `GET /api/users` - Listar usuarios ✅ COMPLETADO

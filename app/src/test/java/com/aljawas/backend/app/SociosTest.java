@@ -92,6 +92,35 @@ class SociosTest {
         como(normal).get("/api/users").then().body("data.size()", equalTo(1)).body("data[0].fechaAlta", notNullValue());
     }
 
+    @Test
+    void cadaSocioEditaSusDatosPeroNoElEmailNiElNumero() {
+        String email = "maria" + System.nanoTime() + "@example.com";
+        Integer socio = alta(Map.of("nombre", "María", "email", email)).then().statusCode(201).extract().path("data.id");
+        // Sin ningún permiso: le basta con haber iniciado sesión
+        String propio = jwtService.generarJwt(socio, email, local, false, Set.of(), "t");
+
+        como(propio).get("/api/users/me").then().statusCode(200)
+            .body("data.id", equalTo(socio)).body("data.numeroSocio", equalTo(1));
+        como(propio).body(Map.of("nombre", " María López ", "telefono", "600 000 000", "dni", "12345678z",
+                "localidad", "Alcoy", "fechaNacimiento", "1980-01-31",
+                "email", "otro@example.com", "numeroSocio", 99, "perfilId", 12345, "fechaAlta", "2000-01-01"))
+            .put("/api/users/me").then().statusCode(200)
+            .body("data.nombre", equalTo("María López"))
+            .body("data.dni", equalTo("12345678Z"))
+            .body("data.localidad", equalTo("Alcoy"))
+            .body("data.fechaNacimiento", equalTo("1980-01-31"))
+            .body("data.email", equalTo(email))
+            .body("data.numeroSocio", equalTo(1))
+            .body("data.perfilId", equalTo(perfil))
+            .body("data.fechaAlta", equalTo(LocalDate.now().toString()));
+
+        como(propio).body(Map.of("dni", "12345678A")).put("/api/users/me")
+            .then().statusCode(400).body("error", equalTo("DNI_INVALIDO"));
+        como(propio).body(Map.of("telefono", "")).put("/api/users/me")
+            .then().statusCode(200).body("data.telefono", nullValue()).body("data.localidad", equalTo("Alcoy"));
+        given().contentType(ContentType.JSON).get("/api/users/me").then().statusCode(401);
+    }
+
     private io.restassured.response.Response alta(Map<String, Object> datos) {
         Map<String, Object> cuerpo = new HashMap<>(datos);
         cuerpo.put("perfilId", perfil);

@@ -50,7 +50,7 @@ COMMIT;
 SQL
 # Sin correo saliente no funciona «¿Has olvidado la contraseña?»: se pone una contraseña temporal, que solo queda en un
 # archivo legible por ti y que la app pide cambiar.
-if [[ -z "${QUARKUS_MAILER_HOST:-}" ]]; then
+if [[ -z "${ALJAWAS_SMTP_HOST:-}${QUARKUS_MAILER_HOST:-}" ]]; then
   TEMPORAL=$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-16)
   HASH=$(TEMPORAL="$TEMPORAL" python3 -c '
 import base64, hashlib, os
