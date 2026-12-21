@@ -55,7 +55,7 @@ public class PerfilesResource {
             "Perfiles obtenidos exitosamente");
     }
 
-    /** POST /api/perfiles - Nuevo perfil combinando funciones (usuario, tesorero, noticias, cuartelero, administrador). */
+    /** POST /api/perfiles - Nuevo perfil combinando funciones: roles del local (los de serie y los propios). */
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
@@ -74,8 +74,7 @@ public class PerfilesResource {
     public ApiResponse<PerfilDto> actualizar(@PathParam("id") Integer id, @QueryParam("localId") Integer localId,
                                             GuardarPerfilDto dto) {
         JwtSecurityContext.JwtPrincipal p = solicitante();
-        Integer perfilPropio = usuarioService.obtenerPorId(p.getUserId()).map(u -> u.getPerfilId()).orElse(null);
-        return ApiResponse.success(perfiles.actualizar(localDeAmbito(p, localId), id, cuerpo(dto), perfilPropio),
+        return ApiResponse.success(perfiles.actualizar(localDeAmbito(p, localId), id, cuerpo(dto), p.getUserId()),
             "Perfil actualizado");
     }
 
