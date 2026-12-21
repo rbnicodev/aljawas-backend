@@ -1,6 +1,7 @@
 package com.aljawas.backend.app;
 
 import com.aljawas.backend.auth.service.JwtService;
+import io.quarkus.mailer.MockMailbox;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
@@ -18,6 +19,7 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Reservas de día con PostgreSQL: un día por local, reservas propias frente a gestión y calendario por rango.
@@ -26,12 +28,17 @@ import static org.hamcrest.Matchers.hasSize;
 class ReservasDiaTest {
 
     private static final Set<String> SOCIO = Set.of("reservations.listar", "reservations.crear", "reservations.cancelar");
+    private static final Set<String> JUNTA = Set.of("reservations.listar", "reservations.crear", "reservations.cancelar",
+        "reservations.aprobar");
 
     @Inject
     JwtService jwtService;
 
     @Inject
     EntityManager em;
+
+    @Inject
+    MockMailbox mailbox;
 
     private Integer local;
     private Integer ana;
@@ -163,6 +170,52 @@ class ReservasDiaTest {
             .then().statusCode(409).body("error", equalTo("DIA_OCUPADO"));
     }
 
+    @Test
+    void laReservaDeUnSocioQuedaPendienteYOcupaElDia() {
+        Integer id = reservar(ana, manana).then().statusCode(201)
+            .body("data.confirmada", equalTo(false)).extract().path("data.id");
+        reservar(luis, manana).then().statusCode(409).body("error", equalTo("DIA_OCUPADO"));
+        como(token(luis, JUNTA)).get("/api/reservations/day/pendientes").then().statusCode(200)
+            .body("data.id", contains(id)).body("data[0].usuarioNombre", equalTo(nombreDe(ana)));
+        // Un socio no aprueba ni ve las pendientes
+        como(socio(luis)).get("/api/reservations/day/pendientes").then().statusCode(403);
+        como(socio(luis)).post("/api/reservations/day/" + id + "/aprobar").then().statusCode(403);
+    }
+
+    @Test
+    void alAprobarSeAvisaAlSocio() throws InterruptedException {
+        mailbox.clear();
+        Integer id = reservar(ana, manana).then().statusCode(201).extract().path("data.id");
+        como(token(luis, JUNTA)).post("/api/reservations/day/" + id + "/aprobar").then().statusCode(200)
+            .body("data.confirmada", equalTo(true));
+        como(token(luis, JUNTA)).post("/api/reservations/day/" + id + "/aprobar").then().statusCode(409)
+            .body("error", equalTo("YA_DECIDIDA"));
+        como(token(luis, JUNTA)).get("/api/reservations/day/pendientes").then().statusCode(200).body("data", hasSize(0));
+        String email = correoDe(ana);
+        for (int i = 0; i < 50 && mailbox.getMailsSentTo(email).isEmpty(); i++) {
+            Thread.sleep(100);
+        }
+        assertTrue(mailbox.getMailsSentTo(email).stream().anyMatch(m -> m.getSubject().startsWith("Reserva aprobada")));
+    }
+
+    @Test
+    void rechazarExigeMotivoYLiberaElDia() {
+        Integer id = reservar(ana, manana).then().statusCode(201).extract().path("data.id");
+        como(token(luis, JUNTA)).contentType(ContentType.JSON).body(Map.of("motivo", " "))
+            .post("/api/reservations/day/" + id + "/rechazar").then().statusCode(400);
+        como(token(luis, JUNTA)).contentType(ContentType.JSON).body(Map.of("motivo", "Ese día hay obras"))
+            .post("/api/reservations/day/" + id + "/rechazar").then().statusCode(200)
+            .body("data.rechazada", equalTo(true)).body("data.cancelada", equalTo(true))
+            .body("data.motivoCancelacion", equalTo("Ese día hay obras"));
+        reservar(luis, manana).then().statusCode(201);
+    }
+
+    @Test
+    void quienApruebaReservaYaAprobado() {
+        como(token(ana, JUNTA)).contentType(ContentType.JSON).body(Map.of("fechaReserva", manana.toString()))
+            .post("/api/reservations/day").then().statusCode(201).body("data.confirmada", equalTo(true));
+    }
+
     private Integer crearUsuario(String nombre) {
         return ((Number) em.createNativeQuery("INSERT INTO usuarios (nombre, email, local_id, es_god, activo, fecha_creacion) "
                 + "VALUES (:n, :e, :l, false, true, now()) RETURNING id")
@@ -170,6 +223,12 @@ class ReservasDiaTest {
             .setParameter("e", nombre.replace(' ', '.').toLowerCase() + "@example.com")
             .setParameter("l", local)
             .getSingleResult()).intValue();
+    }
+
+    private String correoDe(Integer usuarioId) {
+        return QuarkusTransaction.requiringNew().call(() -> (String) em
+            .createNativeQuery("SELECT email FROM usuarios WHERE id = :id").setParameter("id", usuarioId)
+            .getSingleResult());
     }
 
     private String nombreDe(Integer usuarioId) {

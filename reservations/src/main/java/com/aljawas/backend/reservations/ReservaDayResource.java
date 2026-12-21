@@ -5,6 +5,7 @@ import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
 import com.aljawas.backend.reservations.dto.CreateReservaDayDto;
 import com.aljawas.backend.reservations.dto.ReservaDayResponseDto;
 import com.aljawas.backend.reservations.model.ReservaDay;
+import com.aljawas.backend.reservations.service.AvisosReserva;
 import com.aljawas.backend.reservations.service.RecordatoriosLimpieza;
 import com.aljawas.backend.reservations.service.ReservaDayService;
 import com.aljawas.backend.mail.ResultadoEnvio;
@@ -40,6 +41,9 @@ public class ReservaDayResource {
 
     @Inject
     RecordatoriosLimpieza recordatorios;
+
+    @Inject
+    AvisosReserva avisos;
 
     @Context
     SecurityContext securityContext;
@@ -143,9 +147,15 @@ public class ReservaDayResource {
             throw new ApiException(Response.Status.BAD_REQUEST, "FECHA_INVALIDA", "No se pueden reservar días pasados");
         }
 
+        // Quien puede aprobar reserva ya aprobado; si no, queda pendiente y se avisa a quien aprueba
+        boolean aprueba = yo.tienePermiso(RESERVATIONS_APROBAR);
         ReservaDay reserva = reservaDayService.crearReserva(usuarioId, localId, dto.getFechaReserva(),
-            dto.getDescripcion());
-        return ApiResponse.success(reservaDayService.convertirADto(reserva), "Día reservado");
+            dto.getDescripcion(), aprueba ? yo.getUserId() : null);
+        if (!aprueba) {
+            avisos.pendiente(reserva);
+        }
+        return ApiResponse.success(reservaDayService.convertirADto(reserva),
+            aprueba ? "Día reservado" : "Día reservado, pendiente de aprobar");
     }
 
     /**
@@ -172,6 +182,46 @@ public class ReservaDayResource {
     public void cancelarReserva(@PathParam("id") Integer id, @QueryParam("motivo") String motivo) {
         ReservaDay reserva = reservaModificable(id);
         reservaDayService.cancelarReserva(reserva.getId(), motivo != null && !motivo.isBlank() ? motivo : "Sin especificar");
+    }
+
+    /** GET /api/reservations/day/pendientes - Reservas por aprobar del local, de hoy en adelante. */
+    @GET
+    @Path("/pendientes")
+    @Secure(permissions = {RESERVATIONS_APROBAR})
+    public ApiResponse<List<ReservaDayResponseDto>> pendientes() {
+        Integer local = principal().getLocalId();
+        List<ReservaDay> reservas = local == null ? List.of() : reservaDayService.pendientes(local);
+        Map<Integer, String> nombres = reservaDayService.nombres(
+            reservas.stream().map(ReservaDay::getUsuarioId).distinct().toList());
+        return ApiResponse.success(reservas.stream()
+            .map(r -> reservaDayService.convertirADto(r, nombres.get(r.getUsuarioId()))).toList(), "Reservas por aprobar");
+    }
+
+    /** POST /api/reservations/day/{id}/aprobar - Aprueba una reserva pendiente y avisa al socio. */
+    @POST
+    @Path("/{id}/aprobar")
+    @Secure(permissions = {RESERVATIONS_APROBAR})
+    public ApiResponse<ReservaDayResponseDto> aprobar(@PathParam("id") Integer id) {
+        reservaAccesible(id);
+        ReservaDay reserva = reservaDayService.aprobar(id, principal().getUserId());
+        avisos.aprobada(reserva);
+        return ApiResponse.success(reservaDayService.convertirADto(reserva), "Reserva aprobada");
+    }
+
+    /** POST /api/reservations/day/{id}/rechazar - Rechaza una reserva pendiente (motivo obligatorio) y libera el día. */
+    @POST
+    @Path("/{id}/rechazar")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Secure(permissions = {RESERVATIONS_APROBAR})
+    public ApiResponse<ReservaDayResponseDto> rechazar(@PathParam("id") Integer id, Map<String, String> cuerpo) {
+        String motivo = cuerpo == null ? null : cuerpo.get("motivo");
+        if (motivo == null || motivo.isBlank()) {
+            throw new ApiException(Response.Status.BAD_REQUEST, "CAMPO_REQUERIDO", "Indica el motivo");
+        }
+        reservaAccesible(id);
+        ReservaDay reserva = reservaDayService.rechazar(id, principal().getUserId(), motivo.trim());
+        avisos.rechazada(reserva);
+        return ApiResponse.success(reservaDayService.convertirADto(reserva), "Reserva rechazada");
     }
 
     /**
