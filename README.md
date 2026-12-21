@@ -8,6 +8,19 @@ inquilino aislado; un usuario *god* administra todos.
 
 **Stack:** Java 25 · Quarkus 3 · PostgreSQL 15 · Flyway · JWT RS256 · OAuth (Google, Facebook, Apple).
 
+## Demo
+
+https://aljawas-a3504.web.app: una peña inventada para probar la app. Se entra con el botón «Entrar como socio» o
+«Entrar como junta», o con estas credenciales:
+
+| Cuenta | Email | Contraseña |
+|---|---|---|
+| Socio | `socio@demo` | `demo` |
+| Junta (todas las funciones) | `junta@demo` | `demo` |
+
+Cada entrada crea una peña con datos de ejemplo solo para quien entra; a la hora se borra entera. No se envían
+correos. Es una instalación aparte, con su propia base de datos: las credenciales no sirven en la app real.
+
 ## Documentación
 
 | Documento | Para qué |

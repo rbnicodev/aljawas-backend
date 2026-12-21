@@ -290,6 +290,9 @@ Módulo `mail` (`EmailService` sobre `quarkus-mailer`, SMTP configurable con `AL
 - [x] **Roles editables** (V47, `/api/roles`): la junta edita los permisos de los roles con capacidades y crea roles
   propios; los perfiles combinan cualquier rol del local.
 - [x] Producción en Oracle Cloud con CD automático (ver DESPLIEGUE.md). Email por Gmail.
+- [x] **Demo pública** (`app/.../demo`, ver DESPLIEGUE.md §12): `socio@demo` / `junta@demo` (contraseña `demo`) crean
+  una peña de ejemplo para cada visitante, que se borra a la hora. Solo con `ALJAWAS_DEMO=true`, en una instalación
+  aparte (otra BBDD, otras claves JWT, correo simulado).
 - [ ] El rol Socio no tiene `reservations.cancelar`: decidir si los socios cancelan sus reservas (se activa desde
   Ajustes → Roles).
 

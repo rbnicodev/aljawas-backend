@@ -41,6 +41,53 @@ services:
     mem_limit: ${ALJAWAS_MEMORIA_BACKEND:-1536m}
     networks: [interna]
 
+  # ---------- Demo pública (opcional: COMPOSE_PROFILES=demo en .env) ----------
+  # Otra BBDD, otra red (no ve la de producción), sin el .env de producción (ni correo ni OAuth), correo simulado y
+  # sus propias claves JWT: un token de la demo no vale en producción. Misma imagen y versión que producción.
+  db-demo:
+    profiles: [demo]
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: aljawas_demo
+      POSTGRES_USER: aljawas_demo
+      POSTGRES_PASSWORD: ${DEMO_POSTGRES_PASSWORD:-}
+    volumes:
+      - bd-demo:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aljawas_demo -d aljawas_demo"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [demo]
+
+  backend-demo:
+    profiles: [demo]
+    image: ghcr.io/rbnicodev/aljawas-backend:${ALJAWAS_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      db-demo:
+        condition: service_healthy
+    environment:
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db-demo:5432/aljawas_demo
+      QUARKUS_DATASOURCE_USERNAME: aljawas_demo
+      QUARKUS_DATASOURCE_PASSWORD: ${DEMO_POSTGRES_PASSWORD}
+      ALJAWAS_JWT_PRIVATE_KEY_LOCATION: file:/claves/private-key.pem
+      ALJAWAS_JWT_PUBLIC_KEY_LOCATION: file:/claves/public-key.pem
+      ALJAWAS_DEMO: "true"
+      QUARKUS_MAILER_MOCK: "true"
+      ALJAWAS_CORS_ORIGINS: ${DEMO_CORS_ORIGINS:-https://aljawas-a3504.web.app,https://aljawas-a3504.firebaseapp.com}
+      ALJAWAS_FRONTEND_BASE_URL: ${DEMO_FRONTEND_URL:-https://aljawas-a3504.web.app}
+      ALJAWAS_ADJUNTOS_DIR: /datos/adjuntos
+      ALJAWAS_ADJUNTOS_MAX_BYTES: "5242880"
+      ALJAWAS_DETRAS_DE_PROXY: "true"
+      QUARKUS_SWAGGER_UI_ALWAYS_INCLUDE: "false"
+    volumes:
+      - ./claves-demo:/claves:ro
+      - adjuntos-demo:/datos/adjuntos
+    mem_limit: 768m
+    networks: [demo]
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -55,12 +102,15 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-datos:/data
       - caddy-config:/config
-    networks: [interna]
+    networks: [interna, demo]
 
 volumes:
   bd:
   caddy-datos:
   caddy-config:
+  bd-demo:
+  adjuntos-demo:
 
 networks:
   interna:
+  demo:

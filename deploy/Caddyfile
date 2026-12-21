@@ -17,6 +17,19 @@
 		reverse_proxy backend:8080
 	}
 
+	# Demo pública (perfil «demo» de docker-compose): /demo/api/* va al backend de demo, sin el /demo
+	handle_path /demo/* {
+		handle /api/* {
+			request_body {
+				max_size 6MB
+			}
+			reverse_proxy backend-demo:8080
+		}
+		handle {
+			respond 404
+		}
+	}
+
 	handle {
 		respond 404
 	}

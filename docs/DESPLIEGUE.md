@@ -209,3 +209,33 @@ Para pasar después a Oracle: `copia-seguridad.sh` aquí, `restaurar.sh` allí, 
 - **Espacio**: `docker system df`. `actualizar.sh` ya borra las imágenes viejas.
 - **OAuth de Google/Apple**: si se activa, las URLs de retorno deben usar el dominio de Firebase
   (`ALJAWAS_OAUTH_REDIRECT_BASE_URL`).
+
+## 12. Demo pública
+
+La demo (`aljawas-a3504.web.app`, que sustituye a la app antigua) usa la **misma máquina y la misma versión** que
+producción, pero aislada: los servicios `db-demo` y `backend-demo` de `docker-compose.yml` tienen su propia base de
+datos y su propia red (no ven la de producción), no leen el `.env` de producción (ni correo ni OAuth), simulan el
+correo y firman las sesiones con **sus propias claves JWT**, así que un token de la demo no vale en producción. Al
+arrancar desactivan cualquier cuenta que no sea de una demo. Caddy publica su API en `https://<DOMINIO_API>/demo/api/`.
+
+Cada entrada con `socio@demo` o `junta@demo` (contraseña `demo`) crea un local `DEMO-xxxx` con datos de ejemplo
+(`DemoService`); cada 5 minutos se borran los de más de 60 minutos. Máximo 40 demos a la vez.
+
+**Activarla (una vez, en el servidor):**
+
+```bash
+cd ~/aljawas-prod/deploy
+mkdir -p claves-demo
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out claves-demo/private-key.pem
+openssl pkey -in claves-demo/private-key.pem -pubout -out claves-demo/public-key.pem
+sudo chown 10001:10001 claves-demo/*.pem && sudo chmod 400 claves-demo/private-key.pem
+printf '\nCOMPOSE_PROFILES=demo\nDEMO_POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" >> .env
+docker compose up -d
+```
+
+Para apagarla: quitar `COMPOSE_PROFILES=demo` del `.env` y `docker compose up -d --remove-orphans`.
+
+**Frontend:** el workflow CD de reserva-app tiene un segundo trabajo que, en cada push a master, compila con
+`VITE_DEMO=true` y `VITE_API_URL=<API_URL>/demo` y publica en el proyecto de Firebase `aljawas-a3504`. Necesita el
+secret `FIREBASE_SERVICE_ACCOUNT_ALJAWAS_A3504` (cuenta de servicio de ese proyecto); sin él se salta con un aviso.
+

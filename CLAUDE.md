@@ -22,7 +22,10 @@ socios reales a diario, casi siempre desde el móvil. El frontend es otro repo: 
 - **Orden**: una función que toca backend y frontend se publica primero en el backend y, **cuando está desplegado**,
   se publica el frontend. Si no, la app pública llama a endpoints que aún no existen.
 - Hosting estrictamente gratis y siempre encendido. No propongas nada de pago.
-- **Nunca** se toca la app antigua (`aljawas-a3504.web.app`) ni la rama `main` de reserva-app.
+- La dirección de la app antigua (`aljawas-a3504.web.app`) es ahora la **demo pública** (decisión del usuario,
+  2026-12-21): la publica el CD de reserva-app desde master. La rama `main` de reserva-app no se toca.
+- **Demo**: misma imagen, servicios `db-demo`/`backend-demo` aislados (DESPLIEGUE.md §12). Los datos de ejemplo están
+  en `DemoService`: si una función nueva cambia algo que la demo enseña, actualízalos para que la demo la muestre.
 - Sin acceso a producción desde un entorno en la nube: si hace falta mirar la BBDD real o los logs, se le dice al
   usuario qué comprobar. No se piden ni se escriben secretos (claves, contraseñas, tokens) en el chat ni en el repo.
 
