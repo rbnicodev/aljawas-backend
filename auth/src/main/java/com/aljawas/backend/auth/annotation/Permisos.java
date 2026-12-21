@@ -16,6 +16,7 @@ public final class Permisos {
     public static final String RESERVATIONS_CREAR = "reservations.crear";
     public static final String RESERVATIONS_EDITAR = "reservations.editar";
     public static final String RESERVATIONS_CANCELAR = "reservations.cancelar";
+    public static final String RESERVATIONS_APROBAR = "reservations.aprobar";
 
     public static final String MENUS_LISTAR = "menus.listar";
     public static final String MENUS_CREAR = "menus.crear";

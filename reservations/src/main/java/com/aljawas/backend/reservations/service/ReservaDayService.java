@@ -31,7 +31,8 @@ public class ReservaDayService {
     EntityManager em;
 
     @Transactional
-    public ReservaDay crearReserva(Integer usuarioId, Integer localId, LocalDate fechaReserva, String descripcion) {
+    public ReservaDay crearReserva(Integer usuarioId, Integer localId, LocalDate fechaReserva, String descripcion,
+                                   Integer aprobadaPor) {
         if (diaOcupado(localId, fechaReserva)) {
             throw diaOcupado();
         }
@@ -41,6 +42,10 @@ public class ReservaDayService {
                 "Ese día es común para todo el local y no se puede reservar");
         }
         ReservaDay reserva = new ReservaDay(usuarioId, localId, fechaReserva);
+        if (aprobadaPor != null) {
+            reserva.setConfirmada(true);
+            reserva.decidir(aprobadaPor);
+        }
         if (descripcion != null && !descripcion.isBlank()) {
             reserva.setDescripcion(descripcion.trim());
         }
@@ -69,6 +74,48 @@ public class ReservaDayService {
         ReservaDay reserva = em.find(ReservaDay.class, id);
         reserva.setCancelada(true);
         reserva.setMotivoCancelacion(motivo);
+    }
+
+    /** Aprueba una reserva pendiente. */
+    @Transactional
+    public ReservaDay aprobar(Integer id, Integer quien) {
+        ReservaDay reserva = pendiente(id);
+        reserva.setConfirmada(true);
+        reserva.decidir(quien);
+        return reserva;
+    }
+
+    /** Rechaza una reserva pendiente: queda cancelada con el motivo y el día se libera. */
+    @Transactional
+    public ReservaDay rechazar(Integer id, Integer quien, String motivo) {
+        ReservaDay reserva = pendiente(id);
+        reserva.setCancelada(true);
+        reserva.setRechazada(true);
+        reserva.setMotivoCancelacion(motivo);
+        reserva.decidir(quien);
+        return reserva;
+    }
+
+    /** Reservas pendientes de aprobar del local, de hoy en adelante, por fecha. */
+    public List<ReservaDay> pendientes(Integer localId) {
+        return em.createQuery("SELECT r FROM ReservaDay r WHERE r.localId = :l AND r.cancelada = false "
+                + "AND r.confirmada = false AND r.fechaReserva >= :hoy ORDER BY r.fechaReserva, r.id", ReservaDay.class)
+            .setParameter("l", localId)
+            .setParameter("hoy", LocalDate.now())
+            .getResultList();
+    }
+
+    private ReservaDay pendiente(Integer id) {
+        ReservaDay reserva = em.find(ReservaDay.class, id, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        if (reserva == null) {
+            throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Reserva no encontrada");
+        }
+        if (Boolean.TRUE.equals(reserva.getCancelada()) || Boolean.TRUE.equals(reserva.getConfirmada())) {
+            throw new ApiException(Response.Status.CONFLICT, "YA_DECIDIDA",
+                Boolean.TRUE.equals(reserva.getConfirmada()) ? "Esa reserva ya está aprobada"
+                    : "Esa reserva ya no está activa");
+        }
+        return reserva;
     }
 
     public Optional<ReservaDay> obtenerPorId(Integer id) {
@@ -130,6 +177,7 @@ public class ReservaDayService {
             reserva.getFechaActualizacion()
         );
         dto.setUsuarioNombre(usuarioNombre);
+        dto.setRechazada(reserva.getRechazada());
         return dto;
     }
 

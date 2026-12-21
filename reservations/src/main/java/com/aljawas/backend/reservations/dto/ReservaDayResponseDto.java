@@ -17,6 +17,8 @@ public class ReservaDayResponseDto {
     private Boolean confirmada;
     private Boolean cancelada;
     private String motivoCancelacion;
+    /** Rechazada por administración (el motivo, en motivoCancelacion) */
+    private Boolean rechazada;
     private LocalDateTime fechaCreacion;
     private LocalDateTime fechaActualizacion;
     
@@ -63,6 +65,9 @@ public class ReservaDayResponseDto {
     public Boolean getConfirmada() { return confirmada; }
     public void setConfirmada(Boolean confirmada) { this.confirmada = confirmada; }
     
+    public Boolean getRechazada() { return rechazada; }
+    public void setRechazada(Boolean rechazada) { this.rechazada = rechazada; }
+
     public Boolean getCancelada() { return cancelada; }
     public void setCancelada(Boolean cancelada) { this.cancelada = cancelada; }
     
