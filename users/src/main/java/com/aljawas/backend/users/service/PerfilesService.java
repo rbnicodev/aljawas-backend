@@ -13,14 +13,12 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * El administrador del local compone perfiles a partir de las funciones (roles) del local: socio, tesorería,
- * tablón, cuartelero y administración. Los perfiles por defecto se pueden editar pero no borrar.
+ * El administrador del local compone perfiles a partir de las funciones (roles) del local: los de serie (socio,
+ * tesorería, tablón, cuartelero y administración) y los que cree el local. Los perfiles por defecto se pueden editar
+ * pero no borrar.
  */
 @ApplicationScoped
 public class PerfilesService {
-
-    /** Funciones que se pueden combinar en un perfil: nombre del rol del local. */
-    public static final List<String> FUNCIONES = List.of("usuario", "tesorero", "noticias", "cuartelero", "administrador");
 
     private static final String ADMINISTRADOR = "administrador";
 
@@ -30,10 +28,13 @@ public class PerfilesService {
     @Inject
     UsuarioService usuarios;
 
+    @Inject
+    RolesService roles;
+
     @Transactional
     public PerfilDto crear(Integer localId, GuardarPerfilDto dto) {
         String nombre = nombre(dto.nombre());
-        Set<String> funciones = funciones(dto.funciones());
+        Set<String> funciones = funciones(localId, dto.funciones());
         if (nombre == null) {
             throw new UsuarioException(Response.Status.BAD_REQUEST, "CAMPO_REQUERIDO", "El nombre del perfil es obligatorio");
         }
@@ -51,11 +52,12 @@ public class PerfilesService {
     }
 
     /**
-     * Quien edita no puede quitarse a sí mismo la administración: se quedaría sin poder deshacerlo.
+     * Quien edita no puede quedarse sin poder gestionar perfiles y roles: no podría deshacerlo.
      */
     @Transactional
-    public PerfilDto actualizar(Integer localId, Integer id, GuardarPerfilDto dto, Integer perfilDelSolicitante) {
+    public PerfilDto actualizar(Integer localId, Integer id, GuardarPerfilDto dto, Integer solicitanteId) {
         buscar(localId, id);
+        boolean gestionaba = roles.gestionaPerfiles(solicitanteId);
         String nombre = dto.nombre() == null ? null : nombre(dto.nombre());
         if (dto.nombre() != null && nombre == null) {
             throw new UsuarioException(Response.Status.BAD_REQUEST, "CAMPO_REQUERIDO", "El nombre del perfil es obligatorio");
@@ -70,13 +72,9 @@ public class PerfilesService {
                 .setParameter("d", texto(dto.descripcion())).setParameter("id", id).executeUpdate();
         }
         if (dto.funciones() != null) {
-            Set<String> funciones = funciones(dto.funciones());
-            if (id.equals(perfilDelSolicitante) && !funciones.contains(ADMINISTRADOR)) {
-                throw new UsuarioException(Response.Status.CONFLICT, "AUTO_BLOQUEO",
-                    "No puedes quitar la administración a tu propio perfil");
-            }
-            fijarFunciones(id, localId, funciones);
+            fijarFunciones(id, localId, funciones(localId, dto.funciones()));
         }
+        roles.noSeBloquea(gestionaba, solicitanteId);
         return buscar(localId, id);
     }
 
@@ -126,21 +124,24 @@ public class PerfilesService {
         }
     }
 
-    /** Siempre incluye "usuario" (lo básico de un socio) salvo en administración, que ya lo contiene. */
-    private static Set<String> funciones(List<String> pedidas) {
+    /**
+     * Roles del local que se piden. Siempre incluye "usuario" (lo básico de un socio) salvo con administración,
+     * que de serie ya lo contiene.
+     */
+    private Set<String> funciones(Integer localId, List<String> pedidas) {
         Set<String> f = new LinkedHashSet<>(pedidas == null ? List.of() : pedidas);
         if (f.isEmpty()) {
             throw new UsuarioException(Response.Status.BAD_REQUEST, "FUNCIONES_REQUERIDAS", "Elige al menos una función");
         }
+        Set<String> delLocal = new java.util.HashSet<>(roles.listar(localId).stream().map(r -> r.nombre()).toList());
         for (String x : f) {
-            if (!FUNCIONES.contains(x)) {
+            if (!delLocal.contains(x)) {
                 throw new UsuarioException(Response.Status.BAD_REQUEST, "FUNCION_INVALIDA", "Función desconocida: " + x);
             }
         }
-        if (f.contains(ADMINISTRADOR)) {
-            return Set.of(ADMINISTRADOR);
+        if (!f.contains(ADMINISTRADOR)) {
+            f.add("usuario");
         }
-        f.add("usuario");
         return f;
     }
 
