@@ -211,9 +211,19 @@ class ReservasDiaTest {
     }
 
     @Test
-    void quienApruebaReservaYaAprobado() {
-        como(token(ana, JUNTA)).contentType(ContentType.JSON).body(Map.of("fechaReserva", manana.toString()))
-            .post("/api/reservations/day").then().statusCode(201).body("data.confirmada", equalTo(true));
+    void quienApruebaReservaYaAprobadoYPuedeCancelarla() {
+        Integer id = como(token(ana, JUNTA)).contentType(ContentType.JSON).body(Map.of("fechaReserva", manana.toString()))
+            .post("/api/reservations/day").then().statusCode(201).body("data.confirmada", equalTo(true))
+            .extract().path("data.id");
+        como(token(ana, JUNTA)).delete("/api/reservations/day/" + id).then().statusCode(204);
+        reservar(luis, manana).then().statusCode(201);
+    }
+
+    @Test
+    void unaReservaAprobadaSePuedeCancelar() {
+        Integer id = reservar(ana, manana).then().statusCode(201).extract().path("data.id");
+        como(token(luis, JUNTA)).post("/api/reservations/day/" + id + "/aprobar").then().statusCode(200);
+        como(socio(ana)).delete("/api/reservations/day/" + id).then().statusCode(204);
     }
 
     private Integer crearUsuario(String nombre) {
