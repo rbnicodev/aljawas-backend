@@ -1,6 +1,7 @@
 package com.aljawas.backend.app;
 
 import com.aljawas.backend.auth.service.JwtService;
+import com.aljawas.backend.payments.service.CuotasService;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
@@ -21,6 +22,8 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.hamcrest.Matchers.startsWith;
 
 /**
@@ -37,6 +40,9 @@ class TesoreriaTest {
 
     @Inject
     EntityManager em;
+
+    @Inject
+    CuotasService cuotas;
 
     private Integer local;
     private Integer ana;
@@ -116,27 +122,50 @@ class TesoreriaTest {
 
     @Test
     void cuotasMensualesYCargosPuntuales() {
-        como(tesorero()).body(Map.of("periodo", YearMonth.now().toString())).post("/api/tesoreria/cuotas/generar")
-            .then().statusCode(409).body("error", equalTo("SIN_CUOTA"));
-        como(tesorero()).body(Map.of("importe", 10)).put("/api/tesoreria/cuota").then().statusCode(200);
+        String mes = YearMonth.now().toString();
+        assertEquals(0, cuotas.generar(local, YearMonth.now()), "sin cuota no se genera nada");
+
+        // Una cuota nueva empieza por defecto el mes que viene: este mes no se carga
+        como(tesorero()).body(Map.of("importe", 10)).put("/api/tesoreria/cuota").then().statusCode(200)
+            .body("data.importe", equalTo(0)).body("data.proximoImporte", equalTo(10))
+            .body("data.desde", equalTo(YearMonth.now().plusMonths(1).toString()));
+        assertEquals(0, cuotas.generar(local, YearMonth.now()));
+        como(tesorero()).body(Map.of("importe", 10, "desde", YearMonth.now().minusMonths(1).toString()))
+            .put("/api/tesoreria/cuota").then().statusCode(400);
+
+        // Desde este mes
+        como(tesorero()).body(Map.of("importe", 10, "desde", mes)).put("/api/tesoreria/cuota").then().statusCode(200)
+            .body("data.importe", equalTo(10)).body("data.desde", nullValue());
         como(tesorero()).body(Map.of("exento", true)).put("/api/tesoreria/socios/" + luis + "/exencion")
             .then().statusCode(200).body("data.exentoCuota", equalTo(true));
 
-        String mes = YearMonth.now().toString();
-        como(tesorero()).body(Map.of("periodo", mes)).post("/api/tesoreria/cuotas/generar")
-            .then().statusCode(200).body("data.creadas", equalTo(2)); // Ana y el tesorero; Luis está exento
-        como(tesorero()).body(Map.of("periodo", mes)).post("/api/tesoreria/cuotas/generar")
-            .then().statusCode(200).body("data.creadas", equalTo(0));
-        como(tesorero()).body(Map.of("periodo", YearMonth.now().plusMonths(1).toString())).post("/api/tesoreria/cuotas/generar")
-            .then().statusCode(400);
+        // A Ana se le apunta a mano la cuota con la categoría Cuotas: cuenta como la de este mes
+        Integer catCuotas = como(tesorero()).get("/api/tesoreria/categorias").then().statusCode(200)
+            .extract().path("data.find { it.codigo == 'CUOTAS' }.id");
+        como(tesorero()).body(Map.of("tipo", "CARGO", "fecha", hoy, "concepto", "Cuota a mano", "importe", 10,
+                "categoriaId", catCuotas, "usuarioId", ana))
+            .post("/api/tesoreria/movimientos").then().statusCode(201);
+        como(tesorero()).body(Map.of("tipo", "CARGO", "fecha", hoy, "concepto", "Otra vez", "importe", 10,
+                "categoriaId", catCuotas, "usuarioId", ana))
+            .post("/api/tesoreria/movimientos").then().statusCode(409).body("error", equalTo("CUOTA_DUPLICADA"));
+
+        assertEquals(1, cuotas.generar(local, YearMonth.now()), "solo el tesorero: Luis exento y Ana ya la tiene");
+        assertEquals(0, cuotas.generar(local, YearMonth.now()));
+        assertEquals(0, cuotas.generar(local, YearMonth.now().plusMonths(1)), "meses futuros no");
+        como(tesorero()).get("/api/tesoreria/cuota").then().statusCode(200).body("data.cargadas", equalTo(2));
+
+        // Cambiar el importe desde este mes ajusta las automáticas ya cargadas, no las apuntadas a mano
+        como(tesorero()).body(Map.of("importe", 12, "desde", mes)).put("/api/tesoreria/cuota").then().statusCode(200);
+        como(tesorero()).get("/api/tesoreria/movimientos?usuarioId=" + tesorero).then().statusCode(200)
+            .body("data.find { it.concepto.startsWith('Cuota de ') }.importe", equalTo(12.0f));
+        como(tesorero()).body(Map.of("importe", 10, "desde", mes)).put("/api/tesoreria/cuota").then().statusCode(200);
 
         // Anulada la cuota de Ana, no se vuelve a generar
         Integer cuotaAna = como(tesorero()).get("/api/tesoreria/movimientos?usuarioId=" + ana).then().statusCode(200)
-            .body("data[0].concepto", startsWith("Cuota de ")).extract().path("data[0].id");
+            .body("data[0].concepto", equalTo("Cuota a mano")).extract().path("data[0].id");
         como(tesorero()).body(Map.of("motivo", "Socia nueva")).post("/api/tesoreria/movimientos/" + cuotaAna + "/anular")
             .then().statusCode(200);
-        como(tesorero()).body(Map.of("periodo", mes)).post("/api/tesoreria/cuotas/generar")
-            .then().statusCode(200).body("data.creadas", equalTo(0));
+        assertEquals(0, cuotas.generar(local, YearMonth.now()));
 
         // Cargo puntual a todos los socios
         como(tesorero()).body(Map.of("fecha", hoy, "concepto", "Derrama tejado", "importe", 25))

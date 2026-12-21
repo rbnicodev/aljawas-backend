@@ -23,7 +23,7 @@ public class CuotasProgramadas {
         YearMonth mes = YearMonth.now();
         for (Integer local : cuotas.localesConCuota()) {
             try {
-                int creadas = cuotas.generar(local, mes, null);
+                int creadas = cuotas.generar(local, mes);
                 if (creadas > 0) {
                     LOG.infof("Cuotas de %s generadas en el local %d: %d", mes, local, creadas);
                 }

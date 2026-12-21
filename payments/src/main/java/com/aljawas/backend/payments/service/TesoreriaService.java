@@ -37,6 +37,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.time.YearMonth;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -234,6 +235,23 @@ public class TesoreriaService {
         return c;
     }
 
+    /** Un cargo a un socio con la categoría Cuotas es la cuota de su mes. */
+    private boolean esCuota(Movimiento m) {
+        return Tipo.CARGO.name().equals(m.getTipo()) && m.getUsuarioId() != null
+            && Objects.equals(m.getCategoriaId(), categoriaDeSistema(CategoriaContable.CUOTAS));
+    }
+
+    private boolean tieneCuotaVigente(Integer localId, Integer usuarioId, String periodo) {
+        return !em.createQuery("SELECT m.id FROM Movimiento m WHERE m.localId = :l AND m.usuarioId = :u "
+                + "AND m.origen = :o AND m.origenRef = :p AND m.anulado = false", Integer.class)
+            .setParameter("l", localId)
+            .setParameter("u", usuarioId)
+            .setParameter("o", Movimiento.ORIGEN_CUOTA)
+            .setParameter("p", periodo)
+            .setMaxResults(1)
+            .getResultList().isEmpty();
+    }
+
     Integer categoriaDeSistema(String codigo) {
         return em.createQuery("SELECT c.id FROM CategoriaContable c WHERE c.codigo = :c", Integer.class)
             .setParameter("c", codigo)
@@ -272,6 +290,16 @@ public class TesoreriaService {
         if (CON_SOCIO.contains(tipo)) {
             verificarSocio(localId, req.usuarioId());
             m.setUsuarioId(req.usuarioId());
+        }
+        if (esCuota(m)) {
+            String periodo = YearMonth.from(m.getFecha()).toString();
+            if (tieneCuotaVigente(localId, m.getUsuarioId(), periodo)) {
+                throw new TesoreriaException(Response.Status.CONFLICT, "CUOTA_DUPLICADA",
+                    "Este socio ya tiene la " + CuotasService.concepto(YearMonth.from(m.getFecha())).toLowerCase(Locale.ROOT)
+                        + ". Si está mal, anúlala antes");
+            }
+            m.setOrigen(Movimiento.ORIGEN_CUOTA);
+            m.setOrigenRef(periodo);
         }
         em.persist(m);
         em.flush();
@@ -330,7 +358,15 @@ public class TesoreriaService {
                 : "No hay socios a los que abonar");
         }
         String lote = UUID.randomUUID().toString();
+        boolean cuota = tipo == Tipo.CARGO && categoriaId.equals(categoriaDeSistema(CategoriaContable.CUOTAS));
+        String periodo = YearMonth.from(req.fecha()).toString();
+        int creados = 0;
         for (Integer socio : socios) {
+            // Una cuota cargada a varios cuenta como la cuota de ese mes: a quien ya la tenga no se le duplica
+            if (cuota && tieneCuotaVigente(localId, socio, periodo)) {
+                continue;
+            }
+            creados++;
             Movimiento m = new Movimiento();
             m.setLocalId(localId);
             m.setTipo(tipo);
@@ -342,9 +378,13 @@ public class TesoreriaService {
             m.setUsuarioId(socio);
             m.setLote(lote);
             m.setRegistradoPor(autorId);
+            if (cuota) {
+                m.setOrigen(Movimiento.ORIGEN_CUOTA);
+                m.setOrigenRef(periodo);
+            }
             em.persist(m);
         }
-        return new CargoMasivoResponse(lote, socios.size());
+        return new CargoMasivoResponse(lote, creados);
     }
 
     /** Añade o cambia el justificante de un movimiento ya apuntado (solo documenta; no cambia importes). */
