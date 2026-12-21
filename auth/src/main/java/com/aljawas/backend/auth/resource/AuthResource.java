@@ -69,6 +69,9 @@ public class AuthResource {
     @Inject
     EstadosOAuth estadosOAuth;
 
+    @Inject
+    jakarta.enterprise.inject.Instance<com.aljawas.backend.auth.service.AccesoDemo> accesoDemo;
+
     private static final Logger log = Logger.getLogger(AuthResource.class);
     
     /**
@@ -240,7 +243,10 @@ public class AuthResource {
         }
         String ip = ipCliente(httpRequest);
         limitar("login", ip, request.email);
-        return passwordAuthService.autenticar(request.email, request.password)
+        var demo = accesoDemo.isResolvable()
+                ? accesoDemo.get().entrar(request.email, request.password)
+                : java.util.Optional.<PasswordAuthService.UsuarioAutenticado>empty();
+        return demo.or(() -> passwordAuthService.autenticar(request.email, request.password))
                 .map(usuario -> ApiResponse.success(passwordAuthService.abrirSesion(
                         usuario,
                         request.dispositivoId,

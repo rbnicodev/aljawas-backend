@@ -1,6 +1,7 @@
 # Lo que vive solo en el servidor
 .env
 claves/
+claves-demo/
 datos/
 copias/
 docker-compose.override.yml
