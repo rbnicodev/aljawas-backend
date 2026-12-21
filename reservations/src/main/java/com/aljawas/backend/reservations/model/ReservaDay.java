@@ -32,6 +32,15 @@ public class ReservaDay {
     
     @Column(name = "motivo_cancelacion")
     private String motivoCancelacion;
+
+    @Column(name = "rechazada", nullable = false)
+    private Boolean rechazada = false;
+
+    @Column(name = "decidida_por")
+    private Integer decididaPor;
+
+    @Column(name = "fecha_decision")
+    private LocalDateTime fechaDecision;
     
     /** Cuándo se envió el email recordando dejar el local limpio (null: aún no). */
     @Column(name = "recordatorio_enviado_en")
@@ -114,6 +123,17 @@ public class ReservaDay {
         this.confirmada = confirmada;
     }
     
+    public Boolean getRechazada() { return rechazada; }
+    public void setRechazada(Boolean rechazada) { this.rechazada = rechazada; }
+    public Integer getDecididaPor() { return decididaPor; }
+    public LocalDateTime getFechaDecision() { return fechaDecision; }
+
+    /** Aprueba o rechaza: quién y cuándo. */
+    public void decidir(Integer quien) {
+        this.decididaPor = quien;
+        this.fechaDecision = LocalDateTime.now();
+    }
+
     public Boolean getCancelada() {
         return cancelada;
     }
