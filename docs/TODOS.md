@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-19 · 206 tests en verde (`mvn clean install`)
+**Última revisión**: 2026-12-21 · 239 tests en verde (`mvn verify`) · última migración V48
 
 ---
 
@@ -275,7 +275,26 @@ Módulo `mail` (`EmailService` sobre `quarkus-mailer`, SMTP configurable con `AL
   Postgres, backend y Caddy (solo publica `/api/*`), scripts de primer arranque, actualización con vuelta atrás, copias
   de seguridad (con rclone fuera del servidor) y restauración. Probado de punta a punta en local.
 - [x] CD: merge a `master` → imagen arm64 en GHCR → `deploy/actualizar.sh` por SSH. Frontend a Firebase Hosting.
-- [ ] Dar de alta Oracle Cloud, DuckDNS, Brevo y los secrets de GitHub, y hacer la primera release.
+- [x] Oracle Cloud, DuckDNS y secrets de GitHub dados de alta; en producción desde 2026-12-20.
+
+### 9. Novedades 2026-12-20 / 21 (V42-V48)
+- [x] **Gastos fijos** (V42) y **pagos pendientes** (V43) de tesorería.
+- [x] **Existencias** (V44, módulo `inventario`, `/api/inventario`): catálogo con precio opcional, gastar/reponer por
+  socio con cargo en tesorería (categoría «Consumo de existencias»), compras con gasto opcional, recuentos, mínimos e
+  historial. Lo pendiente de reponer sale en el recordatorio de limpieza.
+- [x] **Cuota mensual** (V45): cambio «desde» un mes (`tesoreria.cuota_desde` / `cuota_anterior`); sin endpoint para
+  generar a mano (lo hace la tarea diaria); índice único de cuota vigente por socio y mes; cargo manual con categoría
+  Cuotas = cuota de su mes.
+- [x] **Aprobación de reservas de día** (V46, `reservations.aprobar`): pendientes, aprobar, rechazar con motivo y
+  emails. V48 quita la restricción de V4 que impedía cancelar una reserva confirmada.
+- [x] **Roles editables** (V47, `/api/roles`): la junta edita los permisos de los roles con capacidades y crea roles
+  propios; los perfiles combinan cualquier rol del local.
+- [x] Producción en Oracle Cloud con CD automático (ver DESPLIEGUE.md). Email por Gmail.
+- [x] **Demo pública** (`app/.../demo`, ver DESPLIEGUE.md §12): `socio@demo` / `junta@demo` (contraseña `demo`) crean
+  una peña de ejemplo para cada visitante, que se borra a la hora. Solo con `ALJAWAS_DEMO=true`, en una instalación
+  aparte (otra BBDD, otras claves JWT, correo simulado).
+- [ ] El rol Socio no tiene `reservations.cancelar`: decidir si los socios cancelan sus reservas (se activa desde
+  Ajustes → Roles).
 
 ## Convenciones vigentes
 
@@ -285,6 +304,6 @@ Módulo `mail` (`EmailService` sobre `quarkus-mailer`, SMTP configurable con `AL
 - 401 sin autenticar, 403 sin permiso, 404 si el recurso no existe **o es de otro local**.
 - **Permisos**: un permiso nuevo se crea en una migración y se concede por nombre de rol (`WHERE r.nombre IN (...)`), así llega al rol global y a sus copias en cada local.
 - Parámetros configurables por local en la tabla `parametros`; los nuevos se añaden a `ParametrosPorDefecto` y su tooltip a `parametros.properties`.
-- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V38).
+- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V48).
 - Tests: los módulos usan H2 en memoria; `app` usa la BBDD PostgreSQL `aljawas_test` (ver README).
 - Git Flow (ver `AGENTS.md`).
