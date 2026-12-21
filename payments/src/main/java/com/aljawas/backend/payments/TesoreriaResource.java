@@ -16,12 +16,11 @@ import com.aljawas.backend.payments.dto.CategoriaResponse;
 import com.aljawas.backend.payments.dto.CuentaRequest;
 import com.aljawas.backend.payments.dto.CuentaResponse;
 import com.aljawas.backend.payments.dto.CuotaRequest;
+import com.aljawas.backend.payments.dto.CuotaResponse;
 import com.aljawas.backend.payments.dto.ExencionRequest;
 import com.aljawas.backend.payments.dto.GastoFijoRequest;
 import com.aljawas.backend.payments.dto.GastoFijoResponse;
 import com.aljawas.backend.payments.dto.GastoSocioRequest;
-import com.aljawas.backend.payments.dto.GenerarCuotasRequest;
-import com.aljawas.backend.payments.dto.GenerarCuotasResponse;
 import com.aljawas.backend.payments.dto.MiCuentaResponse;
 import com.aljawas.backend.payments.dto.MotivoRequest;
 import com.aljawas.backend.payments.dto.MovimientoRequest;
@@ -340,21 +339,20 @@ public class TesoreriaResource {
         return ApiResponse.success(tesoreria.socio(local, id), req.exento() ? "Socio exento de cuota" : "Socio con cuota");
     }
 
+    @GET
+    @Path("/cuota")
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public ApiResponse<CuotaResponse> cuota(@QueryParam("localId") Integer localId) {
+        return ApiResponse.success(cuotas.estado(local(localId)), "Cuota mensual");
+    }
+
+    /** Cambia la cuota desde un mes. El servidor carga cada día la del mes en curso a quien no la tenga. */
     @PUT
     @Path("/cuota")
     @Secure(permissions = {PAYMENTS_PROCESAR})
-    public ApiResponse<BigDecimal> fijarCuota(@Valid CuotaRequest req, @QueryParam("localId") Integer localId) {
-        return ApiResponse.success(cuotas.fijarCuota(local(localId), req.importe()), "Cuota mensual actualizada");
-    }
-
-    /** Genera a mano las cuotas de un mes (también lo hace cada día el servidor con el mes en curso). */
-    @POST
-    @Path("/cuotas/generar")
-    @Secure(permissions = {PAYMENTS_PROCESAR})
-    public ApiResponse<GenerarCuotasResponse> generarCuotas(@Valid GenerarCuotasRequest req,
-                                                            @QueryParam("localId") Integer localId) {
-        int creadas = cuotas.generar(local(localId), YearMonth.parse(req.periodo()), principal().getUserId());
-        return ApiResponse.success(new GenerarCuotasResponse(req.periodo(), creadas), "Cuotas generadas");
+    public ApiResponse<CuotaResponse> fijarCuota(@Valid CuotaRequest req, @QueryParam("localId") Integer localId) {
+        return ApiResponse.success(cuotas.fijarCuota(local(localId), req.importe(), req.desde(), principal().getUserId()),
+            "Cuota mensual actualizada");
     }
 
     // ========== GASTOS FIJOS ==========
