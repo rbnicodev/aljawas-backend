@@ -23,6 +23,7 @@ import com.aljawas.backend.mesas.dto.ReservaMesaResponse;
 import com.aljawas.backend.mesas.dto.TurnoMesaResponse;
 import com.aljawas.backend.mesas.model.PlatoMesa;
 import com.aljawas.backend.mesas.model.TurnoMesa;
+import com.aljawas.backend.mesas.service.AvisosMesas;
 import com.aljawas.backend.mesas.service.MesasException;
 import com.aljawas.backend.mesas.service.ParametrosMesaService;
 import com.aljawas.backend.mesas.service.ProgramaMesaService;
@@ -44,6 +45,8 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -53,6 +56,9 @@ import java.util.Map;
 @Consumes(MediaType.APPLICATION_JSON)
 public class MesasResource {
 
+
+    @Inject
+    AvisosMesas avisos;
 
     @Inject
     ProgramaMesaService programas;
@@ -144,8 +150,13 @@ public class MesasResource {
     @Secure(permissions = {MESAS_GESTIONAR})
     public ApiResponse<ProgramaMesaResponse> actualizarPrograma(@PathParam("id") Integer id, @Valid ProgramaMesaRequest req) {
         JwtPrincipal p = principal();
-        verificarLocal(p, programas.programa(id).getLocalId());
-        var programa = programas.actualizarPrograma(id, req.nombre(), req.fechaInicio());
+        var programa = programas.programa(id);
+        verificarLocal(p, programa.getLocalId());
+        LocalDate antes = programa.getFechaInicio();
+        programa = programas.actualizarPrograma(id, req.nombre(), req.fechaInicio());
+        if (!programa.getFechaInicio().equals(antes)) {
+            avisos.programaMovido(programa, p.getUserId());
+        }
         return ok(ProgramaMesaResponse.from(programa), "Programa actualizado");
     }
 
@@ -175,8 +186,11 @@ public class MesasResource {
     @Secure(permissions = {MESAS_GESTIONAR})
     public ApiResponse<TurnoMesaResponse> actualizarTurno(@PathParam("id") Integer id, @Valid TurnoMesaRequest req) {
         JwtPrincipal p = principal();
-        turnoAccesible(p, id);
+        LocalDateTime antes = turnoAccesible(p, id).inicio();
         var turno = programas.actualizarTurno(id, req.nombre(), req.fecha(), req.horaInicio());
+        if (!turno.inicio().equals(antes)) {
+            avisos.turnoMovido(turno, p.getUserId());
+        }
         return ok(TurnoMesaResponse.from(turno), "Turno actualizado");
     }
 
@@ -343,7 +357,10 @@ public class MesasResource {
     @Secure(permissions = {MESAS_RESERVAR})
     public ApiResponse<Void> eliminarReserva(@PathParam("id") Integer id) {
         JwtPrincipal p = principal();
-        reservas.eliminar(p, id);
+        var eliminada = reservas.eliminar(p, id);
+        if (!eliminada.usuarioId().equals(p.getUserId())) {
+            avisos.reservaAnulada(eliminada.usuarioId(), eliminada.turno());
+        }
         return ApiResponse.success(null, "Reserva eliminada");
     }
 
