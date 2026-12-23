@@ -1,6 +1,9 @@
 package com.aljawas.backend.reservations.service;
 
 import com.aljawas.backend.mail.EmailService;
+import com.aljawas.backend.notificaciones.Notificacion;
+import com.aljawas.backend.notificaciones.TipoNotificacion;
+import com.aljawas.backend.notificaciones.service.NotificacionesService;
 import com.aljawas.backend.reservations.model.ReservaDay;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -16,7 +19,7 @@ import java.util.Locale;
 import static com.aljawas.backend.auth.annotation.Permisos.RESERVATIONS_APROBAR;
 
 /**
- * Emails de la aprobación de reservas de día: a quien aprueba, cuando llega una reserva pendiente; al socio, cuando
+ * Emails y notificaciones push de la aprobación de reservas de día: a quien aprueba, cuando llega una reserva pendiente; al socio, cuando
  * se aprueba o se rechaza. Se envían en segundo plano y un fallo del correo no afecta a la reserva (solo se registra).
  * Los datos se leen antes, en el hilo de la petición.
  */
@@ -33,6 +36,9 @@ public class AvisosReserva {
     @Inject
     EmailService email;
 
+    @Inject
+    NotificacionesService notificaciones;
+
     @ConfigProperty(name = "aljawas.frontend.base-url", defaultValue = "http://localhost:4321")
     String frontendBaseUrl;
 
@@ -43,6 +49,9 @@ public class AvisosReserva {
         String dia = FECHA.format(r.getFechaReserva());
         String nota = r.getDescripcion() == null ? "" : r.getDescripcion();
         String app = app();
+        notificaciones.aLocal(r.getLocalId(), TipoNotificacion.RESERVAS_POR_APROBAR, r.getUsuarioId(), new Notificacion(
+            "Reserva por aprobar", socio.nombre() + ", " + dia + (nota.isEmpty() ? "" : " («" + nota + "»)"), "/reservas",
+            etiqueta(r)));
         for (Persona a : aprobadores(r.getLocalId())) {
             if (a.id().equals(r.getUsuarioId())) {
                 continue;
@@ -63,6 +72,7 @@ public class AvisosReserva {
         Persona socio = persona(r.getUsuarioId());
         String dia = FECHA.format(r.getFechaReserva());
         String local = nombreLocal(r.getLocalId());
+        alSocio(r, "Reserva aprobada", "El " + dia + " es tuyo. ¡Que lo disfrutes!");
         enSegundoPlano(socio.email(), "Reserva aprobada: " + dia,
             "<p>Hola " + escapar(socio.nombre()) + ",</p><p>Tu reserva de " + escapar(local) + " el <b>" + dia
                 + "</b> está aprobada. ¡Que lo disfrutes!</p><p><a href=\"" + app() + "/reservas\">Ver en Aljawas</a></p>",
@@ -75,6 +85,7 @@ public class AvisosReserva {
         String dia = FECHA.format(r.getFechaReserva());
         String local = nombreLocal(r.getLocalId());
         String motivo = r.getMotivoCancelacion();
+        alSocio(r, "Reserva no aprobada", "El " + dia + " queda libre. Motivo: " + motivo);
         enSegundoPlano(socio.email(), "Reserva no aprobada: " + dia,
             "<p>Hola " + escapar(socio.nombre()) + ",</p><p>Tu reserva de " + escapar(local) + " el <b>" + dia
                 + "</b> no se ha aprobado y el día queda libre.</p><p>Motivo: " + escapar(motivo) + "</p>"
@@ -82,6 +93,19 @@ public class AvisosReserva {
             "Hola " + socio.nombre() + ",\n\nTu reserva de " + local + " el " + dia
                 + " no se ha aprobado y el día queda libre.\n\nMotivo: " + motivo + "\n\nSi tienes dudas, habla con la junta.\n\n"
                 + app() + "/reservas");
+    }
+
+    /** Otra persona le ha cancelado la reserva. Solo notificación: de esto no se manda email. */
+    public void cancelada(ReservaDay r) {
+        alSocio(r, "Reserva cancelada", "Se ha cancelado tu reserva del " + FECHA.format(r.getFechaReserva()) + ".");
+    }
+
+    private void alSocio(ReservaDay r, String titulo, String texto) {
+        notificaciones.aUsuario(r.getUsuarioId(), TipoNotificacion.RESERVAS, new Notificacion(titulo, texto, "/reservas", etiqueta(r)));
+    }
+
+    private static String etiqueta(ReservaDay r) {
+        return "reserva-" + r.getId();
     }
 
     private record Persona(Integer id, String nombre, String email) {

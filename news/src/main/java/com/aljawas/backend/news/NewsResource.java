@@ -2,6 +2,9 @@ package com.aljawas.backend.news;
 
 import com.aljawas.backend.auth.annotation.Secure;
 import com.aljawas.backend.auth.filter.JwtSecurityContext.JwtPrincipal;
+import com.aljawas.backend.notificaciones.Notificacion;
+import com.aljawas.backend.notificaciones.TipoNotificacion;
+import com.aljawas.backend.notificaciones.service.NotificacionesService;
 import com.aljawas.backend.news.dto.CreateNoticiaDto;
 import com.aljawas.backend.news.dto.NoticiaResponseDto;
 import com.aljawas.backend.news.model.Noticia;
@@ -33,6 +36,9 @@ public class NewsResource {
 
     @Inject
     NoticiaService noticias;
+
+    @Inject
+    NotificacionesService notificaciones;
 
     @Context
     SecurityContext securityContext;
@@ -89,6 +95,9 @@ public class NewsResource {
             throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Local no encontrado");
         }
         Noticia noticia = noticias.crear(localId, p.getUserId(), dto);
+        if (noticia.getPublicada()) {
+            notificar(noticia);
+        }
         return ApiResponse.success(noticias.convertirADto(noticia),
             noticia.getPublicada() ? "Noticia publicada" : "Borrador guardado");
     }
@@ -106,8 +115,12 @@ public class NewsResource {
     @Path("/{id}/publish")
     @Secure(permissions = {NEWS_EDITAR})
     public ApiResponse<NoticiaResponseDto> publicarNoticia(@PathParam("id") Integer id) {
-        accesible(id);
-        return ApiResponse.success(noticias.convertirADto(noticias.publicar(id, true)), "Noticia publicada exitosamente");
+        boolean yaPublicada = accesible(id).getPublicada();
+        Noticia noticia = noticias.publicar(id, true);
+        if (!yaPublicada) {
+            notificar(noticia);
+        }
+        return ApiResponse.success(noticias.convertirADto(noticia), "Noticia publicada exitosamente");
     }
 
     /** La retira del tablón y vuelve a borradores. */
@@ -126,6 +139,11 @@ public class NewsResource {
         accesible(id);
         noticias.eliminar(id);
         return ApiResponse.success(null, "Noticia eliminada exitosamente");
+    }
+
+    private void notificar(Noticia n) {
+        notificaciones.aLocal(n.getLocalId(), TipoNotificacion.TABLON, principal().getUserId(),
+            new Notificacion("Nuevo en el tablón", n.getTitulo(), "/tablon/" + n.getId(), "noticia-" + n.getId()));
     }
 
     private Noticia accesible(Integer id) {

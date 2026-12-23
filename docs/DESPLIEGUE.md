@@ -99,6 +99,8 @@ nano .env                                                               # domini
 La segunda ejecución:
 
 - genera las claves JWT en `claves/` (no se tocan nunca más: cambiarlas cierra la sesión de todos);
+- genera las claves de las notificaciones push en `claves/push-*.pem`. En un servidor ya montado las crea
+  `actualizar.sh` en el siguiente despliegue. Tampoco se cambian: cada socio tendría que volver a activarlas;
 - arranca Postgres, el backend y Caddy, y espera a que el backend esté sano;
 - convierte el administrador de ejemplo en tu cuenta y le pone el nombre de la asociación al local;
 - borra las cuentas de ejemplo `usuario@`, `tesorero@` y `demo.oauth@`.
