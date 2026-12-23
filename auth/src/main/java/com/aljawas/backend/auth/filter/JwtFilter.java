@@ -21,7 +21,8 @@ import java.util.Arrays;
  * Filtro que valida JWT en cada request a endpoints protegidos con @Secure
  * Solo se aplica a métodos/clases anotadas con @Secure.
  * Además de validar el token, aplica {@code godOnly} y {@code permissions}: godOnly exige ser god;
- * permissions exige tener al menos uno de los permisos indicados. El usuario god pasa cualquier {@code permissions}.
+ * permissions exige tener al menos uno de los permisos indicados. El usuario god solo pasa donde se le abre
+ * expresamente ({@code godOnly} o {@code god = true}): no accede a los datos de los socios.
  */
 @Provider
 @Secure
@@ -116,10 +117,13 @@ public class JwtFilter implements ContainerRequestFilter {
             return true;
         }
         boolean esGod = Boolean.TRUE.equals(payload.es_god);
-        if (secure.godOnly()) {
-            return esGod;
+        if (esGod) {
+            return secure.godOnly() || secure.god();
         }
-        if (esGod || secure.permissions().length == 0) {
+        if (secure.godOnly()) {
+            return false;
+        }
+        if (secure.permissions().length == 0) {
             return true;
         }
         return payload.permissions != null

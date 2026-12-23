@@ -30,7 +30,8 @@ import static com.aljawas.backend.auth.annotation.Permisos.ADMIN_USUARIOS;
 
 /**
  * Perfiles del local: se asignan a los socios y el administrador los compone con funciones.
- * El admin ve los de su local; el god debe indicar localId.
+ * El admin ve los de su local; el god los de cualquiera indicando localId, solo en lectura: si pudiera
+ * cambiarlos, podría dejar un local sin administrador y nombrarse a sí mismo.
  */
 @Path("/api/perfiles")
 public class PerfilesResource {
@@ -46,7 +47,7 @@ public class PerfilesResource {
 
     @GET
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(permissions = {ADMIN_USUARIOS, ADMIN_PERFILES})
+    @Secure(permissions = {ADMIN_USUARIOS, ADMIN_PERFILES}, god = true)
     public ApiResponse<List<PerfilDto>> listar(@QueryParam("localId") Integer localId) {
         JwtSecurityContext.JwtPrincipal solicitante =
             (JwtSecurityContext.JwtPrincipal) securityContext.getUserPrincipal();

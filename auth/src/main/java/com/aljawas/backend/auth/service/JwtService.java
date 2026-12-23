@@ -3,6 +3,8 @@ package com.aljawas.backend.auth.service;
 import com.aljawas.backend.auth.model.RefreshToken;
 import com.aljawas.backend.auth.model.SesionActiva;
 import com.aljawas.backend.auth.util.PemKeys;
+import com.aljawas.backend.shared.ajustes.Ajuste;
+import com.aljawas.backend.shared.ajustes.Ajustes;
 import com.aljawas.backend.shared.security.TokensOpacos;
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
@@ -22,7 +24,6 @@ public class JwtService {
     
     private static final Logger log = Logger.getLogger(JwtService.class);
     private static final long JWT_EXPIRY_MINUTES = 60;  // 1 hora
-    private static final long REFRESH_TOKEN_EXPIRY_DAYS = 7;
 
     /**
      * Margen tras una rotación en el que presentar el token anterior se rechaza sin cerrar la sesión:
@@ -39,6 +40,9 @@ public class JwtService {
 
     @Inject
     DatosUsuarioService datosUsuarioService;
+
+    @Inject
+    Ajustes ajustes;
 
     @ConfigProperty(name = "aljawas.jwt.key-id", defaultValue = "aljawas-key-1")
     String keyId;
@@ -109,7 +113,7 @@ public class JwtService {
         refreshToken.token = TokensOpacos.hash(enClaro);
         refreshToken.tokenAnterior = null;
         refreshToken.rotadoEn = null;
-        refreshToken.expiraEn = LocalDateTime.now().plusDays(REFRESH_TOKEN_EXPIRY_DAYS);
+        refreshToken.expiraEn = LocalDateTime.now().plusDays(ajustes.entero(Ajuste.DIAS_SESION));
         refreshToken.estActivo = true;
 
         refreshToken.persist();

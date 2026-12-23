@@ -80,8 +80,37 @@ exige. `GET /api/auth/me` devuelve los permisos actuales, para mostrar u ocultar
 
 - Un usuario solo ve y modifica datos de su local. Pedir un recurso de otro local responde **404** (no 403),
   para no revelar que existe.
-- El usuario god ve todos los locales y, en los endpoints que lo piden, debe indicar `localId`
-  (si no, 400 `LOCAL_REQUERIDO`).
+- El usuario god (`es_god` en `GET /api/auth/me`) administra la plataforma y **no accede a los datos de los socios**:
+  usuarios, reservas, mesas, tesorería, existencias, tablón y adjuntos le responden 403 `SIN_PERMISOS`.
+
+## Administración de la plataforma (god)
+
+| Pantalla | Endpoints |
+|---|---|
+| Estado | `GET /api/plataforma/resumen` (versión, BBDD y totales por local), `POST /api/plataforma/correo-prueba` |
+| Locales | `GET/POST /api/locales`, `GET/PUT/DELETE /api/locales/{id}` (DELETE desactiva), `POST /api/locales/{id}/reactivar` |
+| Administrador de un local | `administrador: {nombre, email}` al crear el local, o `GET/PUT /api/locales/{id}/administrador` |
+| Ajustes de toda la plataforma | `GET /api/plataforma/ajustes`, `PUT/DELETE /api/plataforma/ajustes/{clave}` (DELETE: valor de fábrica) |
+| Parámetros comunes | `GET /api/plataforma/parametros`, `PUT/DELETE /api/plataforma/parametros/{clave}` |
+| Parámetros de un local | `/api/parametros?localId=` (sin `localId`, 400 `LOCAL_REQUERIDO`) |
+| Perfiles y roles de un local | `GET /api/perfiles?localId=`, `GET /api/roles?localId=` (solo lectura) |
+| Registro de cambios | `GET /api/plataforma/auditoria` (paginado) |
+
+- El formulario de ajustes se puede pintar solo con la respuesta: trae `seccion`, `descripcion`, `tipo`, `minimo`,
+  `maximo`, `valor` y `valorDeFabrica`. Un ajuste nuevo en el backend aparece sin tocar el frontend.
+- `GET /api/plataforma/aviso` es público: el mensaje general para todos los usuarios (vacío si no hay).
+- El god nombra al administrador de un local solo mientras no haya ninguno con acceso; después, los nombra el local.
+
+## Cambios del contrato sin romper el frontend
+
+Backend y frontend se despliegan por separado, así que el backend siempre debe funcionar con el frontend publicado:
+
+1. Aquí solo se **añade**: endpoints, campos de respuesta y campos de petición opcionales. Quitar o renombrar algo se
+   hace en dos pasos: primero deja de usarlo el frontend y después se quita aquí.
+2. El `operationId` sale del nombre del método Java. Si uno nuevo repite el nombre de otro, **los renombra a los
+   dos**: usar nombres únicos. `ContratoOpenApiTest` lo vigila con `app/src/test/resources/contrato-frontend.txt`.
+3. Con el backend ya desplegado, en reserva-app se regenera `src/api/esquema.d.ts` (ver su CLAUDE.md) y se comprueba
+   su build. El contrato está en `app/target/openapi/openapi.json` tras `mvn install -DskipTests`.
 
 ## Códigos de error
 
@@ -108,10 +137,12 @@ exige. `GET /api/auth/me` devuelve los permisos actuales, para mostrar u ocultar
 
 | Módulo | Códigos |
 |---|---|
-| Auth | `CREDENCIALES_INCORRECTAS` (401), `USUARIO_NO_DISPONIBLE` (401), `REFRESH_INVALIDO` (401), `OAUTH_FALLIDO` (401), `USUARIO_NO_REGISTRADO` (401), `EMAIL_NO_VERIFICADO` (401), `CUENTA_YA_VINCULADA` (409), `STATE_INVALIDO` (400), `ENLACE_INVALIDO` (400), `CONTRASENA_CORTA` (400), `CONTRASENA_INCORRECTA` (400) |
+| Auth | `CREDENCIALES_INCORRECTAS` (401), `LOCAL_DESACTIVADO` (403), `USUARIO_NO_DISPONIBLE` (401), `REFRESH_INVALIDO` (401), `OAUTH_FALLIDO` (401), `USUARIO_NO_REGISTRADO` (401), `EMAIL_NO_VERIFICADO` (401), `CUENTA_YA_VINCULADA` (409), `STATE_INVALIDO` (400), `ENLACE_INVALIDO` (400), `CONTRASENA_CORTA` (400), `CONTRASENA_INCORRECTA` (400) |
 | Usuarios | `USUARIO_DUPLICADO` (409), `AUTO_DESACTIVACION` (400), `AUTO_ELIMINACION` (400), `PERFIL_REQUERIDO` (400), `PERFIL_INVALIDO` (400), `LOCAL_INVALIDO` (400), `LOCAL_NO_PERMITIDO` (403), `LOCAL_REQUERIDO` (400), `DNI_INVALIDO` (400), `DNI_DUPLICADO` (409), `NUMERO_SOCIO_INVALIDO` (400), `NUMERO_SOCIO_DUPLICADO` (409), `FECHA_INVALIDA` (400), `USUARIO_DE_BAJA` (409), `EMAIL_NO_ENVIADO` (503) |
 | Perfiles | `PERFIL_DUPLICADO` (409), `PERFIL_EN_USO` (409), `PERFIL_DE_SISTEMA` (409), `AUTO_BLOQUEO` (409), `FUNCION_INVALIDA` (400), `FUNCIONES_REQUERIDAS` (400), `FUNCION_NO_DISPONIBLE` (409) |
 | Locales (`/mio`) | `EMAIL_INVALIDO` (400), `FECHA_INVALIDA` (400), `LOCAL_REQUERIDO` (400) |
+| Locales (god) | `ZONA_HORARIA_INVALIDA` (400), `LOCAL_CON_ADMINISTRADOR` (409), `SIN_PERFIL_ADMINISTRADOR` (409), `LOCAL_INVALIDO` (400), `USUARIO_DUPLICADO` (409), `EMAIL_NO_ENVIADO` (503) |
+| Plataforma | `VALOR_INVALIDO` (400), `PARAMETRO_DE_CADA_LOCAL` (409), `EMAIL_NO_ENVIADO` (503) |
 | Parámetros | `CLAVE_INVALIDA` (400), `TIPO_INVALIDO` (400), `VALOR_INVALIDO` (400), `PARAMETRO_SISTEMA` (409), `LOCAL_NO_PERMITIDO` (403) |
 | Menús | `PRECIO_INVALIDO` (400) |
 | Reservas de día | `FECHA_INVALIDA` (400), `DIA_OCUPADO` (409), `DIA_COMUN` (409), `RESERVA_PASADA` (409), `RESERVA_NO_PROPIA` (403) |

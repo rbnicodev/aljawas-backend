@@ -1,5 +1,7 @@
 package com.aljawas.backend.auth.security;
 
+import com.aljawas.backend.shared.ajustes.Ajuste;
+import com.aljawas.backend.shared.ajustes.Ajustes;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -20,9 +22,17 @@ class LimitadorPeticionesTest {
     void setUp() {
         ahora = Instant.parse("2026-12-19T10:00:00Z");
         limitador = new LimitadorPeticiones();
-        limitador.ventanaMinutos = 15;
-        limitador.maxPorIp = 3;
-        limitador.maxPorEmail = 2;
+        limitador.ajustes = new Ajustes() {
+            @Override
+            public int entero(Ajuste ajuste) {
+                return switch (ajuste) {
+                    case LIMITE_VENTANA_MINUTOS -> 15;
+                    case LIMITE_POR_IP -> 3;
+                    case LIMITE_POR_EMAIL -> 2;
+                    default -> throw new IllegalArgumentException(ajuste.clave);
+                };
+            }
+        };
         fijarReloj();
     }
 

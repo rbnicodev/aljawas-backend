@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-21 · 239 tests en verde (`mvn verify`) · última migración V48
+**Última revisión**: 2026-12-23 · 261 tests en verde (`mvn verify`) · última migración V49
 
 ---
 
@@ -53,13 +53,23 @@ El frontend actual (`reserva-app`) es un prototipo sin backend; se rehará sobre
 - Login OAuth (Google, Facebook, Apple) y con email/contraseña (PBKDF2). JWT de acceso + refresh token por dispositivo; `refresh`, `logout`, `me` y cambio de contraseña.
 - Alta de usuarios sin contraseña y recuperación de contraseña por email (ver módulo EMAIL más abajo).
 - Autorización con `@Secure(permissions = {...})` / `@Secure(godOnly = true)`, comprobada por `JwtFilter`. Los permisos (`Permisos.java`, más `mesas.gestionar`) se asignan por perfil y viajan en el JWT; un usuario tiene un perfil.
-- Aislamiento por local: un usuario solo accede a datos del `local_id` de su token; el god puede indicar otro local. El acceso a otro local responde 404.
+- Aislamiento por local: un usuario solo accede a datos del `local_id` de su token; el god no accede a esos datos. El acceso a otro local responde 404.
 - `GET /api/auth/test-token` solo existe en el perfil `dev` (`DevAuthResource`).
 
 > El plan original de RBAC con `UserRole` y `@RequiresRole` quedó descartado en favor de `@Secure` y perfiles con permisos.
 
 ### Locales (solo god)
 - `GET/POST /api/locales`, `GET/PUT/DELETE /api/locales/{id}`. Al crear un local se siembran sus parámetros desde `ParametrosPorDefecto`.
+
+### Administración de la plataforma (2026-12-23, V49)
+- [x] El god ya no accede a los datos de los socios (usuarios, reservas, mesas, tesorería, existencias, tablón,
+  adjuntos): solo a lo marcado con `godOnly` o `god = true` en `@Secure`. Antes pasaba en todo.
+- [x] `/api/plataforma`: resumen, ajustes de toda la plataforma, parámetros comunes, aviso general, registro de cambios
+  y prueba de correo. Lista de endpoints en [`API.md`](API.md).
+- [x] Locales: alta con su administrador, invitación (`PUT /api/locales/{id}/administrador`) y reactivación. Desactivar
+  un local ahora impide entrar a sus usuarios y para sus tareas automáticas (antes no tenía efecto).
+- [x] Cuenta god con email real: `ALJAWAS_GOD_EMAIL` (ver DESPLIEGUE.md §13).
+- [ ] **Frontend**: pantallas del god (en reserva-app, tras desplegar esto) y mostrar `GET /api/plataforma/aviso`.
 
 ### 0. Ajustes del local (2026-12-19)
 - [x] `GET/PUT /api/locales/mio` (`admin.parametros`): el administrador edita los datos de su asociación: nombre,
@@ -115,7 +125,7 @@ Cada socio reserva el local para un día entero. Como mucho una reserva activa p
   (`DIA_OCUPADO`): hay que cancelar antes esa reserva
 - [x] Recordatorio de limpieza (V39): N días después del día reservado se envía a quien reservó un email para dejar el
   local limpio, recogido y con las existencias repuestas. Norma `reservas.dias_recordatorio_limpieza` (por defecto 1;
-  0 = el mismo día; -1 = desactivado). Tarea diaria a las 10:00 (`aljawas.reservas.cron-recordatorio-limpieza`); uno
+  0 = el mismo día; -1 = desactivado). A la hora del ajuste `aljawas.avisos.hora` (`aljawas.reservas.cron-recordatorio-limpieza`); uno
   por reserva (`recordatorio_enviado_en`), se reintenta 2 días si el correo falla y no se manda a canceladas
 - [x] `POST /api/reservations/day/recordatorio-limpieza` (`reservations.editar`): envío a mano a quien tuvo el local
   en los últimos 7 días y aún no lo recibió, aunque la norma esté desactivada. Devuelve `{enviados, fallidos}`
@@ -243,7 +253,7 @@ Pendiente:
 #### Aviso de deudas (V40)
 - [x] El día `tesoreria.dia_aviso_deudas` de cada mes (por defecto 5; 0 = no se envía; en meses cortos, el último
   día) se envía un email a cada socio activo con saldo pendiente, una vez por local y mes (`avisos_enviados`); si no
-  sale ninguno se reintenta 2 días. Tarea diaria a las 10:05 (`aljawas.tesoreria.cron-aviso-deudas`)
+  sale ninguno se reintenta 2 días. A la hora del ajuste `aljawas.avisos.hora`, y 5 minutos (`aljawas.tesoreria.cron-aviso-deudas`)
 - [x] `GET/PUT /api/tesoreria/aviso-deudas` (`payments.procesar`): día del aviso y último envío
 - [x] `POST /api/tesoreria/aviso-deudas/enviar` (`payments.procesar`): envío a mano; cuenta como el del mes
 
@@ -304,6 +314,6 @@ Módulo `mail` (`EmailService` sobre `quarkus-mailer`, SMTP configurable con `AL
 - 401 sin autenticar, 403 sin permiso, 404 si el recurso no existe **o es de otro local**.
 - **Permisos**: un permiso nuevo se crea en una migración y se concede por nombre de rol (`WHERE r.nombre IN (...)`), así llega al rol global y a sus copias en cada local.
 - Parámetros configurables por local en la tabla `parametros`; los nuevos se añaden a `ParametrosPorDefecto` y su tooltip a `parametros.properties`.
-- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V48).
+- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V49).
 - Tests: los módulos usan H2 en memoria; `app` usa la BBDD PostgreSQL `aljawas_test` (ver README).
 - Git Flow (ver `AGENTS.md`).

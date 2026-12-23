@@ -451,15 +451,9 @@ public class TesoreriaResource {
         return (JwtPrincipal) securityContext.getUserPrincipal();
     }
 
-    /** Local sobre el que opera: el del token; el god debe indicarlo. */
+    /** Local sobre el que opera: el del token (localId se conserva por compatibilidad del contrato). */
     private Integer local(Integer localId) {
         JwtPrincipal p = principal();
-        if (Boolean.TRUE.equals(p.isGod())) {
-            if (localId == null) {
-                throw new TesoreriaException(Response.Status.BAD_REQUEST, "LOCAL_REQUERIDO", "Indica localId");
-            }
-            return localId;
-        }
         return localPropio(p);
     }
 

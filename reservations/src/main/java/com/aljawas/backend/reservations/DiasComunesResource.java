@@ -42,8 +42,7 @@ public class DiasComunesResource {
     @GET
     @Secure(permissions = {RESERVATIONS_LISTAR, RESERVATIONS_CREAR})
     public ApiResponse<List<DiaComunDto>> listar(@QueryParam("desde") String desde, @QueryParam("hasta") String hasta) {
-        JwtPrincipal yo = principal();
-        Integer local = Boolean.TRUE.equals(yo.isGod()) ? null : yo.getLocalId();
+        Integer local = principal().getLocalId();
         return ApiResponse.success(dias.entre(local, fecha(desde), fecha(hasta)).stream().map(DiaComunDto::de).toList(),
             "Días comunes obtenidos");
     }

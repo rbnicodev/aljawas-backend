@@ -351,15 +351,8 @@ public class MesasResource {
         return (JwtPrincipal) securityContext.getUserPrincipal();
     }
 
-    /** Un usuario no god opera siempre sobre su local; el god debe indicar el localId. */
+    /** Un usuario opera siempre sobre su local. */
     private Integer localDe(JwtPrincipal p, Integer localIdSolicitado) {
-        if (Boolean.TRUE.equals(p.isGod())) {
-            if (localIdSolicitado == null) {
-                throw new MesasException(Response.Status.BAD_REQUEST, "LOCAL_REQUERIDO",
-                    "El usuario god debe indicar localId");
-            }
-            return localIdSolicitado;
-        }
         if (localIdSolicitado != null && !localIdSolicitado.equals(p.getLocalId())) {
             throw new MesasException(Response.Status.NOT_FOUND, "NO_ENCONTRADO",
                 "Recurso no encontrado");
@@ -368,7 +361,7 @@ public class MesasResource {
     }
 
     private void verificarLocal(JwtPrincipal p, Integer localIdRecurso) {
-        if (!Boolean.TRUE.equals(p.isGod()) && !localIdRecurso.equals(p.getLocalId())) {
+        if (!localIdRecurso.equals(p.getLocalId())) {
             throw new MesasException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Recurso no encontrado");
         }
     }

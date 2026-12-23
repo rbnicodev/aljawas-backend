@@ -40,8 +40,7 @@ public class NewsResource {
     @GET
     @Secure(permissions = {NEWS_LISTAR})
     public ApiResponse<List<NoticiaResponseDto>> listarNoticias(@QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
-        JwtPrincipal p = principal();
-        Integer local = Boolean.TRUE.equals(p.isGod()) ? null : p.getLocalId();
+        Integer local = principal().getLocalId();
         return paginada(noticias.paginaPublicadas(local, PeticionPagina.de(page, pageSize)), "Noticias obtenidas exitosamente");
     }
 
@@ -49,8 +48,7 @@ public class NewsResource {
     @Path("/borradores")
     @Secure(permissions = {NEWS_CREAR, NEWS_EDITAR})
     public ApiResponse<List<NoticiaResponseDto>> borradores(@QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize) {
-        JwtPrincipal p = principal();
-        Integer local = Boolean.TRUE.equals(p.isGod()) ? null : p.getLocalId();
+        Integer local = principal().getLocalId();
         return paginada(noticias.paginaBorradores(local, PeticionPagina.de(page, pageSize)), "Borradores");
     }
 

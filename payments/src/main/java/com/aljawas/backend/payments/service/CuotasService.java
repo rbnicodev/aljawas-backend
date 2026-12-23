@@ -137,11 +137,11 @@ public class CuotasService {
             .executeUpdate();
     }
 
-    /** Locales con cuota mensual configurada (ahora o programada). */
+    /** Locales activos con cuota mensual configurada (ahora o programada). */
     @SuppressWarnings("unchecked")
     public List<Integer> localesConCuota() {
         return ((List<Number>) em.createNativeQuery("SELECT DISTINCT local_id FROM parametros WHERE clave IN (:c, :a) "
-                + "AND CAST(valor AS NUMERIC) > 0")
+                + "AND CAST(valor AS NUMERIC) > 0 AND local_id IN (SELECT id FROM locales WHERE activo)")
             .setParameter("c", PARAMETRO)
             .setParameter("a", PARAMETRO_ANTERIOR)
             .getResultList()).stream().map(Number::intValue).toList();

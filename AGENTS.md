@@ -60,8 +60,9 @@ type(scope): resumen en imperativo
   estable en mayúsculas y en español (`FUERA_DE_PLAZO`). No se traducen con try/catch: los mappers de
   `shared/error` generan la respuesta. Si el código es nuevo, se añade a la tabla de `docs/API.md`.
 - **Seguridad: `@Secure(permissions = {…})`** con constantes de `auth/.../annotation/Permisos.java`. Basta con
-  tener uno de los permisos y el god pasa siempre. `@Secure` sin permisos exige solo estar autenticado, y
-  `@Secure(godOnly = true)` es solo para god.
+  tener uno de los permisos. `@Secure` sin permisos exige solo estar autenticado, y `@Secure(godOnly = true)` es
+  solo para god. **El god no accede a los datos de los socios**: solo pasa donde se le abre con `godOnly` o
+  `god = true`, y `PlataformaTest` lista todo lo que tiene abierto.
 - **Aislamiento por local:** un usuario no god opera siempre sobre el `local_id` de su token. Un recurso de
   otro local responde **404**, no 403.
 - Los listados que pueden crecer se paginan con `PeticionPagina` / `ConsultaPaginada` (`shared/paginacion`) y
@@ -84,7 +85,8 @@ type(scope): resumen en imperativo
 - **Una migración ya aplicada no se modifica nunca**: los cambios van en una nueva.
 - Un permiso nuevo se crea en una migración y se concede por nombre de rol (`WHERE r.nombre IN (...)`).
   Así llega al rol global y a sus copias en cada local.
-- Un parámetro configurable nuevo se añade a `ParametrosPorDefecto` y su tooltip a `parametros.properties`.
+- Un ajuste de toda la plataforma se añade al catálogo `Ajuste` (nunca un secreto).
+- Un parámetro configurable nuevo por local se añade a `ParametrosPorDefecto` y su tooltip a `parametros.properties`.
 
 ### Idioma
 

@@ -98,7 +98,7 @@ class RolesTest {
     void nadieSeQuitaLaGestionDeRolesASiMismo() {
         Integer adminPerfil = como(admin(1)).get("/api/perfiles").then()
             .extract().path("data.find { it.nombre == 'Administrador Local' }.id");
-        Integer yo = como(god()).body(Map.of("nombre", "Admin", "email", "adm" + System.nanoTime() + "@example.com",
+        Integer yo = como(admin(1)).body(Map.of("nombre", "Admin", "email", "adm" + System.nanoTime() + "@example.com",
             "perfilId", adminPerfil, "localId", local)).post("/api/users").then().statusCode(201).extract().path("data.id");
         Integer administrador = como(admin(yo)).get("/api/roles").then()
             .extract().path("data.find { it.nombre == 'administrador' }.id");

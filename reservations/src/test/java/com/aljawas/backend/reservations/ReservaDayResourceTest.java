@@ -19,10 +19,6 @@ public class ReservaDayResourceTest {
     @Inject
     JwtService jwtService;
 
-    private String tokenGod() {
-        return jwtService.generarJwt(1, "god@aljawas.local", null, true, Set.of(), "test-device");
-    }
-
     private String tokenUsuarioLocal(Integer localId) {
         return jwtService.generarJwt(2, "usuario@aljawas.local", localId, false,
                 Set.of("reservations.listar", "reservations.crear"), "test-device");
@@ -31,7 +27,7 @@ public class ReservaDayResourceTest {
     @Test
     public void testListarReservasVacia() {
         given()
-            .header("Authorization", "Bearer " + tokenGod())
+            .header("Authorization", "Bearer " + tokenUsuarioLocal(2))
             .when().get("/api/reservations/day")
             .then()
             .statusCode(200);
@@ -40,7 +36,7 @@ public class ReservaDayResourceTest {
     @Test
     public void testCrearReservaSinDatos() {
         given()
-            .header("Authorization", "Bearer " + tokenGod())
+            .header("Authorization", "Bearer " + tokenUsuarioLocal(2))
             .contentType("application/json")
             .body("{}")
             .when().post("/api/reservations/day")

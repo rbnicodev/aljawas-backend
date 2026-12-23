@@ -2,7 +2,10 @@ package com.aljawas.backend.adjuntos.service;
 
 import com.aljawas.backend.adjuntos.dto.AdjuntoResponse;
 import com.aljawas.backend.adjuntos.model.Adjunto;
+import com.aljawas.backend.shared.ajustes.Ajuste;
+import com.aljawas.backend.shared.ajustes.Ajustes;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
@@ -38,8 +41,8 @@ public class AdjuntosService {
     @ConfigProperty(name = "aljawas.adjuntos.directorio")
     String directorio;
 
-    @ConfigProperty(name = "aljawas.adjuntos.max-bytes", defaultValue = "10485760")
-    long maxBytes;
+    @Inject
+    Ajustes ajustes;
 
     @Transactional
     public AdjuntoResponse guardar(Integer localId, Integer usuarioId, Adjunto.Ambito ambito, Path temporal,
@@ -55,6 +58,7 @@ public class AdjuntosService {
         if (tamano == 0) {
             throw new AdjuntoException(Response.Status.BAD_REQUEST, "ARCHIVO_VACIO", "El archivo está vacío");
         }
+        int maxBytes = ajustes.entero(Ajuste.ADJUNTOS_MAX_BYTES);
         if (tamano > maxBytes) {
             throw new AdjuntoException(Response.Status.REQUEST_ENTITY_TOO_LARGE, "ARCHIVO_GRANDE",
                 "El archivo supera los " + (maxBytes / (1024 * 1024)) + " MB");

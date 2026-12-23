@@ -2,12 +2,15 @@ package com.aljawas.backend.auth.service;
 
 import com.aljawas.backend.auth.dto.LoginResponse;
 import com.aljawas.backend.auth.model.RefreshToken;
+import com.aljawas.backend.shared.ajustes.Ajuste;
+import com.aljawas.backend.shared.ajustes.Ajustes;
+import com.aljawas.backend.shared.error.ApiException;
 import com.aljawas.backend.shared.security.PasswordHasher;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
+import jakarta.ws.rs.core.Response;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -23,11 +26,8 @@ import java.util.Set;
 @ApplicationScoped
 public class PasswordAuthService {
 
-    @ConfigProperty(name = "aljawas.auth.max-intentos-fallidos", defaultValue = "5")
-    int maxIntentosFallidos;
-
-    @ConfigProperty(name = "aljawas.auth.minutos-bloqueo", defaultValue = "15")
-    int minutosBloqueo;
+    @Inject
+    Ajustes ajustes;
 
     @Inject
     EntityManager em;
@@ -83,13 +83,13 @@ public class PasswordAuthService {
         if (!PasswordHasher.verificar(password, hash)) {
             // Al alcanzar el máximo se bloquea y el contador vuelve a 0 para la siguiente ventana
             int intentosNuevos = intentos + 1;
-            boolean bloquear = intentosNuevos >= maxIntentosFallidos;
+            boolean bloquear = intentosNuevos >= ajustes.entero(Ajuste.MAX_INTENTOS_FALLIDOS);
             em.createNativeQuery("""
                             UPDATE usuarios SET intentos_fallidos_login = :intentos, bloqueado_hasta = :hasta
                             WHERE id = :usuarioId
                             """)
                     .setParameter("intentos", bloquear ? 0 : intentosNuevos)
-                    .setParameter("hasta", bloquear ? ahora.plusMinutes(minutosBloqueo) : bloqueadoHasta)
+                    .setParameter("hasta", bloquear ? ahora.plusMinutes(ajustes.entero(Ajuste.MINUTOS_BLOQUEO)) : bloqueadoHasta)
                     .setParameter("usuarioId", usuarioId)
                     .executeUpdate();
             return Optional.empty();
@@ -142,9 +142,14 @@ public class PasswordAuthService {
     @Transactional
     public LoginResponse abrirSesion(UsuarioAutenticado usuario, String dispositivoId,
                                      String userAgent, String ipAddress) {
+        var datos = datosUsuarioService.datosDe(usuario.usuarioId());
+        // El usuario ya se ha comprobado al autenticarlo: lo que falta es que su local siga activo
+        if (!datos.activo()) {
+            throw new ApiException(Response.Status.FORBIDDEN, "LOCAL_DESACTIVADO",
+                "Tu local está desactivado. Contacta con el administrador de la aplicación");
+        }
         RefreshToken refreshToken = jwtService.generarRefreshToken(
                 usuario.usuarioId(), dispositivoId, userAgent, ipAddress);
-        var datos = datosUsuarioService.datosDe(usuario.usuarioId());
         Set<String> permisos = permisosUsuarioService.permisosDe(usuario.usuarioId());
         String jwt = jwtService.generarJwt(
                 usuario.usuarioId(),

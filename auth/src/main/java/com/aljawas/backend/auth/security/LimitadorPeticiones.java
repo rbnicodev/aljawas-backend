@@ -1,7 +1,9 @@
 package com.aljawas.backend.auth.security;
 
+import com.aljawas.backend.shared.ajustes.Ajuste;
+import com.aljawas.backend.shared.ajustes.Ajustes;
 import jakarta.enterprise.context.ApplicationScoped;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
+import jakarta.inject.Inject;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -20,14 +22,8 @@ public class LimitadorPeticiones {
     /** Por encima de este número de claves se purgan las ventanas caducadas. */
     static final int MAX_CLAVES_ANTES_DE_PURGAR = 10_000;
 
-    @ConfigProperty(name = "aljawas.auth.limite.ventana-minutos", defaultValue = "15")
-    long ventanaMinutos;
-
-    @ConfigProperty(name = "aljawas.auth.limite.por-ip", defaultValue = "50")
-    int maxPorIp;
-
-    @ConfigProperty(name = "aljawas.auth.limite.por-email", defaultValue = "10")
-    int maxPorEmail;
+    @Inject
+    Ajustes ajustes;
 
     Clock reloj = Clock.systemUTC();
 
@@ -41,10 +37,10 @@ public class LimitadorPeticiones {
      * Devuelve cero si se permite, o el tiempo que falta para poder reintentar si se ha superado el límite.
      */
     public Duration registrar(String operacion, String ip, String email) {
-        Duration esperaIp = registrar(operacion + ":ip:" + ip, maxPorIp);
+        Duration esperaIp = registrar(operacion + ":ip:" + ip, ajustes.entero(Ajuste.LIMITE_POR_IP));
         Duration esperaEmail = email == null || email.isBlank()
             ? Duration.ZERO
-            : registrar(operacion + ":email:" + email.trim().toLowerCase(), maxPorEmail);
+            : registrar(operacion + ":email:" + email.trim().toLowerCase(), ajustes.entero(Ajuste.LIMITE_POR_EMAIL));
         return esperaIp.compareTo(esperaEmail) >= 0 ? esperaIp : esperaEmail;
     }
 
@@ -53,9 +49,11 @@ public class LimitadorPeticiones {
         if (ventanas.size() > MAX_CLAVES_ANTES_DE_PURGAR) {
             ventanas.values().removeIf(v -> !v.fin().isAfter(ahora));
         }
+        // Se lee fuera de compute: dentro no debe haber accesos a la BBDD
+        Duration duracion = Duration.ofMinutes(ajustes.entero(Ajuste.LIMITE_VENTANA_MINUTOS));
         Ventana ventana = ventanas.compute(clave, (k, actual) ->
             actual == null || !actual.fin().isAfter(ahora)
-                ? new Ventana(ahora.plus(Duration.ofMinutes(ventanaMinutos)), 1)
+                ? new Ventana(ahora.plus(duracion), 1)
                 : new Ventana(actual.fin(), actual.peticiones() + 1));
         return ventana.peticiones() > maximo ? Duration.between(ahora, ventana.fin()) : Duration.ZERO;
     }

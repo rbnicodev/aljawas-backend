@@ -4,7 +4,7 @@
 
 API REST para la gestión de locales de ocio (peñas, sociedades gastronómicas): socios, reservas de días,
 reservas de mesa por turnos con sus menús, tablón de noticias y tesorería (cuotas, cargos, cobros, gastos y cuentas). Cada local es un
-inquilino aislado; un usuario *god* administra todos.
+inquilino aislado; un usuario *god* administra la plataforma sin ver los datos de los socios.
 
 **Stack:** Java 25 · Quarkus 3 · PostgreSQL 15 · Flyway · JWT RS256 · OAuth (Google, Facebook, Apple).
 
