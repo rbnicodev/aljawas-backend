@@ -19,6 +19,9 @@ import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -35,6 +38,7 @@ class PlataformaTest {
     /** Todo lo que el god puede llamar. Al abrirle algo nuevo, revisar que no enseñe datos de los socios. */
     private static final Set<String> ABIERTO_AL_GOD = Set.of(
         "DELETE /api/locales/{id}", "DELETE /api/parametros/{clave}", "DELETE /api/plataforma/ajustes/{clave}",
+        "DELETE /api/plataforma/aviso", "GET /api/plataforma/aviso/programacion", "PUT /api/plataforma/aviso",
         "DELETE /api/plataforma/parametros/{clave}", "GET /api/auth/me", "GET /api/locales", "GET /api/locales/{id}",
         "GET /api/locales/{id}/administrador", "GET /api/parametros", "GET /api/parametros/{clave}", "GET /api/perfiles",
         "GET /api/plataforma/ajustes", "GET /api/plataforma/auditoria", "GET /api/plataforma/parametros",
@@ -249,6 +253,62 @@ class PlataformaTest {
             .then().statusCode(200);
         given().get("/api/plataforma/aviso").then().body("data.texto", equalTo("Corte el domingo"));
         como(god()).delete("/api/plataforma/ajustes/aljawas.plataforma.aviso").then().statusCode(200);
+    }
+
+    @Test
+    void elMensajeSePuedeProgramarYCaduca() {
+        LocalDateTime ahora = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES);
+        String aviso = "/api/plataforma/aviso";
+        String ajuste = "/api/plataforma/ajustes/aljawas.plataforma.aviso";
+        try {
+            // Programado: el god lo ve, los demás todavía no
+            como(god()).body(Map.of("texto", " Mañana corte ", "desde", ahora.plusDays(1).toString(), "horas", 3)).put(aviso)
+                .then().statusCode(200).body("data.estado", equalTo("PROGRAMADO")).body("data.texto", equalTo("Mañana corte"))
+                .body("data.hasta", startsWith(ahora.plusDays(1).atZone(ZoneId.systemDefault()).plusHours(3)
+                    .toLocalDateTime().toString()));
+            given().get(aviso).then().body("data.texto", equalTo(""));
+
+            // Sin fecha se ve ya; sin horas no caduca
+            como(god()).body(Map.of("texto", "Versión nueva")).put(aviso).then().statusCode(200)
+                .body("data.estado", equalTo("VISIBLE")).body("data.hasta", nullValue()).body("data.horas", nullValue());
+            given().get(aviso).then().body("data.texto", equalTo("Versión nueva"));
+
+            // Corregir uno que ya se ve conserva su fecha; pasadas las horas deja de verse
+            como(god()).body(Map.of("texto", "Corregido", "desde", ahora.minusHours(2).toString(), "horas", 5)).put(aviso)
+                .then().statusCode(200).body("data.estado", equalTo("VISIBLE"));
+            QuarkusTransaction.requiringNew().run(() -> em.createNativeQuery(
+                "UPDATE ajustes_plataforma SET valor = '1' WHERE clave = 'aljawas.plataforma.aviso.horas'").executeUpdate());
+            como(god()).get(aviso + "/programacion").then().body("data.estado", equalTo("CADUCADO"))
+                .body("data.texto", equalTo("Corregido"));
+            given().get(aviso).then().body("data.texto", equalTo(""));
+
+            // El frontend anterior lo guarda como un ajuste: se ve ya, sin la caducidad del de antes
+            como(god()).body(Map.of("valor", "A la antigua")).put(ajuste).then().statusCode(200);
+            given().get(aviso).then().body("data.texto", equalTo("A la antigua"));
+
+            como(god()).get("/api/plataforma/ajustes").then().body("data.clave", not(hasItem(startsWith("aljawas.plataforma.aviso."))));
+            como(god()).delete(aviso).then().statusCode(204);
+            como(god()).get(aviso + "/programacion").then().body("data.estado", equalTo("SIN_MENSAJE"));
+            como(god()).get("/api/plataforma/auditoria").then().body("data[0].ruta", equalTo(aviso))
+                .body("data[0].antes", equalTo("A la antigua"));
+        } finally {
+            como(god()).delete(aviso);
+        }
+    }
+
+    @Test
+    void unMensajeMalPuestoSeRechazaSinTocarElAnterior() {
+        String aviso = "/api/plataforma/aviso";
+        String hace2h = LocalDateTime.now().minusHours(2).toString();
+        como(god()).body(Map.of("texto", "  ")).put(aviso).then().statusCode(400).body("error", equalTo("CAMPO_REQUERIDO"));
+        como(god()).body(Map.of("texto", "x".repeat(501))).put(aviso).then().statusCode(400).body("error", equalTo("VALOR_INVALIDO"));
+        como(god()).body(Map.of("texto", "Hola", "horas", 0)).put(aviso).then().statusCode(400).body("error", equalTo("VALOR_INVALIDO"));
+        como(god()).body(Map.of("texto", "Hola", "desde", hace2h, "horas", 1)).put(aviso)
+            .then().statusCode(400).body("error", equalTo("FECHA_INVALIDA"));
+        como(god()).get(aviso + "/programacion").then().body("data.estado", equalTo("SIN_MENSAJE"));
+        String socio = jwtService.generarJwt(idGod, "s@x.es", 1, false, Set.of("news.admin"), "t");
+        como(socio).body(Map.of("texto", "Hola")).put(aviso).then().statusCode(403);
+        given().get(aviso + "/programacion").then().statusCode(401);
     }
 
     @Test
