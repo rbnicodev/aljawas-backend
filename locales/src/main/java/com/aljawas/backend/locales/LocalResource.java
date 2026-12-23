@@ -130,14 +130,14 @@ public class LocalResource {
             .orElseThrow(() -> noEncontrado(id));
     }
 
-    /** GET /api/locales/{id}/administrador - Si el local tiene quien lo administre, sin decir quién. */
+    /** GET /api/locales/{id}/administrador - Si el local tiene quien lo administre, y su nombre y email. */
     @GET
     @Path("/{id}/administrador")
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(godOnly = true)
     public ApiResponse<EstadoAdministradorDto> estadoAdministrador(@PathParam("id") Integer id) {
         localService.obtenerPorId(id).orElseThrow(() -> noEncontrado(id));
-        return ApiResponse.success(new EstadoAdministradorDto(administradores.estado(id)), "Administración del local");
+        return ApiResponse.success(estadoDe(id), "Administración del local");
     }
 
     /**
@@ -154,13 +154,18 @@ public class LocalResource {
                                                                     @Valid @NotNull AdministradorDto dto) {
         localService.obtenerPorId(id).orElseThrow(() -> noEncontrado(id));
         Usuario administrador = administradores.nombrar(id, dto.nombre(), dto.email());
-        EstadoAdministrador estado = administradores.estado(id);
+        EstadoAdministradorDto actual = estadoDe(id);
+        EstadoAdministrador estado = actual.estado();
         if (estado == EstadoAdministrador.PENDIENTE && !enviarEnlace(administrador)) {
             throw new ApiException(Response.Status.SERVICE_UNAVAILABLE, "EMAIL_NO_ENVIADO",
                 "No se ha podido enviar el email. Inténtalo más tarde.");
         }
-        return ApiResponse.success(new EstadoAdministradorDto(estado), estado == EstadoAdministrador.PENDIENTE
+        return ApiResponse.success(actual, estado == EstadoAdministrador.PENDIENTE
             ? "Invitación enviada" : "Ya es administrador del local");
+    }
+
+    private EstadoAdministradorDto estadoDe(Integer id) {
+        return new EstadoAdministradorDto(administradores.estado(id), administradores.contactos(id));
     }
 
     private boolean enviarEnlace(Usuario administrador) {
