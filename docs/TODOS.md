@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-23 · 279 tests en verde (`mvn verify`) · última migración V51
+**Última revisión**: 2026-12-23 · 280 tests en verde (`mvn verify`) · última migración V51
 
 ---
 
@@ -89,6 +89,8 @@ El frontend actual (`reserva-app`) es un prototipo sin backend; se rehará sobre
   y prueba de correo. Lista de endpoints en [`API.md`](API.md).
 - [x] Locales: alta con su administrador, invitación (`PUT /api/locales/{id}/administrador`) y reactivación. Desactivar
   un local ahora impide entrar a sus usuarios y para sus tareas automáticas (antes no tenía efecto).
+- [x] El god ve el nombre y el email de quien administra cada local, para contactar (1.18.0). Nada más de ellos ni de otros
+  socios (`PlataformaTest`), y quien administra lo lee en su Cuenta.
 - [x] Cuenta god con email real: `ALJAWAS_GOD_EMAIL` (ver DESPLIEGUE.md §13).
 - [x] Frontend: pantallas del god y mensaje general (reserva-app 1.15.0).
 - [x] El mensaje para todos se puede programar y caduca a las horas que se diga (`PUT /api/plataforma/aviso`). Hay uno solo.

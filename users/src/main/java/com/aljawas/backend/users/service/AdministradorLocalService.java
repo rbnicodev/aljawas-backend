@@ -31,13 +31,15 @@ public class AdministradorLocalService {
     /** Usuarios de alta que administran un local y si ya tienen acceso (contraseña o cuenta vinculada). */
     private static final String ADMINISTRADORES = """
         SELECT DISTINCT u.id, u.local_id, u.email,
-               (u.contrasena_hash IS NOT NULL OR EXISTS (SELECT 1 FROM oauth_tokens o WHERE o.usuario_id = u.id)) AS con_acceso
+               (u.contrasena_hash IS NOT NULL OR EXISTS (SELECT 1 FROM oauth_tokens o WHERE o.usuario_id = u.id)) AS con_acceso,
+               u.nombre
         FROM usuarios u
         JOIN perfiles_roles pr ON pr.perfil_id = u.perfil_id
         JOIN roles r ON r.id = pr.rol_id AND r.activo
         JOIN roles_permisos rp ON rp.rol_id = r.id
         JOIN permisos p ON p.id = rp.permiso_id AND p.codigo = 'admin.perfiles'
         WHERE u.local_id = :local AND u.activo AND NOT COALESCE(u.bloqueado, false)
+        ORDER BY con_acceso DESC, u.nombre, u.id
         """;
 
     @Inject
@@ -49,6 +51,15 @@ public class AdministradorLocalService {
     @SuppressWarnings("unchecked")
     private List<Object[]> administradores(Integer localId) {
         return em.createNativeQuery(ADMINISTRADORES).setParameter("local", localId).getResultList();
+    }
+
+    /** Lo justo para que el god pueda contactar con quien administra un local. No se amplía con más datos del socio. */
+    public record Contacto(String nombre, String email, boolean conAcceso) {
+    }
+
+    public List<Contacto> contactos(Integer localId) {
+        return administradores(localId).stream()
+            .map(a -> new Contacto((String) a[4], (String) a[2], Boolean.TRUE.equals(a[3]))).toList();
     }
 
     public EstadoAdministrador estado(Integer localId) {

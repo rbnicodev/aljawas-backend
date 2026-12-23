@@ -67,7 +67,9 @@ El contrato solo crece: no se quita ni renombra nada que use el frontend publica
   (`RolesService.CATALOGO`). Un permiso nuevo que deba poder darse desde la app tiene que entrar en alguna capacidad.
   Nadie puede quitarse a sí mismo la gestión de perfiles y roles (`AUTO_BLOQUEO`).
 - **God (administrador de la plataforma)**: crea y gestiona locales, ajustes y parámetros comunes, y **no ve datos de
-  socios, pagos, reservas ni adjuntos** (decisión del usuario, 2026-12-23). Nombra al administrador de un local solo
+  socios, pagos, reservas ni adjuntos** (decisión del usuario, 2026-12-23). Única
+  excepción, también suya: el nombre y el email de quien administra cada local, en solo lectura, para contactar; quien
+  administra lo lee en su Cuenta. Nombra al administrador de un local solo
   mientras no haya ninguno con acceso, y no edita sus roles, para que no pueda colarse. Ver `docs/API.md`.
 - Email por Gmail (cuenta personal del usuario con alias aljawas.app@gmail.com).
 

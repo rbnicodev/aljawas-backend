@@ -82,6 +82,7 @@ exige. `GET /api/auth/me` devuelve los permisos actuales, para mostrar u ocultar
   para no revelar que existe.
 - El usuario god (`es_god` en `GET /api/auth/me`) administra la plataforma y **no accede a los datos de los socios**:
   usuarios, reservas, mesas, tesorería, existencias, tablón y adjuntos le responden 403 `SIN_PERMISOS`.
+  Única excepción: el nombre y el email de quien administra cada local, para poder contactar (solo lectura).
 
 ## Administración de la plataforma (god)
 
@@ -103,6 +104,7 @@ exige. `GET /api/auth/me` devuelve los permisos actuales, para mostrar u ocultar
   más tarde o si ya caducó). Se publica con `texto` y, opcionales, `desde` (sin ella, ya) y `horas` (sin ellas, no caduca).
   Hay un solo mensaje: publicar otro sustituye al anterior, también si estaba programado.
 - El god nombra al administrador de un local solo mientras no haya ninguno con acceso; después, los nombra el local.
+  `GET /api/locales/{id}/administrador` da su `estado` y los `administradores` (`nombre`, `email`, `conAcceso`), nada más.
 
 ## Cambios del contrato sin romper el frontend
 
