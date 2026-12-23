@@ -161,7 +161,7 @@ public class ParametrosService {
         }
     }
 
-    private void validarValor(TipoParametro tipo, String valor) {
+    void validarValor(TipoParametro tipo, String valor) {
         try {
             switch (tipo) {
                 case INTEGER -> Integer.parseInt(valor);

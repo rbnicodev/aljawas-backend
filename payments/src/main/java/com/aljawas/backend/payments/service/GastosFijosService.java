@@ -152,11 +152,12 @@ public class GastosFijosService {
         apuntarTodos(LocalDate.now());
     }
 
-    /** Apunta en todos los locales lo que toque hoy; un local que falle no frena a los demás. */
+    /** Apunta en todos los locales activos lo que toque hoy; un local que falle no frena a los demás. */
     @SuppressWarnings("unchecked")
     public void apuntarTodos(LocalDate hoy) {
         List<Number> locales = QuarkusTransaction.requiringNew().call(() ->
-            em.createNativeQuery("SELECT DISTINCT local_id FROM gastos_fijos WHERE activo").getResultList());
+            em.createNativeQuery("SELECT DISTINCT local_id FROM gastos_fijos WHERE activo "
+                + "AND local_id IN (SELECT id FROM locales WHERE activo)").getResultList());
         for (Number local : locales) {
             try {
                 int n = QuarkusTransaction.requiringNew().call(() -> apuntarPendientes(local.intValue(), hoy));

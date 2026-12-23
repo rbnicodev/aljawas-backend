@@ -1,11 +1,14 @@
 package com.aljawas.backend.locales.service;
 
+import com.aljawas.backend.locales.dto.AdministradorDto;
 import com.aljawas.backend.locales.dto.CreateLocalDto;
 import com.aljawas.backend.locales.dto.DatosLocalDto;
 import com.aljawas.backend.locales.dto.LocalResponseDto;
 import com.aljawas.backend.locales.model.Local;
 import com.aljawas.backend.parametros.service.ParametrosInicializador;
 import com.aljawas.backend.payments.service.TesoreriaService;
+import com.aljawas.backend.users.model.Usuario;
+import com.aljawas.backend.users.service.AdministradorLocalService;
 import com.aljawas.backend.users.service.PerfilesInicializador;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -13,8 +16,11 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
 
+import java.time.ZoneId;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 import com.aljawas.backend.locales.dto.DatosAsociacionDto;
 import com.aljawas.backend.shared.error.ApiException;
 import jakarta.ws.rs.core.Response;
@@ -33,6 +39,9 @@ public class LocalService {
 
     @Inject
     TesoreriaService tesoreria;
+
+    @Inject
+    AdministradorLocalService administradores;
 
     public List<Local> obtenerTodos() {
         return em.createQuery("SELECT l FROM Local l ORDER BY l.id", Local.class).getResultList();
@@ -64,6 +73,19 @@ public class LocalService {
         perfilesInicializador.inicializarLocal(local.getId());
         tesoreria.crearCajaInicial(local.getId());
         return local;
+    }
+
+    /** El local nuevo y su administrador (null si no se indicó). El enlace de acceso se envía después, ya confirmado. */
+    public record LocalNuevo(Local local, Usuario administrador) {
+    }
+
+    @Transactional
+    public LocalNuevo crearConAdministrador(CreateLocalDto dto) {
+        Local local = crear(dto);
+        em.flush();
+        AdministradorDto admin = dto.getAdministrador();
+        return new LocalNuevo(local, admin == null ? null
+            : administradores.nombrar(local.getId(), admin.nombre(), admin.email()));
     }
 
     @Transactional
@@ -114,7 +136,8 @@ public class LocalService {
     }
 
     /**
-     * Desactivación lógica: los parámetros y reservas del local siguen referenciándolo.
+     * Desactivación lógica: no se borra nada, pero sus usuarios no pueden entrar (los que estén dentro, hasta que
+     * caduque su token) y no se le generan cuotas ni avisos.
      */
     @Transactional
     public boolean desactivar(Integer id) {
@@ -122,6 +145,14 @@ public class LocalService {
             local.setActivo(false);
             return true;
         }).orElse(false);
+    }
+
+    @Transactional
+    public Optional<Local> reactivar(Integer id) {
+        return obtenerPorId(id).map(local -> {
+            local.setActivo(true);
+            return local;
+        });
     }
 
     public LocalResponseDto convertirADto(Local local) {
@@ -161,8 +192,17 @@ public class LocalService {
         local.setEmail(dto.getEmail());
         local.setWebsite(dto.getWebsite());
         local.setImagenUrl(dto.getImagenUrl());
-        local.setZonaHoraria(dto.getZonaHoraria());
-        local.setIdiomaPorDefecto(dto.getIdiomaPorDefecto());
-        local.setMoneda(dto.getMoneda());
+        // Sin indicar, se conserva lo que tuviera; en un local nuevo, los de España
+        local.setZonaHoraria(primero(texto(dto.getZonaHoraria()), local.getZonaHoraria(), "Europe/Madrid"));
+        local.setIdiomaPorDefecto(primero(texto(dto.getIdiomaPorDefecto()), local.getIdiomaPorDefecto(), "es"));
+        local.setMoneda(primero(texto(dto.getMoneda()), local.getMoneda(), "EUR"));
+        if (!ZoneId.getAvailableZoneIds().contains(local.getZonaHoraria())) {
+            throw new ApiException(Response.Status.BAD_REQUEST, "ZONA_HORARIA_INVALIDA",
+                "Zona horaria no válida: " + local.getZonaHoraria());
+        }
+    }
+
+    private static String primero(String... valores) {
+        return Stream.of(valores).filter(Objects::nonNull).findFirst().orElseThrow();
     }
 }

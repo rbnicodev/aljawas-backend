@@ -239,3 +239,14 @@ Para apagarla: quitar `COMPOSE_PROFILES=demo` del `.env` y `docker compose up -d
 `VITE_DEMO=true` y `VITE_API_URL=<API_URL>/demo` y publica en el proyecto de Firebase `aljawas-a3504`. Necesita el
 secret `FIREBASE_SERVICE_ACCOUNT_ALJAWAS_A3504` (cuenta de servicio de ese proyecto); sin él se salta con un aviso.
 
+## 13. Cuenta del administrador de la plataforma (god)
+
+El god crea locales y cambia la configuración común, pero no ve datos de socios. Para activarla:
+
+1. En el `.env` del servidor, añade `ALJAWAS_GOD_EMAIL=` con un email **distinto del de cualquier socio** (el tuyo de
+   administrador del local no vale). En Gmail sirve un alias, p. ej. `nombre+god@gmail.com`.
+2. Reinicia con `docker compose up -d`.
+3. En la app, «¿Has olvidado la contraseña?» con ese email, y pon la contraseña desde el enlace.
+
+Si el email es el de un socio o no es válido, el backend arranca igual y lo dice en el log (`CuentaGod`). Cambiar el
+email más adelante quita el acceso a quien usara la cuenta hasta entonces.

@@ -50,6 +50,7 @@ Tras cambiar versiones, `mvn -o install -DskipTests` para que los módulos se re
 El frontend genera sus tipos del OpenAPI. Al compilar (`mvn install -DskipTests`) el contrato queda en
 `app/target/openapi/openapi.json`, sin arrancar nada. Un endpoint nuevo o cambiado implica regenerar
 `src/api/esquema.d.ts` en reserva-app (ver su CLAUDE.md) **y comprobar que su build pasa**.
+El contrato solo crece: no se quita ni renombra nada que use el frontend publicado (reglas en `docs/API.md`).
 
 ## Decisiones de negocio ya tomadas
 
@@ -65,6 +66,9 @@ El frontend genera sus tipos del OpenAPI. Al compilar (`mvn install -DskipTests`
 - **Roles y perfiles**: un perfil combina roles; la junta edita los roles marcando capacidades
   (`RolesService.CATALOGO`). Un permiso nuevo que deba poder darse desde la app tiene que entrar en alguna capacidad.
   Nadie puede quitarse a sí mismo la gestión de perfiles y roles (`AUTO_BLOQUEO`).
+- **God (administrador de la plataforma)**: crea y gestiona locales, ajustes y parámetros comunes, y **no ve datos de
+  socios, pagos, reservas ni adjuntos** (decisión del usuario, 2026-12-23). Nombra al administrador de un local solo
+  mientras no haya ninguno con acceso, y no edita sus roles, para que no pueda colarse. Ver `docs/API.md`.
 - Email por Gmail (cuenta personal del usuario con alias aljawas.app@gmail.com).
 
 ## Commits

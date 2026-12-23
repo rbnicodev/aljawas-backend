@@ -35,7 +35,9 @@ permisos ──N:M── roles ──N:M── perfiles ──1:N── usuarios
 - **Perfil:** lo que se asigna a un usuario (uno por usuario). Cada local tiene los mismos cinco perfiles:
   Usuario Estándar, Tesorero, Redactor de Noticias, Cuartelero y Administrador Local. Se definen
   en `PerfilesInicializador.PERFILES` y se crean al dar de alta el local.
-- **God:** `usuarios.es_god`. Tiene todos los permisos y ve todos los locales. Solo se asigna desde la BBDD.
+- **God:** `usuarios.es_god`, sin local. Administra la plataforma (locales, ajustes, parámetros), pero no accede a los
+  datos de los socios: `JwtFilter` solo le deja pasar a los endpoints con `@Secure(godOnly = true)` o `god = true`.
+  Lo que cambia queda en la tabla `auditoria` (`AuditoriaGodFilter`). Su email se pone con `ALJAWAS_GOD_EMAIL`.
 
 `PermisosUsuarioService.permisosDe` resuelve los permisos efectivos de un usuario. Viajan en el claim
 `permissions` del JWT y se recalculan al hacer login y en cada `refresh`. Un cambio de perfil tarda, como
@@ -50,7 +52,7 @@ permisos de cada uno.
   `permissions`, `dispositivo_id`.
   - Las claves se leen de `ALJAWAS_JWT_PRIVATE_KEY_LOCATION` / `ALJAWAS_JWT_PUBLIC_KEY_LOCATION` (por defecto
     `~/.config/aljawas/jwt/`) y nunca están en el repositorio.
-- **Refresh token:** opaco, uno por dispositivo, válido 7 días. En la BBDD solo se guarda su SHA-256.
+- **Refresh token:** opaco, uno por dispositivo, válido 7 días (ajuste `aljawas.sesion.dias-inactividad`). En la BBDD solo se guarda su SHA-256.
   - **Rota en cada uso.** Si se reutiliza un token ya rotado más de 30 s después, se cierra la sesión de ese
     dispositivo (detección de robo).
 - **Login con contraseña:**
@@ -67,8 +69,17 @@ permisos de cada uno.
 
 - Cada usuario pertenece a un local. Las consultas de los servicios filtran por el `local_id` del token.
 - Un recurso de otro local responde 404, para no revelar que existe.
-- El god puede operar sobre cualquier local. En los endpoints que lo piden debe indicar `?localId=`; si no,
-  la respuesta es 400 `LOCAL_REQUERIDO`.
+- El god solo toca la configuración de un local (parámetros), indicando `?localId=`; si no, 400 `LOCAL_REQUERIDO`.
+- Un local desactivado conserva sus datos, pero nadie entra en él y no genera cuotas, gastos fijos ni avisos.
+
+## Configuración
+
+| Qué | Dónde | Quién lo cambia |
+|---|---|---|
+| Ajustes de toda la plataforma | Catálogo `Ajuste`; lo cambiado, en `ajustes_plataforma` (`Ajustes`) | El god, sin reiniciar |
+| Valores iniciales de los parámetros de local | `ParametrosPorDefecto`; lo cambiado, en `ajustes_plataforma` | El god |
+| Parámetros de un local | Tabla `parametros` | El administrador del local (y el god) |
+| Infraestructura y secretos (BBDD, SMTP, claves, OAuth) | Variables de entorno | Quien tiene acceso al servidor |
 
 ## Formato de la API
 

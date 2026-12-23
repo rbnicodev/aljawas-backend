@@ -209,14 +209,14 @@ class TesoreriaTest {
 
     @Test
     void lasReservasDeMesaCarganElMenuAlSocio() {
-        como(god()).body(Map.of("nombre", "Comida", "orden", 1, "diasDesdeInicio", 0, "horaInicio", "14:00:00"))
+        como(gestorMesas()).body(Map.of("nombre", "Comida", "orden", 1, "diasDesdeInicio", 0, "horaInicio", "14:00:00"))
             .post("/api/mesas/plantillas?localId=" + local).then().statusCode(201);
-        Integer programa = como(god()).body(Map.of("nombre", "Fiestas", "fechaInicio", LocalDate.now().plusDays(20).toString()))
+        Integer programa = como(gestorMesas()).body(Map.of("nombre", "Fiestas", "fechaInicio", LocalDate.now().plusDays(20).toString()))
             .post("/api/mesas/programas?localId=" + local).then().statusCode(201).extract().path("data.id");
-        Integer turno = como(god()).get("/api/mesas/programas/" + programa + "/turnos").then().extract().path("data[0].id");
-        como(god()).body(Map.of("precioMenuAdulto", 18, "precioMenuNino", 9))
+        Integer turno = como(gestorMesas()).get("/api/mesas/programas/" + programa + "/turnos").then().extract().path("data[0].id");
+        como(gestorMesas()).body(Map.of("precioMenuAdulto", 18, "precioMenuNino", 9))
             .put("/api/mesas/turnos/" + turno + "/menu/precios").then().statusCode(200);
-        Integer principal = como(god()).body(Map.of("tipo", "principal", "nombre", "Paella"))
+        Integer principal = como(gestorMesas()).body(Map.of("tipo", "principal", "nombre", "Paella"))
             .post("/api/mesas/turnos/" + turno + "/menu/platos").then().statusCode(201).extract().path("data.id");
 
         Integer reserva = como(socio(ana)).body(Map.of("ninos", 1, "comensales", List.of(Map.of("principalId", principal))))
@@ -260,6 +260,11 @@ class TesoreriaTest {
 
     private String god() {
         return jwtService.generarJwt(1, "god@aljawas.local", null, true, Set.of(), "t");
+    }
+
+    private String gestorMesas() {
+        return jwtService.generarJwt(luis, "gestor@example.com", local, false, Set.of("mesas.listar", "mesas.gestionar", "menus.listar",
+            "menus.crear", "menus.editar", "menus.eliminar"), "t");
     }
 
     private String socio(Integer usuario) {

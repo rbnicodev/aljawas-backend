@@ -38,8 +38,9 @@ class JwtPrincipalTest {
     }
 
     @Test
-    @DisplayName("god accede a cualquier local")
-    void godAccedeATodo() {
-        assertTrue(principal(null, true).puedeAccederA(2));
+    @DisplayName("god no accede a los datos de ningún local")
+    void godNoAccedeALosLocales() {
+        assertFalse(principal(null, true).puedeAccederA(2));
+        assertFalse(principal(null, true).tienePermiso("payments.listar"));
     }
 }

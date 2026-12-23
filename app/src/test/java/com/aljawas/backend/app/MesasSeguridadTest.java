@@ -17,7 +17,7 @@ import static org.hamcrest.Matchers.equalTo;
 
 /**
  * Permisos (@Secure) y aislamiento por local en los endpoints de mesas.
- * Los datos del local ajeno se crean por HTTP como god; el usuario de prueba es de otro local.
+ * Los datos del local ajeno se crean por HTTP con su gestor; el usuario de prueba es de otro local.
  */
 @QuarkusTest
 class MesasSeguridadTest {
@@ -35,16 +35,16 @@ class MesasSeguridadTest {
     void preparar() {
         localPropio = crearLocal();
         localAjeno = crearLocal();
-        como(god()).contentType(ContentType.JSON)
+        como(gestorAjeno()).contentType(ContentType.JSON)
             .body(Map.of("nombre", "Sábado comida", "orden", 1, "diasDesdeInicio", 0, "horaInicio", "14:00:00"))
             .post("/api/mesas/plantillas?localId=" + localAjeno).then().statusCode(201);
-        programaAjeno = como(god()).contentType(ContentType.JSON)
+        programaAjeno = como(gestorAjeno()).contentType(ContentType.JSON)
             .body(Map.of("nombre", "Fiestas", "fechaInicio", LocalDate.now().plusDays(30).toString()))
             .post("/api/mesas/programas?localId=" + localAjeno).then().statusCode(201)
             .extract().path("data.id");
-        turnoAjeno = como(god()).get("/api/mesas/programas/" + programaAjeno + "/turnos")
+        turnoAjeno = como(gestorAjeno()).get("/api/mesas/programas/" + programaAjeno + "/turnos")
             .then().statusCode(200).extract().path("data[0].id");
-        platoAjeno = como(god()).contentType(ContentType.JSON)
+        platoAjeno = como(gestorAjeno()).contentType(ContentType.JSON)
             .body(Map.of("tipo", "principal", "nombre", "Paella"))
             .post("/api/mesas/turnos/" + turnoAjeno + "/menu/platos").then().statusCode(201)
             .extract().path("data.id");
@@ -92,6 +92,11 @@ class MesasSeguridadTest {
 
     private String god() {
         return jwtService.generarJwt(1, "god@aljawas.local", null, true, Set.of(), "test-device");
+    }
+
+    private String gestorAjeno() {
+        return jwtService.generarJwt(900002, "gestor@aljawas.local", localAjeno, false, Set.of("mesas.listar", "mesas.gestionar", "menus.listar",
+            "menus.crear", "menus.editar", "menus.eliminar"), "test-device");
     }
 
     private String usuario(String... permisos) {

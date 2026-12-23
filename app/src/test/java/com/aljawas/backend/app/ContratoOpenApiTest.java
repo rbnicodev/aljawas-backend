@@ -43,6 +43,17 @@ class ContratoOpenApiTest {
     }
 
     @Test
+    void noDesapareceNadaDeLoQueUsaElFrontend() throws java.io.IOException {
+        Set<String> actuales = new HashSet<>();
+        operaciones().forEach((ruta, operacion) -> actuales.add(ruta + " " + operacion.get("operationId")));
+        try (var fichero = getClass().getResourceAsStream("/contrato-frontend.txt")) {
+            List<String> faltan = new String(fichero.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).lines()
+                .filter(l -> !l.isBlank() && !l.startsWith("#") && !actuales.contains(l)).toList();
+            assertTrue(faltan.isEmpty(), "El frontend publicado dejaría de funcionar sin: " + faltan);
+        }
+    }
+
+    @Test
     void respuestasDeExitoUsanElEnvoltorioTipado() {
         List<String> sinTipar = new ArrayList<>();
         operaciones().forEach((ruta, operacion) -> respuestas(operacion).forEach((codigo, respuesta) -> {

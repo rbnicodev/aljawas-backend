@@ -23,15 +23,15 @@ class UsersResourceTest {
     @Inject
     JwtService jwtService;
 
-    private String tokenGod() {
-        return jwtService.generarJwt(1, "god@aljawas.local", null, true, Set.of(), "test-device");
+    private String tokenGestor() {
+        return jwtService.generarJwt(1, "admin@aljawas.local", 1, false, Set.of("users.listar", "admin.usuarios"), "test-device");
     }
     
     @Test
     @DisplayName("GET /api/users debe listar todos los usuarios activos")
     void testListarUsuarios() {
         given()
-            .header("Authorization", "Bearer " + tokenGod())
+            .header("Authorization", "Bearer " + tokenGestor())
             .when()
             .get("/api/users")
             .then()
@@ -46,7 +46,7 @@ class UsersResourceTest {
     @DisplayName("GET /api/users debe retornar array de usuarios")
     void testListarUsuariosRetornaArray() {
         given()
-            .header("Authorization", "Bearer " + tokenGod())
+            .header("Authorization", "Bearer " + tokenGestor())
             .when()
             .get("/api/users")
             .then()
@@ -93,7 +93,7 @@ class UsersResourceTest {
     @DisplayName("Usuario debe tener campos requeridos en lista")
     void testUsuarioTieneCamposRequeridos() {
         given()
-            .header("Authorization", "Bearer " + tokenGod())
+            .header("Authorization", "Bearer " + tokenGestor())
             .when()
             .get("/api/users")
             .then()
