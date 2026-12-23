@@ -31,6 +31,7 @@ if [[ ! -f claves/private-key.pem ]]; then
   como_root sh -c 'chown 10001:10001 claves/private-key.pem claves/public-key.pem && chmod 400 claves/private-key.pem'
   echo "Claves JWT generadas en claves/."
 fi
+./claves-push.sh
 
 mkdir -p datos/adjuntos copias
 como_root chown -R 10001:10001 datos/adjuntos

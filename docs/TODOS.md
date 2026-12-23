@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-23 · 263 tests en verde (`mvn verify`) · última migración V49
+**Última revisión**: 2026-12-23 · 273 tests en verde (`mvn verify`) · última migración V50
 
 ---
 
@@ -65,6 +65,18 @@ El frontend actual (`reserva-app`) es un prototipo sin backend; se rehará sobre
 
 ### Locales (solo god)
 - `GET/POST /api/locales`, `GET/PUT/DELETE /api/locales/{id}`. Al crear un local se siembran sus parámetros desde `ParametrosPorDefecto`.
+
+### Notificaciones push (módulo `notificaciones`, 2026-12-23, V50)
+- [x] Web Push estándar, sin servicios de pago ni dependencias nuevas: `CifradoPush` (RFC 8291) y `ClavesPush` (VAPID).
+  Complementan a los emails, no los sustituyen, y un fallo al enviar nunca afecta a la operación que las provoca.
+- [x] Qué avisa (`TipoNotificacion`; cada dispositivo puede apagar los que quiera): reserva aprobada, rechazada o
+  cancelada por otra persona (al socio); publicación nueva del tablón (a todos menos el autor); reserva por aprobar (a
+  quien aprueba); gasto comunicado por un socio y pagos pendientes que tocan hoy, a la hora de los avisos (a tesorería).
+  A quién se avisa se decide al enviar, con los permisos de la base de datos.
+- [x] El servidor solo llama a los servicios de los navegadores conocidos (`aljawas.push.servicios`): la dirección la
+  envía el cliente.
+- [x] Las claves las crea el propio despliegue (`deploy/claves-push.sh`). Sin ellas (demo, desarrollo) la función no se ofrece.
+- [ ] Probar en móviles reales. En iPhone solo funcionan con la app en la pantalla de inicio (iOS 16.4 o posterior).
 
 ### Administración de la plataforma (2026-12-23, V49)
 - [x] El god ya no accede a los datos de los socios (usuarios, reservas, mesas, tesorería, existencias, tablón,
@@ -320,6 +332,6 @@ Módulo `mail` (`EmailService` sobre `quarkus-mailer`, SMTP configurable con `AL
 - 401 sin autenticar, 403 sin permiso, 404 si el recurso no existe **o es de otro local**.
 - **Permisos**: un permiso nuevo se crea en una migración y se concede por nombre de rol (`WHERE r.nombre IN (...)`), así llega al rol global y a sus copias en cada local.
 - Parámetros configurables por local en la tabla `parametros`; los nuevos se añaden a `ParametrosPorDefecto` y su tooltip a `parametros.properties`.
-- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V49).
+- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V50).
 - Tests: los módulos usan H2 en memoria; `app` usa la BBDD PostgreSQL `aljawas_test` (ver README).
 - Git Flow (ver `AGENTS.md`).

@@ -43,6 +43,7 @@ GET /api/news listarNoticias
 GET /api/news/borradores borradores
 GET /api/news/local/{localId} obtenerNoticiasLocal
 GET /api/news/{id} obtenerNoticia
+GET /api/notificaciones configuracionNotificaciones
 GET /api/parametros parametrosListar
 GET /api/parametros/{clave} obtener
 GET /api/perfiles perfilesListar
@@ -95,6 +96,8 @@ POST /api/mesas/turnos/{id}/menu/copiar copiarMenu
 POST /api/mesas/turnos/{id}/menu/platos crearPlato
 POST /api/mesas/turnos/{id}/reservas reservar
 POST /api/news crearNoticia
+POST /api/notificaciones/dispositivo/baja quitarDispositivo
+POST /api/notificaciones/prueba probarNotificacion
 POST /api/parametros parametrosCrear
 POST /api/perfiles perfilesCrear
 POST /api/reservations/day crearReserva
@@ -132,6 +135,7 @@ PUT /api/mesas/turnos/{id}/limite-edicion actualizarLimiteEdicion
 PUT /api/mesas/turnos/{id}/menu/precios actualizarPrecios
 PUT /api/news/{id} actualizarNoticia
 PUT /api/news/{id}/publish publicarNoticia
+PUT /api/notificaciones/dispositivo registrarDispositivo
 PUT /api/parametros/{clave} parametrosActualizar
 PUT /api/perfiles/{id} perfilesActualizar
 PUT /api/reservations/day/{id} reservasActualizarReserva

@@ -13,6 +13,9 @@ fijar() { sed -i "s|^ALJAWAS_VERSION=.*|ALJAWAS_VERSION=$1|" .env; }
 # Copia de la base de datos antes de migrar
 ./copia-seguridad.sh --solo-bd
 
+# Sin ellas no hay notificaciones push, pero la app funciona: un fallo aquí no frena el despliegue
+./claves-push.sh || echo "No se han podido crear las claves de notificaciones push." >&2
+
 # Primero se descarga: si la versión no existe, no se toca nada
 ALJAWAS_VERSION="$NUEVA" docker compose pull backend
 fijar "$NUEVA"
