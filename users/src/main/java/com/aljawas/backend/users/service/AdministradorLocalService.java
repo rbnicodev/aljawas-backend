@@ -11,6 +11,7 @@ import jakarta.ws.rs.core.Response;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Supplier;
 
 /**
  * Primer administrador de un local, que nombra el usuario god (él no gestiona socios). Un administrador es quien
@@ -104,6 +105,24 @@ public class AdministradorLocalService {
         }
         return usuarios.actualizarPorAdmin(existentes.getFirst().getId(), new ActualizarUsuarioDto(null, null, null,
             perfil, null, null, null, null, null, null, null, null, null, null, null));
+    }
+
+    /**
+     * Hace un cambio en un socio del local, salvo que con él se quede sin nadie que lo administre y ya haya entrado
+     * (por baja, bloqueo o cambio de perfil): entonces se deshace.
+     */
+    @Transactional
+    public <T> T conservandoAdministrador(Integer localId, Supplier<T> cambio) {
+        // Dos a la vez no pueden quitarse el uno al otro
+        em.createNativeQuery("SELECT id FROM locales WHERE id = :id FOR UPDATE").setParameter("id", localId).getResultList();
+        boolean habia = estado(localId) == EstadoAdministrador.ACTIVO;
+        T resultado = cambio.get();
+        em.flush();
+        if (habia && estado(localId) != EstadoAdministrador.ACTIVO) {
+            throw new UsuarioException(Response.Status.CONFLICT, "ULTIMO_ADMINISTRADOR",
+                "Es la única persona que administra el local: nombra antes a otra y espera a que entre");
+        }
+        return resultado;
     }
 
     private Integer perfilAdministrador(Integer localId) {
