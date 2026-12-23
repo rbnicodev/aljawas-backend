@@ -88,14 +88,14 @@ public class DispositivosPush {
 
     /** Los de quien puede hacer algo con ese tipo de aviso en el local, según sus permisos de ahora. */
     @Transactional
-    List<Destino> deLocal(Integer localId, TipoNotificacion tipo, Integer menosUsuario) {
-        return destinos(em.createNativeQuery(ACTIVOS + "WHERE u.local_id = :l AND u.id <> :menos AND " + QUIERE + """
+    List<Destino> deLocal(Integer localId, TipoNotificacion tipo, Set<Integer> menos) {
+        return destinos(em.createNativeQuery(ACTIVOS + "WHERE u.local_id = :l AND u.id NOT IN (:menos) AND " + QUIERE + """
                 AND EXISTS (SELECT 1 FROM perfiles_roles pr
                     JOIN roles r ON r.id = pr.rol_id AND r.activo
                     JOIN roles_permisos rp ON rp.rol_id = r.id
                     JOIN permisos p ON p.id = rp.permiso_id AND p.codigo = :permiso
                     WHERE pr.perfil_id = u.perfil_id)""")
-            .setParameter("l", localId).setParameter("menos", menosUsuario == null ? -1 : menosUsuario)
+            .setParameter("l", localId).setParameter("menos", menos.isEmpty() ? Set.of(-1) : menos)
             .setParameter("tipo", tipo.name()).setParameter("permiso", tipo.permiso));
     }
 

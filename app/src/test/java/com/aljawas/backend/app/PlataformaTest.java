@@ -343,7 +343,7 @@ class PlataformaTest {
         Integer local = crearLocal();
         invitar(local, email).then().statusCode(200);
         String cuerpo = como(god()).get("/api/plataforma/resumen").then().statusCode(200)
-            .body("data.migracion", equalTo("50")).body("data.tamanoBaseDatos", greaterThan(0))
+            .body("data.migracion", equalTo("51")).body("data.tamanoBaseDatos", greaterThan(0))
             .body("data.locales.find { it.localId == " + local + " }.socios", equalTo(1))
             .body("data.locales.find { it.localId == " + local + " }.administrador", equalTo("PENDIENTE"))
             .extract().asString();

@@ -66,7 +66,7 @@ public class NotificacionesResource {
         }
         JwtPrincipal yo = principal();
         Set<TipoNotificacion> silenciados = dispositivos.registrar(yo.getUserId(), dto);
-        return ApiResponse.success(Arrays.stream(TipoNotificacion.values()).filter(t -> yo.tienePermiso(t.permiso))
+        return ApiResponse.success(Arrays.stream(TipoNotificacion.values()).filter(t -> t.permiso == null || yo.tienePermiso(t.permiso))
             .map(t -> new PreferenciaPushDto(t, !silenciados.contains(t))).toList(), "Dispositivo registrado");
     }
 

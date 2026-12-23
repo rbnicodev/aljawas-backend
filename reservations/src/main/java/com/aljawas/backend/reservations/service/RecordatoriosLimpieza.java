@@ -4,6 +4,9 @@ import com.aljawas.backend.shared.ajustes.Ajuste;
 import com.aljawas.backend.shared.ajustes.Ajustes;
 import com.aljawas.backend.mail.EmailException;
 import com.aljawas.backend.mail.EmailService;
+import com.aljawas.backend.notificaciones.Notificacion;
+import com.aljawas.backend.notificaciones.TipoNotificacion;
+import com.aljawas.backend.notificaciones.service.NotificacionesService;
 import com.aljawas.backend.mail.ResultadoEnvio;
 import com.aljawas.backend.parametros.service.ParametrosService;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -50,6 +53,9 @@ public class RecordatoriosLimpieza {
 
     @Inject
     EmailService email;
+
+    @Inject
+    NotificacionesService notificaciones;
 
     @ConfigProperty(name = "aljawas.frontend.base-url", defaultValue = "http://localhost:4321")
     String frontendBaseUrl;
@@ -112,7 +118,13 @@ public class RecordatoriosLimpieza {
                 }
             }
             try {
-                enviar((String) f[4], (String) f[3], (String) f[5], dia, hoy, sinReponer(((Number) f[6]).intValue()));
+                int socio = ((Number) f[6]).intValue();
+                List<String> sinReponer = sinReponer(socio);
+                enviar((String) f[4], (String) f[3], (String) f[5], dia, hoy, sinReponer);
+                notificaciones.aUsuario(socio, TipoNotificacion.RESERVAS, new Notificacion("Recuerda dejar el local listo",
+                    "Limpio, recogido y con las existencias repuestas."
+                        + (sinReponer.isEmpty() ? "" : " Te falta reponer " + String.join(", ", sinReponer) + "."),
+                    sinReponer.isEmpty() ? "/reservas" : "/existencias", "limpieza-" + reserva));
                 QuarkusTransaction.requiringNew().run(() -> em.createNativeQuery(
                         "UPDATE reservas_day SET recordatorio_enviado_en = CURRENT_TIMESTAMP WHERE id = :id")
                     .setParameter("id", reserva).executeUpdate());

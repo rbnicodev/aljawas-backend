@@ -126,7 +126,7 @@ public class ReservaMesaService {
     }
 
     @Transactional
-    public void eliminar(JwtPrincipal principal, Integer reservaId) {
+    public ReservaEliminada eliminar(JwtPrincipal principal, Integer reservaId) {
         ReservaMesa reserva = bloquearReserva(reservaId);
         verificarLocal(principal, reserva.getLocalId());
         TurnoMesa turno = bloquearTurno(reserva.getTurnoId());
@@ -138,6 +138,10 @@ public class ReservaMesaService {
             .executeUpdate();
         em.remove(reserva);
         cargos.anular(reserva.getId());
+        return new ReservaEliminada(reserva.getUsuarioId(), turno);
+    }
+
+    public record ReservaEliminada(Integer usuarioId, TurnoMesa turno) {
     }
 
     public List<ReservaMesaResponse> misReservas(JwtPrincipal principal, Integer localId) {

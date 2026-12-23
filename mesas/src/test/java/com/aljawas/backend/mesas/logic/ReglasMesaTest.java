@@ -79,4 +79,14 @@ class ReglasMesaTest {
         assertEquals(ReglasMesa.ModoEdicion.CERRADA,
             ReglasMesa.modoEdicion(inicio.minusDays(30), inicio, 24, 1000));
     }
+
+    @Test
+    void elAvisoDePlazoSaleCincoHorasAntesONuncaDeNoche() {
+        LocalDateTime dia = LocalDateTime.of(2030, 1, 10, 0, 0);
+        assertEquals(dia.withHour(16), ReglasMesa.momentoDeAvisar(dia.withHour(21)));
+        assertEquals(dia.withHour(10), ReglasMesa.momentoDeAvisar(dia.withHour(15)));
+        // A las 9:00 sería temprano y a las 23:00 tarde
+        assertEquals(dia.minusDays(1).withHour(20), ReglasMesa.momentoDeAvisar(dia.withHour(14)));
+        assertEquals(dia.minusDays(1).withHour(20), ReglasMesa.momentoDeAvisar(dia.withHour(4)));
+    }
 }

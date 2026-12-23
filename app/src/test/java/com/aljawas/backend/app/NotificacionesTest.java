@@ -1,7 +1,10 @@
 package com.aljawas.backend.app;
 
 import com.aljawas.backend.auth.service.JwtService;
+import com.aljawas.backend.mesas.service.AvisosMesas;
+import com.aljawas.backend.payments.service.AvisosDeuda;
 import com.aljawas.backend.payments.service.NotificacionesPago;
+import com.aljawas.backend.reservations.service.RecordatoriosLimpieza;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
@@ -83,10 +86,10 @@ class NotificacionesTest {
     }
 
     private static final Set<String> SOCIO = Set.of("reservations.listar", "reservations.crear", "reservations.cancelar",
-        "news.listar");
+        "news.listar", "mesas.listar", "mesas.reservar");
     private static final Set<String> JUNTA = Set.of("reservations.listar", "reservations.crear", "reservations.cancelar",
         "reservations.editar", "reservations.aprobar", "news.listar", "news.crear", "news.editar", "payments.listar",
-        "payments.procesar");
+        "payments.procesar", "mesas.listar", "mesas.reservar", "mesas.gestionar", "menus.crear");
     private static final Base64.Encoder B64 = Base64.getUrlEncoder().withoutPadding();
 
     /** Un navegador suscrito: sus claves y lo que le va llegando. */
@@ -115,6 +118,15 @@ class NotificacionesTest {
 
     @Inject
     NotificacionesPago pagos;
+
+    @Inject
+    AvisosMesas mesas;
+
+    @Inject
+    AvisosDeuda deudas;
+
+    @Inject
+    RecordatoriosLimpieza limpieza;
 
     @ConfigProperty(name = "aljawas.push.servicios")
     List<String> servicios;
@@ -234,7 +246,7 @@ class NotificacionesTest {
 
     @Test
     void cadaDispositivoEligeQueRecibeYSoloSeOfreceLoQueLeToca() throws Exception {
-        registrar(socia, SOCIO, movilSocia).body("data.tipo", equalTo(List.of("RESERVAS", "TABLON")));
+        registrar(socia, SOCIO, movilSocia).body("data.tipo", equalTo(List.of("RESERVAS", "MESAS", "PAGOS", "TABLON")));
         registrar(junta, JUNTA, movilJunta)
             .body("data.tipo", hasItems("RESERVAS", "TABLON", "RESERVAS_POR_APROBAR", "PAGOS_POR_REVISAR"));
 
@@ -314,7 +326,158 @@ class NotificacionesTest {
         given().get("/api/notificaciones").then().statusCode(401);
     }
 
+    @Test
+    void elSocioSabeSiLeApruebanORechazanUnGasto() throws Exception {
+        Integer categoria = QuarkusTransaction.requiringNew().call(() -> id("INSERT INTO categorias_contables (local_id, nombre, "
+            + "tipo) VALUES (" + local + ", 'Varios', 'GASTO') RETURNING id"));
+        Integer hielo = gasto("Hielo");
+        movilJunta.espera();
+        como(junta, JUNTA).body(Map.of("categoriaId", categoria)).post("/api/tesoreria/movimientos/" + hielo + "/aprobar")
+            .then().statusCode(200);
+        JsonNode n = movilSocia.espera();
+        assertEquals("Gasto aprobado", n.get("titulo").asText());
+        assertTrue(n.get("texto").asText().startsWith("Hielo, 12,50"));
+        assertTrue(n.get("texto").asText().endsWith("a tu favor."));
+        assertEquals("/pagos/movimientos/" + hielo, n.get("ruta").asText());
+
+        Integer otro = gasto("Taxi");
+        movilJunta.espera();
+        como(junta, JUNTA).body(Map.of("motivo", "Falta el recibo")).post("/api/tesoreria/movimientos/" + otro + "/rechazar")
+            .then().statusCode(200);
+        n = movilSocia.espera();
+        assertEquals("Gasto rechazado", n.get("titulo").asText());
+        assertTrue(n.get("texto").asText().endsWith("Motivo: Falta el recibo"));
+        movilJunta.nada();
+    }
+
+    @Test
+    void laDeudaYLaLimpiezaLleganTambienAlMovil() throws Exception {
+        como(junta, JUNTA).body(Map.of("fecha", LocalDate.now().toString(), "concepto", "Derrama", "importe", 25,
+            "usuarioIds", List.of(socia))).post("/api/tesoreria/cargos").then().statusCode(201);
+        deudas.enviarAhora(local);
+        JsonNode n = movilSocia.espera();
+        assertTrue(n.get("titulo").asText().startsWith("Tienes 25,00"));
+        assertEquals("/pagos", n.get("ruta").asText());
+
+        QuarkusTransaction.requiringNew().run(() -> em.createNativeQuery("INSERT INTO reservas_day (local_id, usuario_id, "
+            + "fecha_reserva) VALUES (" + local + ", " + socia + ", CURRENT_DATE)").executeUpdate());
+        limpieza.enviarAhora(local, LocalDate.now());
+        n = movilSocia.espera();
+        assertEquals("Recuerda dejar el local listo", n.get("titulo").asText());
+        limpieza.enviarAhora(local, LocalDate.now());
+        movilSocia.nada();
+        movilJunta.nada();
+    }
+
+    @Test
+    void losCambiosDeUnTurnoLleganAQuienTieneMesa() throws Exception {
+        Integer[] t = programaConDosTurnos();
+        Integer reserva = reservarMesa(socia, SOCIO, t[1], t[3]);
+        LocalDate dia = LocalDate.now().plusDays(30);
+
+        // Cambiar solo el nombre no avisa; el día o la hora, sí. Y no a quien lo cambia
+        reservarMesa(junta, JUNTA, t[1], t[3]);
+        turno(t[1], "Paella", dia, "14:00:00");
+        movilSocia.nada();
+        turno(t[1], "Paella", dia, "15:00:00");
+        JsonNode n = movilSocia.espera();
+        assertTrue(n.get("texto").asText().startsWith("Paella pasa al ") && n.get("texto").asText().contains("a las 15:00"));
+        assertEquals("/mesas/turno/" + t[1], n.get("ruta").asText());
+        turno(t[2], "Cena", dia, "22:00:00"); // ahí no tiene mesa
+        movilSocia.nada();
+
+        como(junta, JUNTA).body(Map.of("nombre", "Fiestas", "fechaInicio", dia.plusDays(1).toString()))
+            .put("/api/mesas/programas/" + t[0]).then().statusCode(200);
+        assertEquals("Cambian las fechas", movilSocia.espera().get("titulo").asText());
+
+        como(junta, JUNTA).delete("/api/mesas/reservas/" + reserva).then().statusCode(200);
+        assertEquals("Mesa anulada", movilSocia.espera().get("titulo").asText());
+        Integer propia = reservarMesa(socia, SOCIO, t[1], t[3]);
+        como(socia, SOCIO).delete("/api/mesas/reservas/" + propia).then().statusCode(200);
+        movilSocia.nada();
+        movilJunta.nada();
+    }
+
+    @Test
+    void ultimasHorasParaApuntarseUnaSolaVezYSoloAQuienFalta() throws Exception {
+        Integer[] t = programaConDosTurnos(); // comida a las 14:00 y cena a las 21:00; se cierran 24 h antes
+        reservarMesa(junta, JUNTA, t[1], t[3]);
+        LocalDate cierre = LocalDate.now().plusDays(29);
+
+        mesas.avisarPlazos(cierre.minusDays(1).atTime(19, 25)); // a la comida le toca a las 20:00: a las 9:00 es temprano
+        movilSocia.nada();
+        mesas.avisarPlazos(cierre.minusDays(1).atTime(20, 25));
+        JsonNode n = movilSocia.espera();
+        assertEquals("Últimas horas para apuntarte", n.get("titulo").asText());
+        assertEquals("Comida: puedes reservar hasta mañana a las 14:00.", n.get("texto").asText());
+        movilJunta.nada(); // ya tiene mesa en la comida
+        mesas.avisarPlazos(cierre.minusDays(1).atTime(21, 25));
+        movilSocia.nada();
+
+        // La cena no tiene platos: no se puede reservar y no se anuncia hasta que los haya
+        mesas.avisarPlazos(cierre.atTime(16, 25));
+        movilSocia.nada();
+        plato(t[2]);
+        mesas.avisarPlazos(cierre.atTime(17, 25));
+        assertEquals("Cena: puedes reservar hasta hoy a las 21:00.", movilSocia.espera().get("texto").asText());
+        assertEquals("Cena: puedes reservar hasta hoy a las 21:00.", movilJunta.espera().get("texto").asText());
+    }
+
+    @Test
+    void variosTurnosSeAnuncianJuntosYNuncaDeNoche() throws Exception {
+        Integer[] t = programaConDosTurnos();
+        plato(t[2]);
+        turno(t[2], "Cena", LocalDate.now().plusDays(30), "16:00:00"); // cierran con dos horas de diferencia
+        reservarMesa(junta, JUNTA, t[1], t[3]);
+        LocalDate vispera = LocalDate.now().plusDays(28);
+        mesas.avisarPlazos(vispera.atTime(22, 25));
+        mesas.avisarPlazos(vispera.plusDays(1).atTime(3, 25));
+        movilSocia.nada();
+        mesas.avisarPlazos(vispera.plusDays(1).atTime(10, 25));
+        assertEquals("Comida (hasta hoy a las 14:00), Cena (hasta hoy a las 16:00).", movilSocia.espera().get("texto").asText());
+        assertEquals("Cena: puedes reservar hasta hoy a las 16:00.", movilJunta.espera().get("texto").asText());
+        movilSocia.nada();
+    }
+
     // ========== AYUDAS ==========
+
+    private Integer gasto(String concepto) {
+        return como(socia, SOCIO).body(Map.of("fecha", LocalDate.now().toString(), "concepto", concepto, "importe", 12.5))
+            .post("/api/tesoreria/mi-cuenta/gastos").then().statusCode(201).extract().path("data.id");
+    }
+
+    /** Dentro de 30 días: programa, comida (14:00, con un plato), cena (21:00, sin platos) y el plato de la comida. */
+    private Integer[] programaConDosTurnos() {
+        QuarkusTransaction.requiringNew().run(() -> Map.of("mesas.horas_limite_edicion", 24, "mesas.horas_limite_borrado", 24,
+            "mesas.aforo_adultos_por_turno", 40, "mesas.aforo_ninos_por_turno", 20).forEach((clave, valor) ->
+            em.createNativeQuery("INSERT INTO parametros (local_id, clave, valor, tipo) VALUES (:l, :c, :v, 'INTEGER')")
+                .setParameter("l", local).setParameter("c", clave).setParameter("v", String.valueOf(valor)).executeUpdate()));
+        int orden = 1;
+        for (Map.Entry<String, String> p : Map.of("Comida", "14:00:00", "Cena", "21:00:00").entrySet()) {
+            como(junta, JUNTA).body(Map.of("nombre", p.getKey(), "orden", orden++, "diasDesdeInicio", 0, "horaInicio", p.getValue()))
+                .post("/api/mesas/plantillas").then().statusCode(201);
+        }
+        Integer programa = como(junta, JUNTA).body(Map.of("nombre", "Fiestas", "fechaInicio", LocalDate.now().plusDays(30).toString()))
+            .post("/api/mesas/programas").then().statusCode(201).extract().path("data.id");
+        List<Integer> turnos = como(junta, JUNTA).get("/api/mesas/programas/" + programa + "/turnos").then().statusCode(200)
+            .extract().path("data.id");
+        return new Integer[] {programa, turnos.get(0), turnos.get(1), plato(turnos.get(0))};
+    }
+
+    private Integer plato(Integer turno) {
+        return como(junta, JUNTA).body(Map.of("tipo", "principal", "nombre", "Paella")).post("/api/mesas/turnos/" + turno + "/menu/platos")
+            .then().statusCode(201).extract().path("data.id");
+    }
+
+    private void turno(Integer id, String nombre, LocalDate dia, String hora) {
+        como(junta, JUNTA).body(Map.of("nombre", nombre, "fecha", dia.toString(), "horaInicio", hora)).put("/api/mesas/turnos/" + id)
+            .then().statusCode(200);
+    }
+
+    private Integer reservarMesa(Integer usuario, Set<String> permisos, Integer turno, Integer plato) {
+        return como(usuario, permisos).body(Map.of("comensales", List.of(Map.of("principalId", plato))))
+            .post("/api/mesas/turnos/" + turno + "/reservas").then().statusCode(201).extract().path("data.id");
+    }
 
     private void probar(int estado) {
         como(socia, SOCIO).body(Map.of("endpoint", movilSocia.endpoint())).post("/api/notificaciones/prueba")

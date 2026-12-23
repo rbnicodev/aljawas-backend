@@ -306,7 +306,9 @@ public class TesoreriaResource {
     @Secure(permissions = {PAYMENTS_PROCESAR})
     public ApiResponse<MovimientoResponse> aprobarGasto(@PathParam("id") Integer id, @Valid AprobarGastoRequest req,
                                                         @QueryParam("localId") Integer localId) {
-        return ApiResponse.success(tesoreria.aprobar(local(localId), id, principal().getUserId(), req), "Gasto aprobado");
+        MovimientoResponse gasto = tesoreria.aprobar(local(localId), id, principal().getUserId(), req);
+        notificaciones.gastoRevisado(gasto, principal().getUserId(), req.cuentaId() != null);
+        return ApiResponse.success(gasto, "Gasto aprobado");
     }
 
     @POST
@@ -314,8 +316,9 @@ public class TesoreriaResource {
     @Secure(permissions = {PAYMENTS_PROCESAR})
     public ApiResponse<MovimientoResponse> rechazarGasto(@PathParam("id") Integer id, @Valid MotivoRequest req,
                                                          @QueryParam("localId") Integer localId) {
-        return ApiResponse.success(tesoreria.rechazar(local(localId), id, principal().getUserId(), req.motivo()),
-            "Gasto rechazado");
+        MovimientoResponse gasto = tesoreria.rechazar(local(localId), id, principal().getUserId(), req.motivo());
+        notificaciones.gastoRevisado(gasto, principal().getUserId(), false);
+        return ApiResponse.success(gasto, "Gasto rechazado");
     }
 
     // ========== SOCIOS Y CUOTAS ==========

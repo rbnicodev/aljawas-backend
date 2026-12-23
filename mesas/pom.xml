@@ -15,6 +15,14 @@
     <dependencies>
         <dependency>
             <groupId>com.aljawas.backend</groupId>
+            <artifactId>notificaciones</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-scheduler</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.aljawas.backend</groupId>
             <artifactId>shared</artifactId>
         </dependency>
         <dependency>
