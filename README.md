@@ -88,6 +88,7 @@ app/            Aplicación Quarkus: configuración, migraciones Flyway, filtro 
 shared/         ApiResponse, ApiException y mappers de error, paginación, utilidades de tokens
 auth/           JWT, refresh tokens, login con contraseña y OAuth, @Secure y JwtFilter
 mail/           Envío de emails (SMTP)
+notificaciones/ Notificaciones push
 users/          Usuarios y perfiles
 locales/        Alta y gestión de locales (solo god)
 parametros/     Parámetros configurables por local

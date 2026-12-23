@@ -182,6 +182,9 @@ public class ReservaDayResource {
     public void cancelarReserva(@PathParam("id") Integer id, @QueryParam("motivo") String motivo) {
         ReservaDay reserva = reservaModificable(id);
         reservaDayService.cancelarReserva(reserva.getId(), motivo != null && !motivo.isBlank() ? motivo : "Sin especificar");
+        if (!reserva.getUsuarioId().equals(principal().getUserId())) {
+            avisos.cancelada(reserva);
+        }
     }
 
     /** GET /api/reservations/day/pendientes - Reservas por aprobar del local, de hoy en adelante. */

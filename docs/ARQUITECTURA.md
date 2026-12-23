@@ -9,6 +9,7 @@ Proyecto Maven multimódulo. `app` es la única aplicación Quarkus desplegable 
 | `shared` | `ApiResponse<T>`, `ApiException` y mappers de error (`shared/error`), paginación (`shared/paginacion`), `TokensOpacos` |
 | `auth` | JWT RS256 (`JwtService`), refresh tokens por dispositivo, login con contraseña (PBKDF2) y OAuth, `@Secure` + `JwtFilter`, limitador de peticiones, enlaces de contraseña |
 | `mail` | `EmailService` sobre `quarkus-mailer` |
+| `notificaciones` | Notificaciones push (Web Push) y los dispositivos que las reciben |
 | `users` | Usuarios, perfiles y `PerfilesInicializador` |
 | `locales` | Alta y gestión de locales (solo god). Al crear un local se siembran sus parámetros y perfiles |
 | `parametros` | Parámetros configurables por local (`ParametrosService` para leerlos desde otros módulos) |
@@ -19,7 +20,7 @@ Proyecto Maven multimódulo. `app` es la única aplicación Quarkus desplegable 
 | `payments` | Tesorería: cuentas de dinero, categorías, libro de movimientos, cuenta de cada socio y cuotas mensuales |
 | `app` | Configuración, migraciones Flyway, `ContratoApiFilter` (OpenAPI), `ValidacionMapper` y tests de integración |
 
-Los módulos no dependen entre sí salvo de `shared` y `auth` (y `users`/`mail` donde hace falta). La
+Los módulos no dependen entre sí salvo de `shared` y `auth` (y `users`/`mail`/`notificaciones` donde hace falta). La
 integración entre módulos se hace por servicios CDI o por SQL sobre tablas compartidas.
 
 ## Usuarios, permisos y perfiles

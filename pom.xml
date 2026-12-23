@@ -6,7 +6,7 @@
 
     <groupId>com.aljawas.backend</groupId>
     <artifactId>aljawas-backend-parent</artifactId>
-    <version>1.15.0</version>
+    <version>1.16.0</version>
     <packaging>pom</packaging>
 
     <name>aljawas-backend</name>
@@ -38,11 +38,17 @@
         <module>parametros</module>
         <module>locales</module>
         <module>mail</module>
+        <module>notificaciones</module>
         <module>app</module>
     </modules>
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>com.aljawas.backend</groupId>
+                <artifactId>notificaciones</artifactId>
+                <version>${project.version}</version>
+            </dependency>
             <dependency>
                 <groupId>io.quarkus.platform</groupId>
                 <artifactId>quarkus-bom</artifactId>

@@ -37,6 +37,7 @@ import com.aljawas.backend.payments.service.InformeContable;
 import com.aljawas.backend.payments.service.InformeContableService;
 import com.aljawas.backend.payments.service.FiltroMovimientos;
 import com.aljawas.backend.payments.service.GastosFijosService;
+import com.aljawas.backend.payments.service.NotificacionesPago;
 import com.aljawas.backend.payments.service.TesoreriaException;
 import com.aljawas.backend.payments.service.TesoreriaService;
 import com.aljawas.backend.payments.model.Movimiento;
@@ -86,6 +87,9 @@ public class TesoreriaResource {
     GastosFijosService gastosFijos;
 
     @Inject
+    NotificacionesPago notificaciones;
+
+    @Inject
     InformeContableService informes;
 
     @Context
@@ -120,8 +124,9 @@ public class TesoreriaResource {
     @Secure
     public ApiResponse<MovimientoResponse> comunicarGasto(@Valid GastoSocioRequest req) {
         JwtPrincipal p = principal();
-        return ApiResponse.success(tesoreria.registrarGastoSocio(localPropio(p), p.getUserId(), req),
-            "Gasto enviado al tesorero");
+        MovimientoResponse gasto = tesoreria.registrarGastoSocio(localPropio(p), p.getUserId(), req);
+        notificaciones.gastoPorRevisar(localPropio(p), p.getUserId(), gasto);
+        return ApiResponse.success(gasto, "Gasto enviado al tesorero");
     }
 
     @DELETE

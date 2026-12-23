@@ -31,6 +31,7 @@ services:
       QUARKUS_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       ALJAWAS_JWT_PRIVATE_KEY_LOCATION: file:/claves/private-key.pem
       ALJAWAS_JWT_PUBLIC_KEY_LOCATION: file:/claves/public-key.pem
+      ALJAWAS_PUSH_CLAVES_DIR: /claves
       ALJAWAS_ADJUNTOS_DIR: /datos/adjuntos
       ALJAWAS_DETRAS_DE_PROXY: "true"
       QUARKUS_SWAGGER_UI_ALWAYS_INCLUDE: "false"
