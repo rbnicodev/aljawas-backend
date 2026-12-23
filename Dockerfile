@@ -17,6 +17,9 @@ RUN groupadd --system --gid 10001 aljawas && useradd --system --uid 10001 --gid 
 WORKDIR /app
 COPY --from=build --chown=aljawas:aljawas /src/app/target/quarkus-app/ ./
 USER aljawas
+# Hora de España para todo: "hoy", plazos, cuotas, avisos y las fechas que guarda la BBDD (la conexión usa la zona de la JVM).
+# Sin esto el contenedor va en UTC, una o dos horas por detrás.
+ENV TZ=Europe/Madrid
 ENV JAVA_OPTS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError" \
     ALJAWAS_ADJUNTOS_DIR=/datos/adjuntos \
     ALJAWAS_DETRAS_DE_PROXY=true \
