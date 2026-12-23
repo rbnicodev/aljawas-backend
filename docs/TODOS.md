@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-23 · 273 tests en verde (`mvn verify`) · última migración V50
+**Última revisión**: 2026-12-23 · 279 tests en verde (`mvn verify`) · última migración V51
 
 ---
 
@@ -73,6 +73,10 @@ El frontend actual (`reserva-app`) es un prototipo sin backend; se rehará sobre
   cancelada por otra persona (al socio); publicación nueva del tablón (a todos menos el autor); reserva por aprobar (a
   quien aprueba); gasto comunicado por un socio y pagos pendientes que tocan hoy, a la hora de los avisos (a tesorería).
   A quién se avisa se decide al enviar, con los permisos de la base de datos.
+- [x] Ampliadas en la 1.17.0: gasto aprobado o rechazado, y deuda mensual (al socio, `PAGOS`); recordatorio de limpieza
+  (`RESERVAS`, junto al email); mesas (`MESAS`): cambio de día u hora, mesa quitada por otra persona y últimas horas para
+  apuntarse. Este último va una vez por turno (V51), unas 5 horas antes del cierre y nunca de noche
+  (`ReglasMesa.momentoDeAvisar`), solo a quien no tiene mesa y si queda sitio y hay platos.
 - [x] El servidor solo llama a los servicios de los navegadores conocidos (`aljawas.push.servicios`): la dirección la
   envía el cliente.
 - [x] Las claves las crea el propio despliegue (`deploy/claves-push.sh`). Sin ellas (demo, desarrollo) la función no se ofrece.
@@ -332,6 +336,6 @@ Módulo `mail` (`EmailService` sobre `quarkus-mailer`, SMTP configurable con `AL
 - 401 sin autenticar, 403 sin permiso, 404 si el recurso no existe **o es de otro local**.
 - **Permisos**: un permiso nuevo se crea en una migración y se concede por nombre de rol (`WHERE r.nombre IN (...)`), así llega al rol global y a sus copias en cada local.
 - Parámetros configurables por local en la tabla `parametros`; los nuevos se añaden a `ParametrosPorDefecto` y su tooltip a `parametros.properties`.
-- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V50).
+- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V51).
 - Tests: los módulos usan H2 en memoria; `app` usa la BBDD PostgreSQL `aljawas_test` (ver README).
 - Git Flow (ver `AGENTS.md`).

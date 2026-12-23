@@ -114,7 +114,10 @@ public class ProgramaMesaService {
             if (turnos.stream().anyMatch(t -> !t.inicio().plusDays(dias).isAfter(ahora))) {
                 throw new MesasException(Response.Status.BAD_REQUEST, "FECHA_INVALIDA", "Algún turno quedaría en el pasado");
             }
-            turnos.forEach(t -> t.setFecha(t.getFecha().plusDays(dias)));
+            turnos.forEach(t -> {
+                t.setFecha(t.getFecha().plusDays(dias));
+                t.setAvisoPlazoEn(null);
+            });
             programa.setFechaInicio(fechaInicio);
         }
         programa.setNombre(nombre.trim());
@@ -163,6 +166,7 @@ public class ProgramaMesaService {
             if (!turno.inicio().isAfter(LocalDateTime.now())) {
                 throw new MesasException(Response.Status.CONFLICT, "TURNO_INICIADO", "El turno ya ha empezado");
             }
+            turno.setAvisoPlazoEn(null);
         } else if (nombre == null || nombre.isBlank()) {
             throw new MesasException(Response.Status.BAD_REQUEST, "DATOS_INVALIDOS", "Indica el nombre del turno");
         }

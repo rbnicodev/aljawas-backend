@@ -34,6 +34,27 @@ public final class ReglasMesa {
         return ahora.isBefore(inicioTurno.minusHours(horasLimite));
     }
 
+    private static final int HORAS_ANTES_AVISO = 5;
+    private static final int PRIMERA_HORA_AVISO = 10;
+    private static final int ULTIMA_HORA_AVISO = 21;
+
+    /** Los avisos a los socios salen entre las 10:00 y las 21:59. */
+    public static boolean horaDeAvisar(LocalDateTime ahora) {
+        return ahora.getHour() >= PRIMERA_HORA_AVISO && ahora.getHour() <= ULTIMA_HORA_AVISO;
+    }
+
+    /**
+     * Cuándo avisar de que se acaba el plazo: 5 horas antes de {@code limite}. Si caería de noche o muy temprano, a las
+     * 20:00 anteriores.
+     */
+    public static LocalDateTime momentoDeAvisar(LocalDateTime limite) {
+        LocalDateTime momento = limite.minusHours(HORAS_ANTES_AVISO);
+        if (horaDeAvisar(momento)) {
+            return momento;
+        }
+        return momento.toLocalDate().minusDays(momento.getHour() < PRIMERA_HORA_AVISO ? 1 : 0).atTime(20, 0);
+    }
+
     /**
      * Qué se puede hacer con una reserva según el momento. LIBRE: crear, aumentar y reducir/borrar.
      * SOLO_AUMENTAR: pasado el límite de borrado, solo se pueden añadir comensales. CERRADA: pasado el límite de edición.

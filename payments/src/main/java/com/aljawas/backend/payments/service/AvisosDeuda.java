@@ -53,6 +53,9 @@ public class AvisosDeuda {
     TesoreriaService tesoreria;
 
     @Inject
+    NotificacionesPago notificaciones;
+
+    @Inject
     EmailService email;
 
     @ConfigProperty(name = "aljawas.frontend.base-url", defaultValue = "http://localhost:4321")
@@ -137,6 +140,7 @@ public class AvisosDeuda {
         for (Deudor d : deudores) {
             try {
                 enviar(d, nombreLocal);
+                notificaciones.deuda(d.usuarioId(), d.saldo());
                 enviados++;
             } catch (EmailException e) {
                 fallidos++;

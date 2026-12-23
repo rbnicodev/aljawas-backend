@@ -38,6 +38,10 @@ public class TurnoMesa {
     @Column(name = "horas_limite_edicion")
     private Integer horasLimiteEdicion;
 
+    /** Cuándo se notificó que se acababa el plazo; null = aún no. */
+    @Column(name = "aviso_plazo_en")
+    private LocalDateTime avisoPlazoEn;
+
     public LocalDateTime inicio() {
         return LocalDateTime.of(fecha, horaInicio);
     }
@@ -58,6 +62,8 @@ public class TurnoMesa {
     public LocalTime getHoraInicio() { return horaInicio; }
     public void setHoraInicio(LocalTime horaInicio) { this.horaInicio = horaInicio; }
 
+    public LocalDateTime getAvisoPlazoEn() { return avisoPlazoEn; }
+    public void setAvisoPlazoEn(LocalDateTime avisoPlazoEn) { this.avisoPlazoEn = avisoPlazoEn; }
     public Integer getHorasLimiteEdicion() { return horasLimiteEdicion; }
     public void setHorasLimiteEdicion(Integer horasLimiteEdicion) { this.horasLimiteEdicion = horasLimiteEdicion; }
 }

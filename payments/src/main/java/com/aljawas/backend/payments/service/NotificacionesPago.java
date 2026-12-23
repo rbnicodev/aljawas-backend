@@ -18,8 +18,9 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
-/** Notificaciones push a tesorería: hay algo que revisar o pagar. */
+/** Notificaciones push de tesorería: a quien la lleva, lo que hay que revisar o pagar; al socio, lo suyo. */
 @ApplicationScoped
 public class NotificacionesPago {
 
@@ -41,6 +42,26 @@ public class NotificacionesPago {
             "/pagos/movimientos/" + gasto.id(), "gasto-" + gasto.id()));
     }
 
+    /** Al socio: tesorería ha aprobado o rechazado el gasto que comunicó. */
+    public void gastoRevisado(MovimientoResponse gasto, Integer revisorId, boolean reembolsado) {
+        if (gasto.usuarioId().equals(revisorId)) {
+            return;
+        }
+        boolean rechazado = "RECHAZADO".equals(gasto.estado());
+        String detalle = gasto.concepto() + ", " + euros(gasto.importe()) + ". ";
+        notificaciones.aUsuario(gasto.usuarioId(), TipoNotificacion.PAGOS, new Notificacion(
+            rechazado ? "Gasto rechazado" : "Gasto aprobado",
+            detalle + (rechazado ? "Motivo: " + gasto.motivoRechazo()
+                : reembolsado ? "Ya consta como reembolsado." : "Queda apuntado a tu favor."),
+            "/pagos/movimientos/" + gasto.id(), "gasto-" + gasto.id()));
+    }
+
+    /** Al socio: lo que debe, junto al email mensual. */
+    void deuda(Integer socioId, BigDecimal importe) {
+        notificaciones.aUsuario(socioId, TipoNotificacion.PAGOS, new Notificacion("Tienes " + euros(importe) + " pendientes",
+            "Puedes ver el detalle en Pagos. Si ya lo has pagado, avisa a tesorería.", "/pagos", "deuda"));
+    }
+
     /** Los gastos fijos se generan de madrugada: se avisa a la hora de los avisos ({@link Ajuste#AVISOS_HORA}). */
     @Scheduled(cron = "{aljawas.tesoreria.cron-notificar-pagos:0 10 * * * ?}", identity = "notificar-pagos")
     void programado() {
@@ -59,7 +80,7 @@ public class NotificacionesPago {
         for (Object[] f : filas) {
             int cuantos = ((Number) f[1]).intValue();
             String total = euros((BigDecimal) f[2]);
-            notificaciones.aLocal(((Number) f[0]).intValue(), TipoNotificacion.PAGOS_POR_REVISAR, null, new Notificacion(
+            notificaciones.aLocal(((Number) f[0]).intValue(), TipoNotificacion.PAGOS_POR_REVISAR, Set.of(), new Notificacion(
                 cuantos == 1 ? "Pago pendiente" : cuantos + " pagos pendientes",
                 cuantos == 1 ? f[3] + ", " + total : "En total, " + total, "/pagos/tesoreria", "pagos-" + hoy));
         }

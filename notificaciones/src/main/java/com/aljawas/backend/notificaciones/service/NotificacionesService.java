@@ -15,6 +15,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -45,9 +46,17 @@ public class NotificacionesService {
         enSegundoPlano(() -> dispositivos.deUsuario(usuarioId, tipo), n);
     }
 
-    /** A todos los del local con el permiso de ese tipo, menos a quien lo ha provocado (null: a todos). */
+    /** A todos los del local con el permiso de ese tipo, menos a quien lo ha provocado. */
     public void aLocal(Integer localId, TipoNotificacion tipo, Integer menosUsuario, Notificacion n) {
-        enSegundoPlano(() -> dispositivos.deLocal(localId, tipo, menosUsuario), n);
+        aLocal(localId, tipo, Set.of(menosUsuario), n);
+    }
+
+    public void aLocal(Integer localId, TipoNotificacion tipo, Set<Integer> menos, Notificacion n) {
+        enSegundoPlano(() -> dispositivos.deLocal(localId, tipo, menos), n);
+    }
+
+    public boolean disponibles() {
+        return claves.disponibles();
     }
 
     /** De prueba, a un solo dispositivo. Espera el resultado: false si el servicio no la ha aceptado. */
