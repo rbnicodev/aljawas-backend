@@ -2,6 +2,12 @@ package com.aljawas.backend.locales.dto;
 
 import com.aljawas.backend.users.service.AdministradorLocalService;
 
-/** Si el local tiene quien lo administre. No dice quién es: el god no ve los datos de los socios. */
-public record EstadoAdministradorDto(AdministradorLocalService.EstadoAdministrador estado) {
+import java.util.List;
+
+/**
+ * Si el local tiene quien lo administre y cómo contactar. Es lo único que el god ve de un socio: nombre y email, y
+ * solo de quien administra el local.
+ */
+public record EstadoAdministradorDto(AdministradorLocalService.EstadoAdministrador estado,
+                                     List<AdministradorLocalService.Contacto> administradores) {
 }

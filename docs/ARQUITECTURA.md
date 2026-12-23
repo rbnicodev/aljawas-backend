@@ -38,6 +38,7 @@ permisos ──N:M── roles ──N:M── perfiles ──1:N── usuarios
   en `PerfilesInicializador.PERFILES` y se crean al dar de alta el local.
 - **God:** `usuarios.es_god`, sin local. Administra la plataforma (locales, ajustes, parámetros), pero no accede a los
   datos de los socios: `JwtFilter` solo le deja pasar a los endpoints con `@Secure(godOnly = true)` o `god = true`.
+  Única excepción: nombre y email de quien administra cada local.
   Lo que cambia queda en la tabla `auditoria` (`AuditoriaGodFilter`). Su email se pone con `ALJAWAS_GOD_EMAIL`.
 
 `PermisosUsuarioService.permisosDe` resuelve los permisos efectivos de un usuario. Viajan en el claim

@@ -146,6 +146,30 @@ class PlataformaTest {
             .then().statusCode(409).body("error", equalTo("LOCAL_CON_ADMINISTRADOR"));
     }
 
+    /** La única excepción a que el god no vea datos de socios: si esto falla, es que se ha ampliado. */
+    @Test
+    void deQuienAdministraSoloVeNombreYEmailYDeLosDemasNada() {
+        Integer local = crearLocal();
+        como(god()).get("/api/locales/" + local + "/administrador").then().statusCode(200)
+            .body("data.administradores", equalTo(List.of()));
+        String email = "marta" + sufijo + "@example.com";
+        invitar(local, email).then().statusCode(200).body("data.administradores",
+            equalTo(List.of(Map.of("nombre", "Marta", "email", email, "conAcceso", false))));
+
+        ponerContrasena(email);
+        String admin = entrar(email).then().statusCode(200).extract().path("data.access_token");
+        Integer perfilSocio = como(admin).get("/api/perfiles").then().statusCode(200)
+            .extract().path("data.find { !it.funciones.contains('administrador') }.id");
+        como(admin).body(Map.of("nombre", "Luis", "email", "luis" + sufijo + "@example.com", "perfilId", perfilSocio))
+            .post("/api/users").then().statusCode(201);
+
+        como(god()).get("/api/locales/" + local + "/administrador").then().statusCode(200)
+            .body("data", equalTo(Map.of("estado", "ACTIVO", "administradores",
+                List.of(Map.of("nombre", "Marta", "email", email, "conAcceso", true)))));
+        como(god()).get("/api/users").then().statusCode(403);
+        como(admin).get("/api/locales/" + local + "/administrador").then().statusCode(403);
+    }
+
     @Test
     void unaInvitacionMalDirigidaSeCorrigeYLaAnteriorDejaDeValer() {
         String malo = "malo" + sufijo + "@example.com";
