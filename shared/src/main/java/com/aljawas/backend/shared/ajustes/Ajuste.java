@@ -29,7 +29,7 @@ public enum Ajuste {
         "Envío de los avisos automáticos (deudas y recordatorio de limpieza) en todos los locales. Los que tocaran "
             + "mientras está desactivado pueden no enviarse después"),
     AVISOS_HORA("aljawas.avisos.hora", "Avisos por email", "10", 0, 23,
-        "Hora del día (del servidor) a la que se envían los avisos automáticos"),
+        "Hora del día (peninsular española) a la que se envían los avisos automáticos"),
 
     ADJUNTOS_MAX_BYTES("aljawas.adjuntos.max-bytes", "Archivos", "10485760", 1_048_576, 11_534_336,
         "Tamaño máximo en bytes de cada foto o PDF que se sube (1048576 = 1 MB)"),
