@@ -206,6 +206,8 @@ Para pasar después a Oracle: `copia-seguridad.sh` aquí, `restaurar.sh` allí, 
 - **Ver registros**: `docker compose logs -f backend` (desde `deploy/`).
 - **Desplegar a mano una versión**: `deploy/actualizar.sh <commit>`; la última, `deploy/actualizar.sh latest`.
 - **Actualizaciones de seguridad del sistema**: `sudo apt install unattended-upgrades` (Ubuntu las aplica solo).
+- **Hora**: la imagen fija `TZ=Europe/Madrid`, y con ella van los avisos, las cuotas, los plazos y «hoy». Se comprueba con
+  `docker compose exec backend date`. Un `TZ` en el `.env` tendría prioridad: no debe haberlo.
 - **Espacio**: `docker system df`. `actualizar.sh` ya borra las imágenes viejas.
 - **OAuth de Google/Apple**: si se activa, las URLs de retorno deben usar el dominio de Firebase
   (`ALJAWAS_OAUTH_REDIRECT_BASE_URL`).

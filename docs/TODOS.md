@@ -34,6 +34,11 @@ El frontend actual (`reserva-app`) es un prototipo sin backend; se rehará sobre
 - [x] **Mesas usa `@Secure(permissions)`** como el resto de módulos. Antes comprobaba los permisos con una consulta propia a BBDD (`PermisosService`, eliminado) que no filtraba los roles inactivos. Ahora sale del token como en toda la API, y la falta de permiso responde 403 `SIN_PERMISOS` (antes `PERMISO_DENEGADO`). La regla de gestor dentro de las reservas usa `JwtPrincipal.tienePermiso`. Constantes `MESAS_*` en `Permisos`.
 - [x] **Perfiles fijos por local** (decidido 2026-12-19): Usuario Estándar, Tesorero, Redactor de Noticias, Cuartelero (antes Chef / Gestor de Menús, V31) y Administrador Local (`PerfilesInicializador.PERFILES`). Se crean al dar de alta el local, con sus roles copiados de los globales; V28 los sembró en los locales que no tenían (antes solo LOCAL_DEMO: en un local nuevo no se podía dar de alta usuarios). `GET /api/perfiles` incluye los `permisos` de cada perfil. Si un local necesita perfiles propios, se añadiría su CRUD (el modelo ya es por local).
 
+- [x] **Hora de España en el servidor** (`TZ` en el `Dockerfile`). El contenedor iba en UTC: los avisos salían 1 o 2 h
+  tarde, los plazos de mesas se alargaban lo mismo y, de madrugada, «hoy» era aún el día anterior. Las fechas guardadas
+  antes del cambio se quedan como estaban (1 o 2 h atrás), no se migran: no se distinguen de forma fiable.
+- [ ] La zona horaria de cada local (`locales.zona_horaria`) se guarda, pero no se usa: todo va en hora peninsular.
+
 ### P2b - Funcionalidad nueva
 - [ ] **Inventario de existencias** del local: bebida, comida, limpieza, enseres… Por definir: categorías, unidades,
   stock mínimo con aviso, quién lo gestiona (¿cuartelero?), si las reservas o el recordatorio de limpieza descuentan o
