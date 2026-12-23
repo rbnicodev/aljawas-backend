@@ -2,6 +2,7 @@ package com.aljawas.backend.users;
 
 import org.jboss.resteasy.reactive.ResponseStatus;
 import com.aljawas.backend.shared.error.ApiException;
+import com.aljawas.backend.users.service.AdministradorLocalService;
 import com.aljawas.backend.users.service.UsuarioException;
 import com.aljawas.backend.users.service.UsuarioService;
 import com.aljawas.backend.users.dto.ActualizarUsuarioDto;
@@ -34,6 +35,9 @@ public class UsersResource {
     
     @Inject
     private UsuarioService usuarioService;
+
+    @Inject
+    AdministradorLocalService administradores;
 
     @Inject
     TokenContrasenaService tokenContrasenaService;
@@ -160,7 +164,8 @@ public class UsersResource {
             throw new UsuarioException(Response.Status.BAD_REQUEST, "AUTO_DESACTIVACION",
                 "No puedes desactivar tu propio usuario");
         }
-        Usuario usuario = usuarioService.actualizarPorAdmin(id, dto);
+        Usuario usuario = administradores.conservandoAdministrador(solicitante.getLocalId(),
+            () -> usuarioService.actualizarPorAdmin(id, dto));
         return ApiResponse.success(usuarioService.convertirADto(usuario),
             "Usuario actualizado exitosamente");
     }
@@ -179,7 +184,10 @@ public class UsersResource {
             throw new UsuarioException(Response.Status.BAD_REQUEST, "AUTO_ELIMINACION",
                 "No puedes eliminar tu propio usuario");
         }
-        usuarioService.desactivar(id);
+        administradores.conservandoAdministrador(solicitante.getLocalId(), () -> {
+            usuarioService.desactivar(id);
+            return null;
+        });
         return ApiResponse.success(null, "Usuario eliminado exitosamente");
     }
 

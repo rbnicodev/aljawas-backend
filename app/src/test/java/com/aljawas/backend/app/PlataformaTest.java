@@ -171,6 +171,43 @@ class PlataformaTest {
     }
 
     @Test
+    void unLocalNoSePuedeQuedarSinQuienLoAdministre() {
+        Integer local = crearLocal();
+        String email = "marta" + sufijo + "@example.com";
+        invitar(local, email).then().statusCode(200);
+        ponerContrasena(email);
+        String marta = entrar(email).then().statusCode(200).extract().path("data.access_token");
+        Integer idMarta = como(marta).get("/api/auth/me").then().extract().path("data.usuario_id");
+        Integer perfilAdmin = como(marta).get("/api/perfiles").then().extract()
+            .path("data.find { it.funciones.contains('administrador') }.id");
+        Integer perfilSocio = como(marta).get("/api/perfiles").then().extract()
+            .path("data.find { !it.funciones.contains('administrador') }.id");
+        // Quien puede dar de baja sin administrar
+        String secretaria = jwtService.generarJwt(1, "s@example.com", local, false, Set.of("users.eliminar"), "t");
+
+        String email2 = "pepa" + sufijo + "@example.com";
+        Integer idPepa = como(marta).body(Map.of("nombre", "Pepa", "email", email2, "perfilId", perfilAdmin))
+            .post("/api/users").then().statusCode(201).extract().path("data.id");
+        // Pepa aún no ha entrado: no cuenta
+        como(marta).body(Map.of("perfilId", perfilSocio)).put("/api/users/" + idMarta)
+            .then().statusCode(409).body("error", equalTo("ULTIMO_ADMINISTRADOR"));
+        como(marta).body(Map.of("bloqueado", true)).put("/api/users/" + idMarta)
+            .then().statusCode(409).body("error", equalTo("ULTIMO_ADMINISTRADOR"));
+        como(secretaria).delete("/api/users/" + idMarta)
+            .then().statusCode(409).body("error", equalTo("ULTIMO_ADMINISTRADOR"));
+        como(marta).body(Map.of("nombre", "Marta R.")).put("/api/users/" + idMarta).then().statusCode(200);
+        administrador(local, "ACTIVO");
+
+        ponerContrasena(email2);
+        String pepa = entrar(email2).then().statusCode(200).extract().path("data.access_token");
+        como(pepa).delete("/api/users/" + idMarta).then().statusCode(200);
+        como(god()).get("/api/locales/" + local + "/administrador").then()
+            .body("data.administradores.email", equalTo(List.of(email2)));
+        como(pepa).body(Map.of("perfilId", perfilSocio)).put("/api/users/" + idPepa)
+            .then().statusCode(409).body("error", equalTo("ULTIMO_ADMINISTRADOR"));
+    }
+
+    @Test
     void unaInvitacionMalDirigidaSeCorrigeYLaAnteriorDejaDeValer() {
         String malo = "malo" + sufijo + "@example.com";
         String bueno = "bueno" + sufijo + "@example.com";
