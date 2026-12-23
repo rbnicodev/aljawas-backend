@@ -91,6 +91,7 @@ exige. `GET /api/auth/me` devuelve los permisos actuales, para mostrar u ocultar
 | Locales | `GET/POST /api/locales`, `GET/PUT/DELETE /api/locales/{id}` (DELETE desactiva), `POST /api/locales/{id}/reactivar` |
 | Administrador de un local | `administrador: {nombre, email}` al crear el local, o `GET/PUT /api/locales/{id}/administrador` |
 | Ajustes de toda la plataforma | `GET /api/plataforma/ajustes`, `PUT/DELETE /api/plataforma/ajustes/{clave}` (DELETE: valor de fábrica) |
+| Mensaje para todos | `GET /api/plataforma/aviso/programacion`, `PUT/DELETE /api/plataforma/aviso` |
 | Parámetros comunes | `GET /api/plataforma/parametros`, `PUT/DELETE /api/plataforma/parametros/{clave}` |
 | Parámetros de un local | `/api/parametros?localId=` (sin `localId`, 400 `LOCAL_REQUERIDO`) |
 | Perfiles y roles de un local | `GET /api/perfiles?localId=`, `GET /api/roles?localId=` (solo lectura) |
@@ -98,7 +99,9 @@ exige. `GET /api/auth/me` devuelve los permisos actuales, para mostrar u ocultar
 
 - El formulario de ajustes se puede pintar solo con la respuesta: trae `seccion`, `descripcion`, `tipo`, `minimo`,
   `maximo`, `valor` y `valorDeFabrica`. Un ajuste nuevo en el backend aparece sin tocar el frontend.
-- `GET /api/plataforma/aviso` es público: el mensaje general para todos los usuarios (vacío si no hay).
+- `GET /api/plataforma/aviso` es público: el mensaje general que toca ver ahora (vacío si no hay, si está programado para
+  más tarde o si ya caducó). Se publica con `texto` y, opcionales, `desde` (sin ella, ya) y `horas` (sin ellas, no caduca).
+  Hay un solo mensaje: publicar otro sustituye al anterior, también si estaba programado.
 - El god nombra al administrador de un local solo mientras no haya ninguno con acceso; después, los nombra el local.
 
 ## Cambios del contrato sin romper el frontend
@@ -142,7 +145,7 @@ Backend y frontend se despliegan por separado, así que el backend siempre debe 
 | Perfiles | `PERFIL_DUPLICADO` (409), `PERFIL_EN_USO` (409), `PERFIL_DE_SISTEMA` (409), `AUTO_BLOQUEO` (409), `FUNCION_INVALIDA` (400), `FUNCIONES_REQUERIDAS` (400), `FUNCION_NO_DISPONIBLE` (409) |
 | Locales (`/mio`) | `EMAIL_INVALIDO` (400), `FECHA_INVALIDA` (400), `LOCAL_REQUERIDO` (400) |
 | Locales (god) | `ZONA_HORARIA_INVALIDA` (400), `LOCAL_CON_ADMINISTRADOR` (409), `SIN_PERFIL_ADMINISTRADOR` (409), `LOCAL_INVALIDO` (400), `USUARIO_DUPLICADO` (409), `EMAIL_NO_ENVIADO` (503) |
-| Plataforma | `VALOR_INVALIDO` (400), `PARAMETRO_DE_CADA_LOCAL` (409), `EMAIL_NO_ENVIADO` (503) |
+| Plataforma | `VALOR_INVALIDO` (400), `FECHA_INVALIDA` (400), `PARAMETRO_DE_CADA_LOCAL` (409), `EMAIL_NO_ENVIADO` (503) |
 | Parámetros | `CLAVE_INVALIDA` (400), `TIPO_INVALIDO` (400), `VALOR_INVALIDO` (400), `PARAMETRO_SISTEMA` (409), `LOCAL_NO_PERMITIDO` (403) |
 | Menús | `PRECIO_INVALIDO` (400) |
 | Reservas de día | `FECHA_INVALIDA` (400), `DIA_OCUPADO` (409), `DIA_COMUN` (409), `RESERVA_PASADA` (409), `RESERVA_NO_PROPIA` (403) |

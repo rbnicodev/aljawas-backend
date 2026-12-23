@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-23 · 261 tests en verde (`mvn verify`) · última migración V49
+**Última revisión**: 2026-12-23 · 263 tests en verde (`mvn verify`) · última migración V49
 
 ---
 
@@ -74,7 +74,8 @@ El frontend actual (`reserva-app`) es un prototipo sin backend; se rehará sobre
 - [x] Locales: alta con su administrador, invitación (`PUT /api/locales/{id}/administrador`) y reactivación. Desactivar
   un local ahora impide entrar a sus usuarios y para sus tareas automáticas (antes no tenía efecto).
 - [x] Cuenta god con email real: `ALJAWAS_GOD_EMAIL` (ver DESPLIEGUE.md §13).
-- [ ] **Frontend**: pantallas del god (en reserva-app, tras desplegar esto) y mostrar `GET /api/plataforma/aviso`.
+- [x] Frontend: pantallas del god y mensaje general (reserva-app 1.15.0).
+- [x] El mensaje para todos se puede programar y caduca a las horas que se diga (`PUT /api/plataforma/aviso`). Hay uno solo.
 
 ### 0. Ajustes del local (2026-12-19)
 - [x] `GET/PUT /api/locales/mio` (`admin.parametros`): el administrador edita los datos de su asociación: nombre,

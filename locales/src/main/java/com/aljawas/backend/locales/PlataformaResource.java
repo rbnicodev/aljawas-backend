@@ -6,7 +6,10 @@ import com.aljawas.backend.auth.service.AuditoriaGodService;
 import com.aljawas.backend.locales.dto.AjusteDto;
 import com.aljawas.backend.locales.dto.AvisoGeneralDto;
 import com.aljawas.backend.locales.dto.GuardarAjusteDto;
+import com.aljawas.backend.locales.dto.MensajeGeneralDto;
+import com.aljawas.backend.locales.dto.PublicarMensajeDto;
 import com.aljawas.backend.locales.dto.ResumenPlataformaDto;
+import com.aljawas.backend.locales.service.MensajeGeneralService;
 import com.aljawas.backend.locales.service.ResumenPlataformaService;
 import com.aljawas.backend.mail.EmailException;
 import com.aljawas.backend.mail.EmailService;
@@ -59,6 +62,9 @@ public class PlataformaResource {
     ResumenPlataformaService resumen;
 
     @Inject
+    MensajeGeneralService mensajes;
+
+    @Inject
     AuditoriaGodService registro;
 
     @Inject
@@ -78,11 +84,46 @@ public class PlataformaResource {
         return ApiResponse.success(resumen.obtener(), "Estado de la plataforma");
     }
 
-    /** GET /api/plataforma/aviso - Mensaje general para todos los usuarios. Público: también sale en el login. */
+    // ========== MENSAJE PARA TODOS ==========
+
+    /**
+     * GET /api/plataforma/aviso - Mensaje general que toca ver ahora (vacío si no hay, si aún no ha llegado su hora o
+     * si ya caducó). Público: también sale en el login.
+     */
     @GET
     @Path("/aviso")
     public ApiResponse<AvisoGeneralDto> avisoGeneral() {
-        return ApiResponse.success(new AvisoGeneralDto(ajustes.texto(Ajuste.AVISO_GENERAL)), "Aviso general");
+        return ApiResponse.success(new AvisoGeneralDto(mensajes.textoVisible()), "Aviso general");
+    }
+
+    /** GET /api/plataforma/aviso/programacion - El mensaje guardado con sus fechas, se vea ya o no. */
+    @GET
+    @Path("/aviso/programacion")
+    @Secure(godOnly = true)
+    public ApiResponse<MensajeGeneralDto> mensajeGeneral() {
+        return ApiResponse.success(mensajes.obtener(), "Mensaje general");
+    }
+
+    /** PUT /api/plataforma/aviso - Publica o programa el mensaje. Hay uno solo: sustituye al anterior. */
+    @PUT
+    @Path("/aviso")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Secure(godOnly = true)
+    public ApiResponse<MensajeGeneralDto> publicarMensajeGeneral(PublicarMensajeDto dto) {
+        String antes = MensajeGeneralService.resumen(mensajes.obtener());
+        MensajeGeneralDto mensaje = mensajes.publicar(dto);
+        auditoria.cambio(antes, MensajeGeneralService.resumen(mensaje));
+        return ApiResponse.success(mensaje, "Mensaje guardado");
+    }
+
+    /** DELETE /api/plataforma/aviso - Quita el mensaje, se esté viendo o esté programado. */
+    @DELETE
+    @Path("/aviso")
+    @Secure(godOnly = true)
+    public void quitarMensajeGeneral() {
+        String antes = MensajeGeneralService.resumen(mensajes.obtener());
+        mensajes.quitar();
+        auditoria.cambio(antes, "");
     }
 
     // ========== AJUSTES DE TODA LA PLATAFORMA ==========
@@ -114,6 +155,9 @@ public class PlataformaResource {
             }));
         String antes = ajustes.texto(ajuste);
         ajustes.guardar(ajuste.clave, valor);
+        if (ajuste == Ajuste.AVISO_GENERAL) {
+            mensajes.quitarProgramacion();
+        }
         auditoria.cambio(antes, valor);
         return ApiResponse.success(AjusteDto.de(ajuste, valor, ajustes.porDefecto(ajuste)), "Ajuste guardado");
     }
@@ -126,6 +170,9 @@ public class PlataformaResource {
         Ajuste ajuste = ajuste(clave);
         String antes = ajustes.texto(ajuste);
         ajustes.restaurar(ajuste.clave);
+        if (ajuste == Ajuste.AVISO_GENERAL) {
+            mensajes.quitarProgramacion();
+        }
         String porDefecto = ajustes.porDefecto(ajuste);
         auditoria.cambio(antes, porDefecto);
         return ApiResponse.success(AjusteDto.de(ajuste, null, porDefecto), "Ajuste restaurado");
