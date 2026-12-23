@@ -22,4 +22,11 @@ public @interface Secure {
      * Si es true, solo el usuario god puede acceder
      */
     boolean godOnly() default false;
+
+    /**
+     * El usuario god administra la plataforma y no accede a los datos de los socios: solo entra en los endpoints
+     * marcados con {@code godOnly} o con {@code god = true} (configuración y su propia cuenta). En el resto recibe 403,
+     * también en los que solo piden estar autenticado. Al marcar uno, comprobar que no devuelve datos personales.
+     */
+    boolean god() default false;
 }

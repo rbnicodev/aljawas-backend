@@ -78,7 +78,9 @@ public class ContratoApiFilter implements OASFilter {
         renovarlo con `POST /api/auth/refresh`, que rota también el refresh token (guardar siempre el nuevo).
 
         **Aislamiento por local.** Un usuario solo ve datos de su local; pedir recursos de otro local
-        responde 404. El usuario god ve todos los locales y debe indicar `localId` donde se pida.
+        responde 404. El usuario god administra la plataforma (`/api/plataforma`,
+        `/api/locales`) y la configuración de cada local indicando `localId`, pero no accede a los datos de los
+        socios: en el resto de endpoints recibe 403.
 
         Catálogo de códigos de error y convenciones: `docs/API.md` del repositorio.
         """;
@@ -182,7 +184,7 @@ public class ContratoApiFilter implements OASFilter {
         }
         return "**Seguridad:** requiere alguno de estos permisos: "
             + String.join(", ", Arrays.stream(secure.permissions()).map(p -> "`" + p + "`").toList())
-            + " (el usuario god pasa siempre).";
+            + (secure.god() ? " (el usuario god también pasa)." : ".");
     }
 
     /** Las respuestas de éxito nunca traen {@code error}; success y message siempre vienen. */

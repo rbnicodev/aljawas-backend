@@ -94,33 +94,13 @@ public class UsuarioService {
             .getResultList();
     }
     
-    public List<Usuario> obtenerTodos() {
-        try {
-            return em.createQuery(
-                "SELECT u FROM Usuario u WHERE u.activo = true ORDER BY u.nombre",
-                Usuario.class
-            ).getResultList();
-        } catch (Exception e) {
-            return List.of();
-        }
-    }
-    
     /**
-     * Usuarios que el solicitante puede ver: god ve todos, quien gestiona usuarios ve los de su local,
-     * el resto solo se ve a sí mismo.
+     * Usuarios que el solicitante puede ver: quien gestiona usuarios ve los de su local,
+     * el resto solo se ve a sí mismo. Con activos = false, los dados de baja (solo para quien gestiona usuarios).
      */
     public List<Usuario> obtenerVisiblesPara(Integer solicitanteId, Integer solicitanteLocalId,
-                                             boolean esGod, boolean gestionaUsuarios) {
-        return obtenerVisiblesPara(solicitanteId, solicitanteLocalId, esGod, gestionaUsuarios, true);
-    }
-
-    /** Como el anterior; con activos = false, los dados de baja (solo para quien gestiona usuarios). */
-    public List<Usuario> obtenerVisiblesPara(Integer solicitanteId, Integer solicitanteLocalId,
-                                             boolean esGod, boolean gestionaUsuarios, boolean activos) {
-        if (esGod && solicitanteLocalId == null) {
-            return activos ? obtenerTodos() : List.of();
-        }
-        if (esGod || gestionaUsuarios) {
+                                             boolean gestionaUsuarios, boolean activos) {
+        if (gestionaUsuarios) {
             return solicitanteLocalId == null ? List.of() : obtenerPorLocal(solicitanteLocalId, activos);
         }
         if (!activos) {
@@ -133,10 +113,7 @@ public class UsuarioService {
     }
 
     public boolean esVisiblePara(Usuario usuario, Integer solicitanteId, Integer solicitanteLocalId,
-                                 boolean esGod, boolean gestionaUsuarios) {
-        if (esGod) {
-            return true;
-        }
+                                 boolean gestionaUsuarios) {
         if (gestionaUsuarios) {
             return solicitanteLocalId != null && solicitanteLocalId.equals(usuario.getLocalId());
         }
@@ -144,7 +121,7 @@ public class UsuarioService {
     }
 
     /**
-     * Alta de usuario por un administrador (o el god). El perfil debe pertenecer al mismo local.
+     * Alta de usuario por un administrador. El perfil debe pertenecer al mismo local.
      */
     @Transactional
     public Usuario crearPorAdmin(CrearUsuarioDto dto, Integer localId) {

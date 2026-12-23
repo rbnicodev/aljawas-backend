@@ -16,6 +16,7 @@ public class DatosUsuarioService {
     EntityManager em;
 
     /**
+     * @param activo      el usuario está de alta y su local, activo
      * @param nombre      nombre del socio, el mismo que muestra la gestión de usuarios
      * @param localNombre nombre del local, o null si el usuario no tiene
      */
@@ -29,7 +30,7 @@ public class DatosUsuarioService {
      */
     public DatosUsuario datosDe(Integer usuarioId) {
         List<?> filas = em.createNativeQuery("""
-                        SELECT u.email, u.local_id, u.es_god, u.activo, u.bloqueado,
+                        SELECT u.email, u.local_id, u.es_god, u.activo AND COALESCE(l.activo, true), u.bloqueado,
                                u.nombre, l.nombre
                         FROM usuarios u
                         LEFT JOIN locales l ON l.id = u.local_id

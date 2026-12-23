@@ -57,13 +57,13 @@ class MesasCuarteleroTest {
             luis = crearUsuario("Luis " + sufijo);
         });
 
-        como(god()).contentType(ContentType.JSON)
+        como(gestor()).contentType(ContentType.JSON)
             .body(Map.of("nombre", "Sábado comida", "orden", 1, "diasDesdeInicio", 0, "horaInicio", "14:00:00"))
             .post("/api/mesas/plantillas?localId=" + local).then().statusCode(201);
-        programa = como(god()).contentType(ContentType.JSON)
+        programa = como(gestor()).contentType(ContentType.JSON)
             .body(Map.of("nombre", "Fiestas", "fechaInicio", LocalDate.now().plusDays(30).toString()))
             .post("/api/mesas/programas?localId=" + local).then().statusCode(201).extract().path("data.id");
-        turno = como(god()).get("/api/mesas/programas/" + programa + "/turnos")
+        turno = como(gestor()).get("/api/mesas/programas/" + programa + "/turnos")
             .then().statusCode(200).extract().path("data[0].id");
         como(cuartelero(luis)).contentType(ContentType.JSON)
             .body(Map.of("precioMenuAdulto", 18, "precioMenuNino", 0))
@@ -203,6 +203,11 @@ class MesasCuarteleroTest {
 
     private String god() {
         return jwtService.generarJwt(1, "god@aljawas.local", null, true, Set.of(), "test-device");
+    }
+
+    private String gestor() {
+        return jwtService.generarJwt(luis, "gestor@example.com", local, false, Set.of("mesas.listar", "mesas.gestionar", "menus.listar",
+            "menus.crear", "menus.editar", "menus.eliminar"), "test-device");
     }
 
     private String socio(Integer usuario) {

@@ -1,5 +1,7 @@
 package com.aljawas.backend.reservations.service;
 
+import com.aljawas.backend.shared.ajustes.Ajuste;
+import com.aljawas.backend.shared.ajustes.Ajustes;
 import com.aljawas.backend.mail.EmailException;
 import com.aljawas.backend.mail.EmailService;
 import com.aljawas.backend.mail.ResultadoEnvio;
@@ -13,6 +15,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -43,13 +46,20 @@ public class RecordatoriosLimpieza {
     ParametrosService parametros;
 
     @Inject
+    Ajustes ajustes;
+
+    @Inject
     EmailService email;
 
     @ConfigProperty(name = "aljawas.frontend.base-url", defaultValue = "http://localhost:4321")
     String frontendBaseUrl;
 
-    @Scheduled(cron = "{aljawas.reservas.cron-recordatorio-limpieza:0 0 10 * * ?}", identity = "recordatorio-limpieza")
+    /** Se comprueba cada hora: la hora de envío la fija el god ({@link Ajuste#AVISOS_HORA}). */
+    @Scheduled(cron = "{aljawas.reservas.cron-recordatorio-limpieza:0 0 * * * ?}", identity = "recordatorio-limpieza")
     void programado() {
+        if (!ajustes.activo(Ajuste.AVISOS_ACTIVOS) || LocalTime.now().getHour() != ajustes.entero(Ajuste.AVISOS_HORA)) {
+            return;
+        }
         int enviados = enviarPendientes(LocalDate.now());
         if (enviados > 0) {
             LOG.infof("Recordatorios de limpieza enviados: %d", enviados);
@@ -76,7 +86,7 @@ public class RecordatoriosLimpieza {
                     FROM reservas_day r
                     JOIN usuarios u ON u.id = r.usuario_id
                     JOIN locales l ON l.id = r.local_id
-                    WHERE r.cancelada = false AND r.recordatorio_enviado_en IS NULL AND u.activo = true
+                    WHERE r.cancelada = false AND r.recordatorio_enviado_en IS NULL AND u.activo = true AND l.activo = true
                       AND r.fecha_reserva BETWEEN :desde AND :hasta""" + (soloLocal == null ? "" : " AND r.local_id = :local")
                     + " ORDER BY r.fecha_reserva, r.id")
                 .setParameter("desde", desde)

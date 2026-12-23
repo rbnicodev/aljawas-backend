@@ -354,12 +354,6 @@ public class ReservaMesaService {
     }
 
     private Integer resolverLocal(JwtPrincipal principal, Integer localIdSolicitado) {
-        if (Boolean.TRUE.equals(principal.isGod())) {
-            if (localIdSolicitado == null) {
-                throw new MesasException(Response.Status.BAD_REQUEST, "LOCAL_REQUERIDO", "Indica localId");
-            }
-            return localIdSolicitado;
-        }
         if (principal.getLocalId() == null) {
             throw new MesasException(Response.Status.FORBIDDEN, "SIN_LOCAL", "El usuario no tiene local asignado");
         }
@@ -371,9 +365,6 @@ public class ReservaMesaService {
 
     /** Un usuario solo ve recursos de su local. Se responde 404 para no revelar la existencia de otros locales. */
     private void verificarLocal(JwtPrincipal principal, Integer localId) {
-        if (Boolean.TRUE.equals(principal.isGod())) {
-            return;
-        }
         if (principal.getLocalId() == null || !principal.getLocalId().equals(localId)) {
             throw new MesasException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Recurso no encontrado");
         }

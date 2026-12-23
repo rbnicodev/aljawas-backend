@@ -68,16 +68,14 @@ public class JwtSecurityContext implements SecurityContext {
             return payload.es_god;
         }
 
-        /** El god accede a cualquier local; el resto solo al local de su token. */
+        /** Solo al local de su token. El god no tiene local: no accede a los datos de ninguno. */
         public boolean puedeAccederA(Integer localId) {
-            return Boolean.TRUE.equals(payload.es_god)
-                || (localId != null && localId.equals(payload.local_id));
+            return localId != null && localId.equals(payload.local_id);
         }
         
-        /** Permiso del token (el god los tiene todos), con el mismo criterio que {@code @Secure}. */
+        /** Permiso del token. El god no tiene los de los socios. */
         public boolean tienePermiso(String permiso) {
-            return Boolean.TRUE.equals(payload.es_god)
-                || (payload.permissions != null && payload.permissions.contains(permiso));
+            return payload.permissions != null && payload.permissions.contains(permiso);
         }
 
         public JwtPayload getPayload() {

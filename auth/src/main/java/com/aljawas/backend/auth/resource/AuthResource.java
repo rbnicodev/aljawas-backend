@@ -197,7 +197,7 @@ public class AuthResource {
      */
     @POST
     @Path("/logout")
-    @Secure(permissions = {AUTH_LOGOUT})
+    @Secure(permissions = {AUTH_LOGOUT}, god = true)
     public void logout(@Context SecurityContext securityContext) {
         JwtPrincipal principal = (JwtPrincipal) securityContext.getUserPrincipal();
         String dispositivoId = principal.getPayload().dispositivo_id;
@@ -213,7 +213,7 @@ public class AuthResource {
      */
     @GET
     @Path("/me")
-    @Secure
+    @Secure(god = true)
     public ApiResponse<MeResponse> me(@Context SecurityContext securityContext) {
         JwtPrincipal principal = (JwtPrincipal) securityContext.getUserPrincipal();
         DatosUsuario usuario = datosUsuarioService.datosDe(principal.getUserId());
@@ -298,7 +298,7 @@ public class AuthResource {
      */
     @PUT
     @Path("/password")
-    @Secure
+    @Secure(god = true)
     public void cambiarContrasena(CambiarContrasenaRequest request, @Context SecurityContext securityContext) {
         if (request == null || request.passwordActual == null || request.passwordNueva == null) {
             throw new ApiException(Response.Status.BAD_REQUEST, "CAMPO_REQUERIDO", "password_actual y password_nueva requeridos");

@@ -52,9 +52,8 @@ public class UsersResource {
     public ApiResponse<List<UsuarioResponseDto>> listarUsuarios(@QueryParam("page") Integer page, @QueryParam("pageSize") Integer pageSize,
                                                                 @QueryParam("bajas") Boolean bajas, @QueryParam("localId") Integer localId) {
         JwtSecurityContext.JwtPrincipal solicitante = solicitante();
-        boolean god = Boolean.TRUE.equals(solicitante.isGod());
         List<Usuario> usuarios = usuarioService.obtenerVisiblesPara(
-            solicitante.getUserId(), god ? localId : solicitante.getLocalId(), god, gestionaUsuarios(),
+            solicitante.getUserId(), solicitante.getLocalId(), gestionaUsuarios(),
             !Boolean.TRUE.equals(bajas));
         // Paginación en memoria: la visibilidad se decide en Java y un local tiene pocos usuarios
         Pagina<Usuario> pagina = Pagina.de(usuarios, PeticionPagina.de(page, pageSize));
@@ -68,7 +67,7 @@ public class UsersResource {
     @GET
     @Path("/me")
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure
+    @Secure(god = true)
     public ApiResponse<UsuarioResponseDto> misDatos() {
         return ApiResponse.success(usuarioService.convertirADto(usuarioService.cargar(solicitante().getUserId())),
             "Datos obtenidos");
@@ -82,7 +81,7 @@ public class UsersResource {
     @Path("/me")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure
+    @Secure(god = true)
     public ApiResponse<UsuarioResponseDto> actualizarMisDatos(MisDatosDto dto) {
         if (dto == null) {
             throw new ApiException(Response.Status.BAD_REQUEST, "BODY_REQUERIDO", "Debe enviar los datos a modificar");
@@ -103,9 +102,9 @@ public class UsersResource {
         JwtSecurityContext.JwtPrincipal solicitante = solicitante();
         Usuario usuario = usuarioService.obtenerPorId(id).orElse(null);
         // Un dado de baja solo lo ve quien gestiona usuarios (para consultarlo o readmitirlo)
-        if (usuario == null || (!usuario.getActivo() && !gestionaUsuarios() && !Boolean.TRUE.equals(solicitante.isGod()))
+        if (usuario == null || (!usuario.getActivo() && !gestionaUsuarios())
             || !usuarioService.esVisiblePara(usuario, solicitante.getUserId(), solicitante.getLocalId(),
-                Boolean.TRUE.equals(solicitante.isGod()), gestionaUsuarios())) {
+                gestionaUsuarios())) {
             throw new ApiException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Usuario no encontrado");
         }
         
@@ -122,7 +121,7 @@ public class UsersResource {
     }
     
     /**
-     * POST /api/users - Alta de usuario. Un administrador crea en su local; el god debe indicar localId.
+     * POST /api/users - Alta de usuario. Un administrador crea en su local.
      */
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
@@ -144,7 +143,7 @@ public class UsersResource {
     }
 
     /**
-     * PUT /api/users/{id} - Edición parcial de un usuario del local del solicitante (o cualquiera, si es god)
+     * PUT /api/users/{id} - Edición parcial de un usuario del local del solicitante
      */
     @PUT
     @Path("/{id}")
@@ -207,15 +206,8 @@ public class UsersResource {
         }
     }
 
-    /** Un administrador solo gestiona usuarios de su local; el god indica el localId al crear. */
+    /** Un administrador solo gestiona usuarios de su local. */
     private Integer localDeEscritura(JwtSecurityContext.JwtPrincipal solicitante, Integer localIdSolicitado) {
-        if (Boolean.TRUE.equals(solicitante.isGod())) {
-            if (localIdSolicitado == null) {
-                throw new UsuarioException(Response.Status.BAD_REQUEST, "LOCAL_REQUERIDO",
-                    "El usuario god debe indicar localId");
-            }
-            return localIdSolicitado;
-        }
         if (localIdSolicitado != null && !localIdSolicitado.equals(solicitante.getLocalId())) {
             throw new UsuarioException(Response.Status.FORBIDDEN, "LOCAL_NO_PERMITIDO",
                 "Solo puedes gestionar usuarios de tu local");
@@ -225,9 +217,6 @@ public class UsersResource {
 
     /** Un usuario de otro local responde como inexistente (404), igual que en GET /{id}. */
     private void verificarAlcance(Usuario usuario, JwtSecurityContext.JwtPrincipal solicitante) {
-        if (Boolean.TRUE.equals(solicitante.isGod())) {
-            return;
-        }
         if (solicitante.getLocalId() == null || !solicitante.getLocalId().equals(usuario.getLocalId())) {
             throw new UsuarioException(Response.Status.NOT_FOUND, "NO_ENCONTRADO", "Usuario no encontrado");
         }

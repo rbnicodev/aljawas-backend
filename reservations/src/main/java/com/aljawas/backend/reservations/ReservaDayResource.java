@@ -233,8 +233,7 @@ public class ReservaDayResource {
     @Produces(MediaType.APPLICATION_JSON)
     @Secure(permissions = {RESERVATIONS_EDITAR})
     public ApiResponse<ResultadoEnvio> enviarRecordatorioLimpieza(@QueryParam("localId") Integer localId) {
-        JwtPrincipal p = principal();
-        Integer local = Boolean.TRUE.equals(p.isGod()) ? localId : p.getLocalId();
+        Integer local = principal().getLocalId();
         if (local == null) {
             throw new ApiException(Response.Status.BAD_REQUEST, "LOCAL_REQUERIDO", "Indica localId");
         }
@@ -250,10 +249,9 @@ public class ReservaDayResource {
         return (JwtPrincipal) securityContext.getUserPrincipal();
     }
 
-    /** Local al que se limita el listado: el del token, o ninguno (null) para el god. */
+    /** Local al que se limita el listado: el del token. */
     private Integer localDelToken() {
-        JwtPrincipal p = principal();
-        return Boolean.TRUE.equals(p.isGod()) ? null : p.getLocalId();
+        return principal().getLocalId();
     }
 
     private ApiResponse<List<ReservaDayResponseDto>> paginada(Pagina<ReservaDay> pagina, String mensaje) {

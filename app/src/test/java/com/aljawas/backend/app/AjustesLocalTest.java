@@ -86,7 +86,7 @@ class AjustesLocalTest {
     @Test
     void nadieSeQuitaLaAdministracionASiMismo() {
         Integer adminPerfil = idDe("Administrador Local");
-        Integer yo = como(god()).body(Map.of("nombre", "Admin", "email", "adm" + System.nanoTime() + "@example.com",
+        Integer yo = como(admin(1)).body(Map.of("nombre", "Admin", "email", "adm" + System.nanoTime() + "@example.com",
             "perfilId", adminPerfil, "localId", local)).post("/api/users").then().statusCode(201).extract().path("data.id");
         como(admin(yo)).body(Map.of("funciones", List.of("usuario"))).put("/api/perfiles/" + adminPerfil)
             .then().statusCode(409).body("error", equalTo("AUTO_BLOQUEO"));

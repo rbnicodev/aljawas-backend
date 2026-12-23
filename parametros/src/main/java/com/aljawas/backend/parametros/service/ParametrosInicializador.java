@@ -23,6 +23,9 @@ public class ParametrosInicializador {
     @Inject
     ParametrosService parametros;
 
+    @Inject
+    ParametrosComunesService comunes;
+
     void alArrancar(@Observes StartupEvent evento) {
         parametros.inicializarTodosLosLocales(valoresValidados(), cargarTooltips());
     }
@@ -35,12 +38,11 @@ public class ParametrosInicializador {
     }
 
     private Map<String, ValorPorDefecto> valoresValidados() {
-        Map<String, ValorPorDefecto> valores = ParametrosPorDefecto.VALORES;
-        if (!valores.keySet().equals(cargarTooltips().stringPropertyNames())) {
+        if (!ParametrosPorDefecto.VALORES.keySet().equals(cargarTooltips().stringPropertyNames())) {
             throw new IllegalStateException("Las claves de " + FICHERO_TOOLTIPS
                 + " no coinciden con ParametrosPorDefecto.VALORES");
         }
-        return valores;
+        return comunes.valores();
     }
 
     static Properties cargarTooltips() {

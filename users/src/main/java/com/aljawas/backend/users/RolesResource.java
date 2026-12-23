@@ -30,7 +30,8 @@ import static com.aljawas.backend.auth.annotation.Permisos.ADMIN_PERFILES;
 
 /**
  * Roles del local: paquetes de permisos que se combinan en perfiles. Se editan marcando capacidades del catálogo.
- * El admin ve los de su local; el god debe indicar localId. Los cambios valen para cada socio al renovar su sesión.
+ * El admin ve los de su local; el god los de cualquiera indicando localId, solo en lectura: si pudiera
+ * cambiarlos, podría dejar un local sin administrador y nombrarse a sí mismo. Los cambios valen para cada socio al renovar su sesión.
  */
 @Path("/api/roles")
 @Produces(MediaType.APPLICATION_JSON)
@@ -43,7 +44,7 @@ public class RolesResource {
     SecurityContext securityContext;
 
     @GET
-    @Secure(permissions = {ADMIN_PERFILES})
+    @Secure(permissions = {ADMIN_PERFILES}, god = true)
     public ApiResponse<List<RolDto>> listar(@QueryParam("localId") Integer localId) {
         return ApiResponse.success(roles.listar(local(localId)), "Roles del local");
     }
@@ -51,7 +52,7 @@ public class RolesResource {
     /** Lo que se puede marcar en un rol, agrupado por sección. */
     @GET
     @Path("/capacidades")
-    @Secure(permissions = {ADMIN_PERFILES})
+    @Secure(permissions = {ADMIN_PERFILES}, god = true)
     public ApiResponse<List<CapacidadDto>> capacidades() {
         return ApiResponse.success(RolesService.CATALOGO, "Capacidades");
     }

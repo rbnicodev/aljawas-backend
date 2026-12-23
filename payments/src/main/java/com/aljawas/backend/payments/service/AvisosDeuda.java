@@ -1,5 +1,7 @@
 package com.aljawas.backend.payments.service;
 
+import com.aljawas.backend.shared.ajustes.Ajuste;
+import com.aljawas.backend.shared.ajustes.Ajustes;
 import com.aljawas.backend.mail.EmailException;
 import com.aljawas.backend.mail.EmailService;
 import com.aljawas.backend.mail.ResultadoEnvio;
@@ -17,6 +19,7 @@ import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Locale;
@@ -42,6 +45,9 @@ public class AvisosDeuda {
 
     @Inject
     ParametrosService parametros;
+
+    @Inject
+    Ajustes ajustes;
 
     @Inject
     TesoreriaService tesoreria;
@@ -78,15 +84,19 @@ public class AvisosDeuda {
         return configuracion(localId);
     }
 
-    @Scheduled(cron = "{aljawas.tesoreria.cron-aviso-deudas:0 5 10 * * ?}", identity = "aviso-deudas")
+    /** Se comprueba cada hora: la hora de envío la fija el god ({@link Ajuste#AVISOS_HORA}). */
+    @Scheduled(cron = "{aljawas.tesoreria.cron-aviso-deudas:0 5 * * * ?}", identity = "aviso-deudas")
     void programado() {
+        if (!ajustes.activo(Ajuste.AVISOS_ACTIVOS) || LocalTime.now().getHour() != ajustes.entero(Ajuste.AVISOS_HORA)) {
+            return;
+        }
         enviarSiToca(LocalDate.now());
     }
 
     /** Envía el aviso del mes a los locales a los que les toca hoy y aún no lo recibieron. */
     public void enviarSiToca(LocalDate hoy) {
         List<?> locales = QuarkusTransaction.requiringNew().call(() ->
-            em.createNativeQuery("SELECT id FROM locales ORDER BY id").getResultList());
+            em.createNativeQuery("SELECT id FROM locales WHERE activo ORDER BY id").getResultList());
         String periodo = YearMonth.from(hoy).toString();
         for (Object id : locales) {
             Integer local = ((Number) id).intValue();

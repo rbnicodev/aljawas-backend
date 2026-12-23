@@ -4,6 +4,7 @@ import java.util.List;
 import org.jboss.resteasy.reactive.ResponseStatus;
 import com.aljawas.backend.shared.error.ApiException;
 import com.aljawas.backend.auth.annotation.Secure;
+import com.aljawas.backend.auth.filter.DetalleAuditoria;
 import com.aljawas.backend.auth.filter.JwtSecurityContext;
 import com.aljawas.backend.parametros.dto.ActualizarParametroDto;
 import com.aljawas.backend.parametros.dto.CrearParametroDto;
@@ -30,12 +31,15 @@ public class ParametrosResource {
     @Inject
     ParametrosService parametrosService;
 
+    @Inject
+    DetalleAuditoria auditoria;
+
     @Context
     private SecurityContext securityContext;
 
     @GET
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(permissions = {ADMIN_PARAMETROS})
+    @Secure(permissions = {ADMIN_PARAMETROS}, god = true)
     public ApiResponse<List<ParametroDto>> listar(@QueryParam("localId") Integer localId) {
         Integer ambito = localDeAmbito(localId);
         return ApiResponse.success(parametrosService.listar(ambito),
@@ -45,7 +49,7 @@ public class ParametrosResource {
     @GET
     @Path("/{clave}")
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(permissions = {ADMIN_PARAMETROS})
+    @Secure(permissions = {ADMIN_PARAMETROS}, god = true)
     public ApiResponse<ParametroDto> obtener(@PathParam("clave") String clave, @QueryParam("localId") Integer localId) {
         Integer ambito = localDeAmbito(localId);
         return parametrosService.obtener(ambito, clave)
@@ -56,7 +60,7 @@ public class ParametrosResource {
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(permissions = {ADMIN_PARAMETROS})
+    @Secure(permissions = {ADMIN_PARAMETROS}, god = true)
     @ResponseStatus(201)
     public ApiResponse<ParametroDto> crear(CrearParametroDto dto, @QueryParam("localId") Integer localId) {
         if (dto == null) {
@@ -70,13 +74,19 @@ public class ParametrosResource {
     @Path("/{clave}")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(permissions = {ADMIN_PARAMETROS})
+    @Secure(permissions = {ADMIN_PARAMETROS}, god = true)
     public ApiResponse<ParametroDto> actualizar(@PathParam("clave") String clave, ActualizarParametroDto dto,
                                @QueryParam("localId") Integer localId) {
         if (dto == null) {
             throw new ApiException(Response.Status.BAD_REQUEST, "BODY_REQUERIDO", "Debe enviar los datos a modificar");
         }
-        return parametrosService.actualizar(localDeAmbito(localId), clave, dto)
+        Integer ambito = localDeAmbito(localId);
+        String antes = parametrosService.texto(ambito, clave).orElse(null);
+        return parametrosService.actualizar(ambito, clave, dto)
+            .map(p -> {
+                auditoria.cambio(antes, p.valor());
+                return p;
+            })
             .map(p -> ApiResponse.success(p, "Parámetro actualizado exitosamente"))
             .orElseThrow(() -> noEncontrado(clave));
     }
@@ -84,7 +94,7 @@ public class ParametrosResource {
     @DELETE
     @Path("/{clave}")
     @Produces(MediaType.APPLICATION_JSON)
-    @Secure(permissions = {ADMIN_PARAMETROS})
+    @Secure(permissions = {ADMIN_PARAMETROS}, god = true)
     public ApiResponse<Void> eliminar(@PathParam("clave") String clave, @QueryParam("localId") Integer localId) {
         if (!parametrosService.eliminar(localDeAmbito(localId), clave)) {
             throw noEncontrado(clave);

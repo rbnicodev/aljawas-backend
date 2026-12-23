@@ -3,6 +3,8 @@ package com.aljawas.backend.news.service;
 import com.aljawas.backend.news.dto.CreateNoticiaDto;
 import com.aljawas.backend.news.dto.NoticiaResponseDto;
 import com.aljawas.backend.news.model.Noticia;
+import com.aljawas.backend.shared.ajustes.Ajuste;
+import com.aljawas.backend.shared.ajustes.Ajustes;
 import com.aljawas.backend.shared.error.ApiException;
 import com.aljawas.backend.shared.paginacion.ConsultaPaginada;
 import com.aljawas.backend.shared.paginacion.Pagina;
@@ -27,10 +29,12 @@ import java.util.Optional;
 public class NoticiaService {
 
     static final int MAX_TITULO = 255;
-    static final int MAX_IMAGENES = 10;
 
     @PersistenceContext
     private EntityManager em;
+
+    @Inject
+    Ajustes ajustes;
 
     @Inject
     AdjuntosService adjuntos;
@@ -131,15 +135,16 @@ public class NoticiaService {
         return dto;
     }
 
-    /** Fotos subidas al tablón de este mismo local, sin repetir y como mucho {@link #MAX_IMAGENES}. */
+    /** Fotos subidas al tablón de este mismo local, sin repetir y como mucho {@link Ajuste#TABLON_MAX_IMAGENES}. */
     private List<Integer> imagenes(Integer localId, List<Integer> ids) {
         if (ids == null) {
             return List.of();
         }
         List<Integer> unicas = ids.stream().filter(Objects::nonNull).distinct().toList();
-        if (unicas.size() > MAX_IMAGENES) {
+        int maximo = ajustes.entero(Ajuste.TABLON_MAX_IMAGENES);
+        if (unicas.size() > maximo) {
             throw new ApiException(Response.Status.BAD_REQUEST, "DEMASIADAS_IMAGENES",
-                "Una noticia admite hasta " + MAX_IMAGENES + " fotos");
+                "Una noticia admite hasta " + maximo + " fotos");
         }
         unicas.forEach(id -> adjuntos.verificarImagenTablon(id, localId));
         return unicas;
