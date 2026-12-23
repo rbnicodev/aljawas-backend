@@ -2,6 +2,7 @@
 .env
 claves/
 claves-demo/
+claves-push.*/
 datos/
 copias/
 docker-compose.override.yml

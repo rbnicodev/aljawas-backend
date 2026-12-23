@@ -7,10 +7,19 @@ source ./comun.sh
 
 [[ -f claves/push-private.pem && -f claves/push-public.pem ]] && exit 0
 
+# claves/ puede ser de otro usuario y ni dejarse leer: se generan aparte y las coloca root, que nunca pisa las que haya
 mkdir -p claves
-rm -f claves/push-*.tmp
-(umask 077; openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out claves/push-private.tmp)
-openssl pkey -in claves/push-private.tmp -pubout -out claves/push-public.tmp
-como_root sh -c 'chown 10001:10001 claves/push-*.tmp && chmod 400 claves/push-private.tmp && chmod 444 claves/push-public.tmp \
-  && mv claves/push-public.tmp claves/push-public.pem && mv claves/push-private.tmp claves/push-private.pem'
-echo "Claves de notificaciones push generadas en claves/."
+umask 077
+tmp=$(mktemp -d ./claves-push.XXXXXX)
+trap 'rm -rf "$tmp"' EXIT
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$tmp/privada" 2>/dev/null
+openssl pkey -in "$tmp/privada" -pubout -out "$tmp/publica"
+como_root sh -c '
+  set -e
+  if [ -f claves/push-private.pem ] && [ -f claves/push-public.pem ]; then exit 0; fi
+  cp "$1/publica" claves/push-public.pem
+  cp "$1/privada" claves/push-private.pem
+  chown 10001:10001 claves/push-public.pem claves/push-private.pem
+  chmod 444 claves/push-public.pem
+  chmod 400 claves/push-private.pem
+  echo "Claves de notificaciones push generadas en claves/."' sh "$tmp"
