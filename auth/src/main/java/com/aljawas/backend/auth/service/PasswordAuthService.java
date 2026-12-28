@@ -57,7 +57,7 @@ public class PasswordAuthService {
                         SELECT id, nombre, contrasena_hash, activo, bloqueado, COALESCE(intentos_fallidos_login, 0),
                                bloqueado_hasta
                         FROM usuarios
-                        WHERE email = :email
+                        WHERE lower(email) = lower(:email)
                         """)
                 .setParameter("email", email.trim())
                 .getResultList();
@@ -112,10 +112,12 @@ public class PasswordAuthService {
     }
 
     /**
-     * Cambia la contraseña tras verificar la actual. Devuelve false si la actual no coincide.
+     * Cambia la contraseña tras verificar la actual y cierra la sesión en los demás dispositivos.
+     * Devuelve false si la actual no coincide.
      */
     @Transactional
-    public boolean cambiarContrasena(Integer usuarioId, String passwordActual, String passwordNueva) {
+    public boolean cambiarContrasena(Integer usuarioId, String dispositivoId, String passwordActual,
+                                     String passwordNueva) {
         List<?> filas = em.createNativeQuery("SELECT contrasena_hash FROM usuarios WHERE id = :usuarioId AND activo = true")
                 .setParameter("usuarioId", usuarioId)
                 .getResultList();
@@ -133,6 +135,7 @@ public class PasswordAuthService {
                 .setParameter("hash", PasswordHasher.hash(passwordNueva))
                 .setParameter("usuarioId", usuarioId)
                 .executeUpdate();
+        jwtService.cerrarOtrasSesiones(usuarioId, dispositivoId);
         return true;
     }
 
@@ -158,7 +161,7 @@ public class PasswordAuthService {
                 datos.esGod(),
                 permisos,
                 dispositivoId);
-        jwtService.crearSesion(usuario.usuarioId(), dispositivoId, userAgent, ipAddress, jwt);
+        jwtService.crearSesion(usuario.usuarioId(), dispositivoId, userAgent, ipAddress);
         return new LoginResponse(
                 jwt,
                 refreshToken.tokenEnClaro,

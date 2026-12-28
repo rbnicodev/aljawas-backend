@@ -164,15 +164,11 @@ class OAuthTokenTest {
         oauthToken.usuarioId = 1;
         oauthToken.proveedor = "google";
         oauthToken.proveedorUsuarioId = "112345678901234567890";
-        oauthToken.accessToken = "ya29.a0AfH6SMBx...";
-        oauthToken.tokenType = "Bearer";
-        oauthToken.expiresIn = 3599;
         oauthToken.emailProveedor = "user@example.com";
         oauthToken.creadoEn = LocalDateTime.now();
         
         assertEquals(1, oauthToken.usuarioId);
         assertEquals("google", oauthToken.proveedor);
-        assertEquals("Bearer", oauthToken.tokenType);
     }
     
     @Test
@@ -181,21 +177,9 @@ class OAuthTokenTest {
         oauthToken.usuarioId = 2;
         oauthToken.proveedor = "apple";
         oauthToken.proveedorUsuarioId = "001003.1234567890.1234";
-        oauthToken.accessToken = "00f1ee9...";
-        oauthToken.idToken = "eyJraWQiOiI...";
         oauthToken.emailProveedor = "user@appleid.example.com";
         
         assertEquals("apple", oauthToken.proveedor);
-        assertNotNull(oauthToken.idToken);
-    }
-    
-    @Test
-    @DisplayName("Should handle refresh token for OAuth provider")
-    void testOAuthTokenRefreshToken() {
-        oauthToken.refreshToken = "refresh_token_abc123";
-        
-        assertNotNull(oauthToken.refreshToken);
-        assertEquals("refresh_token_abc123", oauthToken.refreshToken);
     }
     
     @Test
@@ -208,14 +192,6 @@ class OAuthTokenTest {
         assertTrue(oauthToken.fotoUrl.contains("example.com"));
     }
     
-    @Test
-    @DisplayName("Should handle expiration timestamp")
-    void testTokenExpirationTimestamp() {
-        oauthToken.expiraEn = LocalDateTime.now().plusSeconds(3600);
-        
-        assertNotNull(oauthToken.expiraEn);
-        assertTrue(oauthToken.expiraEn.isAfter(LocalDateTime.now()));
-    }
 }
 
 @DisplayName("SesionActiva Model Tests")
@@ -235,8 +211,6 @@ class SesionActivaTest {
         sesion.dispositivoId = "device-123";
         sesion.userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
         sesion.ipAddress = "192.168.1.1";
-        sesion.navegador = "Chrome";
-        sesion.sistemaOperativo = "Windows";
         sesion.ultimaActividadEn = LocalDateTime.now();
         sesion.estActiva = true;
         
@@ -246,41 +220,12 @@ class SesionActivaTest {
     }
     
     @Test
-    @DisplayName("Should track browser information")
-    void testBrowserTracking() {
-        sesion.navegador = "Firefox";
-        sesion.userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:89.0)";
-        
-        assertEquals("Firefox", sesion.navegador);
-        assertTrue(sesion.userAgent.contains("Firefox") || sesion.userAgent.contains("rv:89.0"));
-    }
-    
-    @Test
-    @DisplayName("Should track operating system information")
-    void testOSTracking() {
-        sesion.sistemaOperativo = "macOS";
-        sesion.userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)";
-        
-        assertEquals("macOS", sesion.sistemaOperativo);
-        assertTrue(sesion.userAgent.contains("Mac"));
-    }
-    
-    @Test
     @DisplayName("Should track last activity timestamp")
     void testLastActivityTracking() {
         LocalDateTime now = LocalDateTime.now();
         sesion.ultimaActividadEn = now;
         
         assertEquals(now, sesion.ultimaActividadEn);
-    }
-    
-    @Test
-    @DisplayName("Should track JWT token")
-    void testJwtTokenTracking() {
-        sesion.ultimoJwtToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...";
-        
-        assertNotNull(sesion.ultimoJwtToken);
-        assertTrue(sesion.ultimoJwtToken.startsWith("eyJ"));
     }
     
     @Test

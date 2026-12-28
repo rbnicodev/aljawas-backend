@@ -30,11 +30,6 @@ public class CuentasOAuthService {
                               String nombre, String fotoUrl) {
     }
 
-    /** Tokens devueltos por el proveedor (se guardan para futuras llamadas a su API). */
-    public record TokensProveedor(String accessToken, String refreshToken, String idToken, String tokenType,
-                                  Integer expiresIn, String scope) {
-    }
-
     @Inject
     EntityManager em;
 
@@ -46,7 +41,7 @@ public class CuentasOAuthService {
      * @throws ApiException si no se puede asociar o el usuario no puede entrar
      */
     @Transactional
-    public UsuarioAutenticado vincular(PerfilOAuth perfil, TokensProveedor tokens) {
+    public UsuarioAutenticado vincular(PerfilOAuth perfil) {
         OAuthToken cuenta = OAuthToken.findByProveedorUsuarioId(perfil.proveedor(), perfil.idProveedor());
         if (cuenta == null) {
             Integer usuarioId = usuarioPorEmail(perfil);
@@ -66,18 +61,10 @@ public class CuentasOAuthService {
             verificarDisponible(cuenta.usuarioId);
         }
 
-        LocalDateTime ahora = LocalDateTime.now();
-        cuenta.accessToken = tokens.accessToken();
-        cuenta.refreshToken = tokens.refreshToken();
-        cuenta.idToken = tokens.idToken();
-        cuenta.tokenType = tokens.tokenType() != null ? tokens.tokenType() : "Bearer";
-        cuenta.expiresIn = tokens.expiresIn();
-        cuenta.expiraEn = tokens.expiresIn() != null ? ahora.plusSeconds(tokens.expiresIn()) : null;
-        cuenta.scope = tokens.scope();
         cuenta.emailProveedor = perfil.email();
         cuenta.nombreProveedor = perfil.nombre();
         cuenta.fotoUrl = perfil.fotoUrl();
-        cuenta.actualizadoEn = ahora;
+        cuenta.actualizadoEn = LocalDateTime.now();
         cuenta.persist();
         String nombre = (String) em.createNativeQuery("SELECT nombre FROM usuarios WHERE id = :id")
             .setParameter("id", cuenta.usuarioId)

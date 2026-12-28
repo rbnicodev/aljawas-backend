@@ -52,51 +52,6 @@ public class JwtParser {
     }
     
     /**
-     * Obtiene un claim específico del JWT
-     */
-    public static Object getClaim(String token, String claimName) {
-        Map<String, Object> claims = parseJwtClaims(token);
-        return claims.get(claimName);
-    }
-    
-    /**
-     * Obtiene un claim como String
-     */
-    public static String getClaimAsString(String token, String claimName) {
-        Object claim = getClaim(token, claimName);
-        return claim != null ? claim.toString() : null;
-    }
-    
-    /**
-     * Decodificar header del JWT
-     */
-    public static Map<String, Object> parseJwtHeader(String token) {
-        try {
-            if (token == null || token.isBlank()) {
-                throw new IllegalArgumentException("Token cannot be null or empty");
-            }
-            
-            String[] parts = token.split("\\.");
-            if (parts.length != 3) {
-                throw new IllegalArgumentException("Invalid JWT format: expected 3 parts");
-            }
-            
-            // Decodificar header (primera parte)
-            String header = new String(Base64.getUrlDecoder().decode(addPadding(parts[0])));
-            
-            @SuppressWarnings("unchecked")
-            Map<String, Object> headerData = mapper.readValue(header, Map.class);
-            
-            log.debug("Successfully parsed JWT header");
-            return headerData;
-            
-        } catch (Exception e) {
-            log.error("Error parsing JWT header", e);
-            throw new RuntimeException("Failed to parse JWT header: " + e.getMessage(), e);
-        }
-    }
-    
-    /**
      * Agrega padding al string Base64 URL-safe si es necesario
      */
     private static String addPadding(String input) {
