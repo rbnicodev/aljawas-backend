@@ -11,7 +11,9 @@ import com.aljawas.backend.inventario.model.MovimientoInventario;
 import com.aljawas.backend.inventario.model.MovimientoInventario.Tipo;
 import com.aljawas.backend.inventario.model.Producto;
 import com.aljawas.backend.payments.dto.MovimientoRequest;
-import com.aljawas.backend.payments.service.CargosInventarioService;
+import com.aljawas.backend.payments.model.CategoriaContable;
+import com.aljawas.backend.payments.model.Movimiento;
+import com.aljawas.backend.payments.service.CargosAutomaticosService;
 import com.aljawas.backend.payments.service.TesoreriaService;
 import com.aljawas.backend.shared.error.ApiException;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -37,7 +39,7 @@ import java.util.Map;
  *       antiguo. Lo repuesto de más solo suma existencias: ni deja saldo a favor ni compensa otros productos.</li>
  *   <li>Quien gestiona (tesorería y junta) lleva el catálogo, las compras del local y los recuentos.</li>
  * </ul>
- * Cada consumo tiene su propio cargo en tesorería ({@link CargosInventarioService}), que se rehace cuando cambia lo
+ * Cada consumo tiene su propio cargo en tesorería ({@link CargosAutomaticosService}), que se rehace cuando cambia lo
  * que queda por reponer.
  */
 @ApplicationScoped
@@ -50,7 +52,7 @@ public class InventarioService {
     EntityManager em;
 
     @Inject
-    CargosInventarioService cargos;
+    CargosAutomaticosService cargos;
 
     @Inject
     TesoreriaService tesoreria;
@@ -315,8 +317,8 @@ public class InventarioService {
         }
         String concepto = "Consumo · " + c.pendiente + " × " + p.nombre
             + (c.pendiente < c.cantidad ? " (repuestas " + (c.cantidad - c.pendiente) + " de " + c.cantidad + ")" : "");
-        cargos.sincronizar(c.localId, c.usuarioId, c.id, c.fecha.toLocalDate(), concepto,
-            c.precioUnitario.multiply(BigDecimal.valueOf(c.pendiente)), motivo);
+        cargos.sincronizar(Movimiento.ORIGEN_INVENTARIO, c.id, CategoriaContable.CONSUMICIONES, c.localId, c.usuarioId,
+            c.fecha.toLocalDate(), concepto, c.precioUnitario.multiply(BigDecimal.valueOf(c.pendiente)), motivo);
     }
 
     private List<MovimientoInventario> consumosSinReponer(Integer usuarioId, Integer productoId) {

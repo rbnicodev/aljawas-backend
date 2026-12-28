@@ -11,11 +11,15 @@ import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.locks.LockSupport;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
@@ -237,6 +241,93 @@ class TesoreriaTest {
         como(tesorero()).get("/api/tesoreria/movimientos?anulados=true&usuarioId=" + ana).then()
             .body("data.motivoAnulacion", hasItem("Reserva cancelada"))
             .body("data.anulado", not(hasItem(false)));
+    }
+
+    /** La fila se retiene hasta que las dos peticiones esperan: la segunda debe ver lo que hizo la primera. */
+    @Test
+    void aprobarUnGastoDosVecesALaVezSoloLoDevuelveUnaVez() throws Exception {
+        Integer gasto = como(socio(ana)).body(Map.of("fecha", hoy, "concepto", "Bombillas", "importe", 12.4))
+            .post("/api/tesoreria/mi-cuenta/gastos").then().statusCode(201).extract().path("data.id");
+        Map<String, Object> cuerpo = Map.of("categoriaId", categoria("MATERIAL"), "cuentaId", caja);
+        List<CompletableFuture<Integer>> respuestas = new ArrayList<>();
+        QuarkusTransaction.requiringNew().run(() -> {
+            em.createNativeQuery("SELECT id FROM movimientos WHERE id = :id FOR UPDATE").setParameter("id", gasto).getSingleResult();
+            for (int i = 0; i < 2; i++) {
+                respuestas.add(CompletableFuture.supplyAsync(() -> como(tesorero()).body(cuerpo)
+                    .post("/api/tesoreria/movimientos/" + gasto + "/aprobar").statusCode(), r -> new Thread(r).start()));
+            }
+            LockSupport.parkNanos(Duration.ofMillis(1500).toNanos());
+        });
+        assertEquals(List.of(200, 409), List.of(respuestas.get(0).get(), respuestas.get(1).get()).stream().sorted().toList());
+        como(socio(ana)).get("/api/tesoreria/mi-cuenta").then().body("data.saldo", equalTo(0.0f));
+        como(tesorero()).get("/api/tesoreria/cuentas").then().body("data[0].saldo", equalTo(-12.4f));
+    }
+
+    @Test
+    void ponerLaCuotaACeroPorErrorSePuedeRectificar() {
+        fijarCuotaDeEsteMes(10);
+        assertEquals(3, cuotas.generar(local, YearMonth.now()));
+        // La de Luis la anula el tesorero a propósito: esa no vuelve
+        Integer deLuis = como(tesorero()).get("/api/tesoreria/movimientos?usuarioId=" + luis).then().extract().path("data[0].id");
+        como(tesorero()).body(Map.of("motivo", "Perdonada")).post("/api/tesoreria/movimientos/" + deLuis + "/anular").then().statusCode(200);
+
+        fijarCuotaDeEsteMes(0);
+        assertEquals(0, cuotas.generar(local, YearMonth.now()));
+        fijarCuotaDeEsteMes(10);
+        assertEquals(2, cuotas.generar(local, YearMonth.now()));
+        assertEquals(0, cuotas.generar(local, YearMonth.now()));
+        como(socio(ana)).get("/api/tesoreria/mi-cuenta").then().body("data.saldo", equalTo(10.0f));
+        como(socio(luis)).get("/api/tesoreria/mi-cuenta").then().body("data.saldo", equalTo(0));
+    }
+
+    @Test
+    void cambiarElPrecioOLaFechaPoneAlDiaLasReservasYaHechas() {
+        como(gestorMesas()).body(Map.of("nombre", "Comida", "orden", 1, "diasDesdeInicio", 0, "horaInicio", "14:00:00"))
+            .post("/api/mesas/plantillas").then().statusCode(201);
+        LocalDate dia = LocalDate.now().plusDays(20);
+        Integer programa = como(gestorMesas()).body(Map.of("nombre", "Fiestas", "fechaInicio", dia.toString()))
+            .post("/api/mesas/programas").then().statusCode(201).extract().path("data.id");
+        Integer turno = como(gestorMesas()).get("/api/mesas/programas/" + programa + "/turnos").then().extract().path("data[0].id");
+        Integer plato = como(gestorMesas()).body(Map.of("tipo", "principal", "nombre", "Paella"))
+            .post("/api/mesas/turnos/" + turno + "/menu/platos").then().statusCode(201).extract().path("data.id");
+        // Reservan antes de que haya precio
+        for (Integer socio : List.of(ana, luis)) {
+            como(socio(socio)).body(Map.of("ninos", 1, "comensales", List.of(Map.of("principalId", plato))))
+                .post("/api/mesas/turnos/" + turno + "/reservas").then().statusCode(201);
+        }
+        precios(turno, 18, 9);
+        como(socio(ana)).get("/api/tesoreria/mi-cuenta").then().body("data.saldo", equalTo(27.0f));
+        como(socio(ana)).get("/api/mesas/reservas/mias").then().body("data[0].precioTotal", equalTo(27.0f));
+
+        // El tesorero perdona a Luis: no se le vuelve a cargar aunque cambie el turno o el precio
+        Integer deLuis = como(tesorero()).get("/api/tesoreria/movimientos?usuarioId=" + luis).then().extract().path("data[0].id");
+        como(tesorero()).body(Map.of("motivo", "Invitado")).post("/api/tesoreria/movimientos/" + deLuis + "/anular").then().statusCode(200);
+
+        como(gestorMesas()).body(Map.of("nombre", "Comida grande", "fecha", dia.plusDays(1).toString(), "horaInicio", "14:00:00"))
+            .put("/api/mesas/turnos/" + turno).then().statusCode(200);
+        como(socio(ana)).get("/api/tesoreria/mi-cuenta/movimientos").then()
+            .body("data.concepto", contains("Menú · Comida grande (1 adulto, 1 niño)"))
+            .body("data.fecha", contains(dia.plusDays(1).toString()));
+        como(gestorMesas()).body(Map.of("nombre", "Fiestas", "fechaInicio", dia.plusDays(5).toString()))
+            .put("/api/mesas/programas/" + programa).then().statusCode(200);
+        como(socio(ana)).get("/api/tesoreria/mi-cuenta/movimientos").then()
+            .body("data.fecha", contains(dia.plusDays(6).toString()));
+
+        precios(turno, 20, 10);
+        como(socio(ana)).get("/api/tesoreria/mi-cuenta").then().body("data.saldo", equalTo(30.0f));
+        como(socio(luis)).get("/api/tesoreria/mi-cuenta").then().body("data.saldo", equalTo(0));
+        precios(turno, 0, 0);
+        como(socio(ana)).get("/api/tesoreria/mi-cuenta").then().body("data.saldo", equalTo(0));
+    }
+
+    private void precios(Integer turno, int adulto, int nino) {
+        como(gestorMesas()).body(Map.of("precioMenuAdulto", adulto, "precioMenuNino", nino))
+            .put("/api/mesas/turnos/" + turno + "/menu/precios").then().statusCode(200);
+    }
+
+    private void fijarCuotaDeEsteMes(int importe) {
+        como(tesorero()).body(Map.of("importe", importe, "desde", YearMonth.now().toString()))
+            .put("/api/tesoreria/cuota").then().statusCode(200);
     }
 
     private Integer apuntar(Map<String, Object> cuerpo) {

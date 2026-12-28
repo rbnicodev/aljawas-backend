@@ -473,7 +473,8 @@ public class TesoreriaService {
 
     private Movimiento bloquear(Integer localId, Integer id) {
         Movimiento m = movimiento(localId, id);
-        em.lock(m, LockModeType.PESSIMISTIC_WRITE);
+        // refresh y no lock: relee la fila, por si otra petición la ha cambiado mientras se esperaba el bloqueo
+        em.refresh(m, LockModeType.PESSIMISTIC_WRITE);
         return m;
     }
 

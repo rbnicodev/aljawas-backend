@@ -13,7 +13,9 @@ import com.aljawas.backend.mesas.model.PlatoMesa;
 import com.aljawas.backend.mesas.model.ReservaMesa;
 import com.aljawas.backend.mesas.model.ReservaMesaComensal;
 import com.aljawas.backend.mesas.model.TurnoMesa;
-import com.aljawas.backend.payments.service.CargosMenuService;
+import com.aljawas.backend.payments.model.CategoriaContable;
+import com.aljawas.backend.payments.model.Movimiento;
+import com.aljawas.backend.payments.service.CargosAutomaticosService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
@@ -47,7 +49,7 @@ public class ReservaMesaService {
     ParametrosMesaService parametros;
 
     @Inject
-    CargosMenuService cargos;
+    CargosAutomaticosService cargos;
 
     @Transactional
     public ReservaMesaResponse crear(JwtPrincipal principal, Integer turnoId, ReservaMesaRequest req) {
@@ -104,9 +106,10 @@ public class ReservaMesaService {
 
     @Transactional
     public ReservaMesaResponse actualizar(JwtPrincipal principal, Integer reservaId, ReservaMesaRequest req) {
+        // Siempre primero el turno y luego la reserva, para no cruzarse con recalcular
+        TurnoMesa turno = bloquearTurnoDeReserva(reservaId);
         ReservaMesa reserva = bloquearReserva(reservaId);
         verificarLocal(principal, reserva.getLocalId());
-        TurnoMesa turno = bloquearTurno(reserva.getTurnoId());
         boolean gestor = principal.tienePermiso(PERMISO_GESTIONAR);
         ReglasMesa.ModoEdicion modo = verificarAcceso(principal, reserva, turno, gestor, false);
 
@@ -127,9 +130,10 @@ public class ReservaMesaService {
 
     @Transactional
     public ReservaEliminada eliminar(JwtPrincipal principal, Integer reservaId) {
+        // Siempre primero el turno y luego la reserva, para no cruzarse con recalcular
+        TurnoMesa turno = bloquearTurnoDeReserva(reservaId);
         ReservaMesa reserva = bloquearReserva(reservaId);
         verificarLocal(principal, reserva.getLocalId());
-        TurnoMesa turno = bloquearTurno(reserva.getTurnoId());
         boolean gestor = principal.tienePermiso(PERMISO_GESTIONAR);
         verificarAcceso(principal, reserva, turno, gestor, true);
 
@@ -137,7 +141,7 @@ public class ReservaMesaService {
             .setParameter("reservaId", reserva.getId())
             .executeUpdate();
         em.remove(reserva);
-        cargos.anular(reserva.getId());
+        cargos.anular(Movimiento.ORIGEN_MENU, reserva.getId(), "Reserva cancelada");
         return new ReservaEliminada(reserva.getUsuarioId(), turno);
     }
 
@@ -342,8 +346,35 @@ public class ReservaMesaService {
     private void sincronizarCargo(ReservaMesa reserva, TurnoMesa turno) {
         String personas = reserva.getComensales() + (reserva.getComensales() == 1 ? " adulto" : " adultos")
             + (reserva.getNinos() > 0 ? ", " + reserva.getNinos() + (reserva.getNinos() == 1 ? " niño" : " niños") : "");
-        cargos.sincronizar(reserva.getLocalId(), reserva.getUsuarioId(), reserva.getId(), turno.getFecha(),
-            "Menú · " + turno.getNombre() + " (" + personas + ")", reserva.getPrecioTotal());
+        cargos.sincronizar(Movimiento.ORIGEN_MENU, reserva.getId(), CategoriaContable.COMIDAS, reserva.getLocalId(),
+            reserva.getUsuarioId(), turno.getFecha(), "Menú · " + turno.getNombre() + " (" + personas + ")",
+            reserva.getPrecioTotal(), reserva.getPrecioTotal().signum() > 0 ? "Reserva modificada" : "Reserva sin importe");
+    }
+
+    /**
+     * Pone al día las reservas ya hechas y sus cargos tras cambiar los precios del menú o el nombre o la fecha del
+     * turno. Si tesorería anuló el cargo de una reserva, no se le vuelve a cargar.
+     *
+     * @param conPrecios si además se recalcula el importe con los precios actuales del menú
+     */
+    @Transactional
+    public void recalcular(TurnoMesa turno, boolean conPrecios) {
+        em.flush();
+        em.lock(turno, LockModeType.PESSIMISTIC_WRITE);
+        MenuMesa menu = menuDeTurno(turno.getId());
+        List<ReservaMesa> reservas = em.createQuery("SELECT r FROM ReservaMesa r WHERE r.turnoId = :t ORDER BY r.id", ReservaMesa.class)
+            .setParameter("t", turno.getId())
+            .getResultList();
+        for (ReservaMesa r : reservas) {
+            boolean perdonada = r.getPrecioTotal().signum() > 0 && !cargos.tieneCargo(Movimiento.ORIGEN_MENU, r.getId());
+            if (conPrecios) {
+                r.setPrecioTotal(ReglasMesa.precioReserva(r.getComensales(), r.getNinos(),
+                    menu.getPrecioAdulto(), menu.getPrecioNino()));
+            }
+            if (!perdonada) {
+                sincronizarCargo(r, turno);
+            }
+        }
     }
 
     /** Suma de adultos y niños ya reservados en el turno, excluyendo {@code excluirReservaId}. */
@@ -388,6 +419,12 @@ public class ReservaMesaService {
             throw new MesasException(Response.Status.NOT_FOUND, "TURNO_NO_ENCONTRADO", "Turno no encontrado");
         }
         return turno;
+    }
+
+    private TurnoMesa bloquearTurnoDeReserva(Integer reservaId) {
+        return em.createQuery("SELECT r.turnoId FROM ReservaMesa r WHERE r.id = :id", Integer.class)
+            .setParameter("id", reservaId).getResultStream().findFirst().map(this::bloquearTurno)
+            .orElseThrow(() -> new MesasException(Response.Status.NOT_FOUND, "RESERVA_NO_ENCONTRADA", "Reserva no encontrada"));
     }
 
     private ReservaMesa bloquearReserva(Integer reservaId) {
