@@ -24,12 +24,6 @@ public class SesionActiva extends PanacheEntityBase {
     @Column(name = "ip_address")
     public String ipAddress;
 
-    @Column(name = "navegador")
-    public String navegador;
-
-    @Column(name = "sistema_operativo")
-    public String sistemaOperativo;
-    
     @Column(name = "iniciado_en", nullable = false)
     public LocalDateTime iniciadoEn = LocalDateTime.now();
 
@@ -39,9 +33,6 @@ public class SesionActiva extends PanacheEntityBase {
     @Column(name = "terminado_en")
     public LocalDateTime terminadoEn;
     
-    @Column(name = "ultimo_jwt_token", columnDefinition = "TEXT")
-    public String ultimoJwtToken;
-
     @Column(name = "est_activa")
     public Boolean estActiva = true;
     

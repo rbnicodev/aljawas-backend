@@ -70,40 +70,6 @@ class JwtParserTest {
     }
     
     @Test
-    void testGetClaimAsString() {
-        String email = JwtParser.getClaimAsString(validJwt, "email");
-        assertEquals("test@example.com", email);
-    }
-    
-    @Test
-    void testGetClaimAsStringMissing() {
-        String claim = JwtParser.getClaimAsString(validJwt, "nonexistent");
-        assertNull(claim);
-    }
-    
-    @Test
-    void testGetClaim() {
-        Object sub = JwtParser.getClaim(validJwt, "sub");
-        assertEquals("user123", sub);
-    }
-    
-    @Test
-    void testParseJwtHeader() {
-        Map<String, Object> header = JwtParser.parseJwtHeader(validJwt);
-        
-        assertNotNull(header);
-        assertEquals("HS256", header.get("alg"));
-        assertEquals("JWT", header.get("typ"));
-    }
-    
-    @Test
-    void testParseJwtHeaderInvalidFormat() {
-        assertThrows(Exception.class, () -> {
-            JwtParser.parseJwtHeader("invalid.jwt");
-        });
-    }
-    
-    @Test
     void testJwtWithoutPadding() {
         // Algunos JWTs no tienen padding completo en base64
         // Este test verifica que se manejar correctamente

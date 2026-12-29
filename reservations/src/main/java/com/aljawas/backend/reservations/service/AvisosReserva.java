@@ -16,6 +16,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 
+import static com.aljawas.backend.mail.Html.escapar;
 import static com.aljawas.backend.auth.annotation.Permisos.RESERVATIONS_APROBAR;
 
 /**
@@ -155,10 +156,4 @@ public class AvisosReserva {
             }
         });
     }
-
-    private static String escapar(String texto) {
-        return texto == null ? "" : texto.replace("&", "&amp;").replace("<", "&lt;")
-            .replace(">", "&gt;").replace("\"", "&quot;");
-    }
-
 }

@@ -29,6 +29,7 @@ import java.util.UUID;
 @ApplicationScoped
 public class CuotasService {
 
+    private static final String MOTIVO_SIN_CUOTA = "Este mes no hay cuota";
     public static final String PARAMETRO = "tesoreria.cuota_mensual";
     public static final String PARAMETRO_DESDE = "tesoreria.cuota_desde";
     public static final String PARAMETRO_ANTERIOR = "tesoreria.cuota_anterior";
@@ -99,9 +100,10 @@ public class CuotasService {
                     .executeUpdate();
             } else {
                 em.createNativeQuery("UPDATE movimientos SET anulado = true, anulado_por = :a, "
-                        + "fecha_anulacion = CURRENT_TIMESTAMP, motivo_anulacion = 'Este mes no hay cuota' "
+                        + "fecha_anulacion = CURRENT_TIMESTAMP, motivo_anulacion = :motivo "
                         + "WHERE local_id = :l AND origen = :o AND origen_ref = :p AND lote IS NOT NULL AND NOT anulado")
                     .setParameter("a", autorId)
+                    .setParameter("motivo", MOTIVO_SIN_CUOTA)
                     .setParameter("l", localId)
                     .setParameter("o", Movimiento.ORIGEN_CUOTA)
                     .setParameter("p", mes.toString())
@@ -111,7 +113,10 @@ public class CuotasService {
         return estado(localId);
     }
 
-    /** Carga la cuota del mes a quien no la tenga (ni la haya tenido). Devuelve cuántas se han creado. */
+    /**
+     * Carga la cuota del mes a quien no la tenga ni la haya tenido; las que se anularon por poner la cuota a 0 no
+     * cuentan, para poder rectificar. Devuelve cuántas se han creado.
+     */
     @Transactional
     public int generar(Integer localId, YearMonth periodo) {
         BigDecimal importe = importeDe(localId, periodo);
@@ -124,13 +129,15 @@ public class CuotasService {
                 + "FROM usuarios u WHERE u.local_id = :l AND u.activo AND NOT COALESCE(u.es_god, false) "
                 + "AND NOT u.exento_cuota AND u.fecha_creacion < :finMes "
                 + "AND NOT EXISTS (SELECT 1 FROM movimientos m WHERE m.local_id = u.local_id AND m.usuario_id = u.id "
-                + "  AND m.origen = 'CUOTA' AND m.origen_ref = :periodo) "
+                + "  AND m.origen = 'CUOTA' AND m.origen_ref = :periodo "
+                + "  AND m.motivo_anulacion IS DISTINCT FROM :motivo) "
                 + "ON CONFLICT (local_id, usuario_id, origen_ref) WHERE origen = 'CUOTA' AND NOT anulado DO NOTHING")
             .setParameter("fecha", periodo.atDay(1))
             .setParameter("concepto", concepto(periodo))
             .setParameter("importe", importe)
             .setParameter("categoria", tesoreria.categoriaDeSistema(CategoriaContable.CUOTAS))
             .setParameter("periodo", periodo.toString())
+            .setParameter("motivo", MOTIVO_SIN_CUOTA)
             .setParameter("lote", UUID.randomUUID().toString())
             .setParameter("l", localId)
             .setParameter("finMes", periodo.plusMonths(1).atDay(1).atStartOfDay())

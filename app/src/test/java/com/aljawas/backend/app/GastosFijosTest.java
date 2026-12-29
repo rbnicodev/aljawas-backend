@@ -96,6 +96,18 @@ class GastosFijosTest {
             .body("data.find { it.id == " + alquiler + " }.cuentaId", equalTo(caja));
     }
 
+    /** El servidor estuvo parado el último día del mes. */
+    @Test
+    void loQueFaltoAFinDeMesSeApuntaLosPrimerosDiasDelSiguiente() {
+        gastosFijos.crear(local, req("Alquiler", 300, null, caja, 31, true), LocalDate.of(2090, 1, 10));
+        gastosFijos.apuntarTodos(LocalDate.of(2090, 1, 30));
+        como(tesorero()).get("/api/tesoreria/pagos-pendientes").then().body("data", hasSize(0));
+        gastosFijos.apuntarTodos(LocalDate.of(2090, 2, 2));
+        gastosFijos.apuntarTodos(LocalDate.of(2090, 2, 3));
+        como(tesorero()).get("/api/tesoreria/pagos-pendientes").then()
+            .body("data", hasSize(1)).body("data[0].fecha", equalTo("2090-01-31"));
+    }
+
     @Test
     void elPagoPendienteSoloSaleDeLaCuentaAlPagarlo() {
         LocalDate marzo = LocalDate.of(2090, 3, 10);

@@ -1,5 +1,7 @@
 package com.aljawas.backend.auth.service;
 
+import static com.aljawas.backend.mail.Html.escapar;
+
 import com.aljawas.backend.auth.model.TokenContrasena;
 import com.aljawas.backend.mail.EmailService;
 import com.aljawas.backend.shared.security.PasswordHasher;
@@ -64,7 +66,7 @@ public class TokenContrasenaService {
             return;
         }
         List<?> filas = em.createNativeQuery(
-                "SELECT id, nombre, local_id FROM usuarios WHERE email = :email AND activo = true")
+                "SELECT id, nombre, local_id FROM usuarios WHERE lower(email) = lower(:email) AND activo = true")
             .setParameter("email", email.trim())
             .getResultList();
         if (filas.isEmpty()) {
@@ -156,10 +158,5 @@ public class TokenContrasenaService {
 
     private String enlace(String token) {
         return frontendBaseUrl + "/restablecer-contrasena?token=" + token;
-    }
-
-    private static String escapar(String texto) {
-        return texto == null ? "" : texto.replace("&", "&amp;").replace("<", "&lt;")
-            .replace(">", "&gt;").replace("\"", "&quot;");
     }
 }

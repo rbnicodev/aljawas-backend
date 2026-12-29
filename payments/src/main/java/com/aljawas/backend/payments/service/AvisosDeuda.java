@@ -1,5 +1,7 @@
 package com.aljawas.backend.payments.service;
 
+import static com.aljawas.backend.mail.Html.escapar;
+
 import com.aljawas.backend.shared.ajustes.Ajuste;
 import com.aljawas.backend.shared.ajustes.Ajustes;
 import com.aljawas.backend.mail.EmailException;
@@ -201,10 +203,5 @@ public class AvisosDeuda {
 
     private static LocalDateTime instante(Object valor) {
         return valor instanceof java.sql.Timestamp t ? t.toLocalDateTime() : (LocalDateTime) valor;
-    }
-
-    private static String escapar(String texto) {
-        return texto == null ? "" : texto.replace("&", "&amp;").replace("<", "&lt;")
-            .replace(">", "&gt;").replace("\"", "&quot;");
     }
 }
