@@ -152,7 +152,13 @@ public class GastosFijosService {
         apuntarTodos(LocalDate.now());
     }
 
-    /** Apunta en todos los locales activos lo que toque hoy; un local que falle no frena a los demás. */
+    /** Días de margen a principios de mes para apuntar lo que quedara del anterior (servidor parado el último día). */
+    private static final int DIAS_REPASO = 3;
+
+    /**
+     * Apunta en todos los locales activos lo que toque hoy y, los primeros días del mes, lo que faltara del anterior.
+     * Un local que falle no frena a los demás.
+     */
     @SuppressWarnings("unchecked")
     public void apuntarTodos(LocalDate hoy) {
         List<Number> locales = QuarkusTransaction.requiringNew().call(() ->
@@ -160,7 +166,10 @@ public class GastosFijosService {
                 + "AND local_id IN (SELECT id FROM locales WHERE activo)").getResultList());
         for (Number local : locales) {
             try {
-                int n = QuarkusTransaction.requiringNew().call(() -> apuntarPendientes(local.intValue(), hoy));
+                int n = QuarkusTransaction.requiringNew().call(() ->
+                    (hoy.getDayOfMonth() <= DIAS_REPASO
+                        ? apuntarPendientes(local.intValue(), hoy.withDayOfMonth(1).minusDays(1)) : 0)
+                        + apuntarPendientes(local.intValue(), hoy));
                 if (n > 0) {
                     LOG.infof("Gastos fijos apuntados en el local %d: %d", local.intValue(), n);
                 }

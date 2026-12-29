@@ -1,5 +1,7 @@
 package com.aljawas.backend.reservations.service;
 
+import static com.aljawas.backend.mail.Html.escapar;
+
 import com.aljawas.backend.shared.ajustes.Ajuste;
 import com.aljawas.backend.shared.ajustes.Ajustes;
 import com.aljawas.backend.mail.EmailException;
@@ -178,10 +180,5 @@ public class RecordatoriosLimpieza {
 
     private static LocalDate fecha(Object valor) {
         return valor instanceof java.sql.Date d ? d.toLocalDate() : (LocalDate) valor;
-    }
-
-    private static String escapar(String texto) {
-        return texto == null ? "" : texto.replace("&", "&amp;").replace("<", "&lt;")
-            .replace(">", "&gt;").replace("\"", "&quot;");
     }
 }

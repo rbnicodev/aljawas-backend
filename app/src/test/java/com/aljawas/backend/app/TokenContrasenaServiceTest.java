@@ -45,10 +45,11 @@ class TokenContrasenaServiceTest {
         String email = "recupera-" + System.nanoTime() + "@example.com";
         crearUsuario(email);
 
-        tokens.solicitarRecuperacion(email);
+        // Escrito con mayúsculas también vale
+        tokens.solicitarRecuperacion(email.replace("recupera", "Recupera"));
         assertEquals(true, requiereCambio(email));
 
-        String token = tokenDelEmail(email);
+        String token = tokenDelEmail(email.replace("recupera", "Recupera"));
         assertTrue(tokens.restablecer(token, "nueva-clave-123"));
         assertFalse(tokens.restablecer(token, "otra-clave-456"));
         assertEquals(false, requiereCambio(email));

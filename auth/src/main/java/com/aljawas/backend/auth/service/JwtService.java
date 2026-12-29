@@ -198,8 +198,8 @@ public class JwtService {
     /**
      * Crea o actualiza una sesión activa
      */
-    public SesionActiva crearSesion(Integer usuarioId, String dispositivoId, String userAgent, 
-                                    String ipAddress, String jwtToken) {
+    public SesionActiva crearSesion(Integer usuarioId, String dispositivoId, String userAgent,
+                                    String ipAddress) {
         SesionActiva sesion = SesionActiva.findByDispositivo(dispositivoId);
         
         if (sesion == null) {
@@ -209,11 +209,7 @@ public class JwtService {
         sesion.usuarioId = usuarioId;
         sesion.userAgent = userAgent;
         sesion.ipAddress = ipAddress;
-        sesion.navegador = extraerNavegador(userAgent);
-        sesion.sistemaOperativo = extraerSO(userAgent);
-        
         sesion.ultimaActividadEn = LocalDateTime.now();
-        sesion.ultimoJwtToken = jwtToken;
         sesion.estActiva = true;
         sesion.persist();
         
@@ -235,24 +231,12 @@ public class JwtService {
         List<RefreshToken> tokens = RefreshToken.find("usuarioId = ?1 AND estActivo = true", usuarioId).list();
         tokens.forEach(RefreshToken::revoke);
     }
-    
-    
-    private String extraerNavegador(String userAgent) {
-        if (userAgent == null) return "Unknown";
-        if (userAgent.contains("Chrome")) return "Chrome";
-        if (userAgent.contains("Firefox")) return "Firefox";
-        if (userAgent.contains("Safari")) return "Safari";
-        if (userAgent.contains("Edge")) return "Edge";
-        return "Unknown";
-    }
-    
-    private String extraerSO(String userAgent) {
-        if (userAgent == null) return "Unknown";
-        if (userAgent.contains("Windows")) return "Windows";
-        if (userAgent.contains("Mac")) return "macOS";
-        if (userAgent.contains("Linux")) return "Linux";
-        if (userAgent.contains("Android")) return "Android";
-        if (userAgent.contains("iPhone") || userAgent.contains("iPad")) return "iOS";
-        return "Unknown";
+
+    /** Cierra la sesión del usuario en todos los dispositivos menos en el indicado. */
+    public void cerrarOtrasSesiones(Integer usuarioId, String dispositivoId) {
+        List<RefreshToken> tokens = RefreshToken.find("usuarioId = ?1 AND estActivo = true", usuarioId).list();
+        tokens.stream().filter(t -> !t.dispositivoId.equals(dispositivoId)).forEach(RefreshToken::revoke);
+        List<SesionActiva> sesiones = SesionActiva.find("usuarioId = ?1 AND estActiva = true", usuarioId).list();
+        sesiones.stream().filter(s -> !s.dispositivoId.equals(dispositivoId)).forEach(SesionActiva::terminarSesion);
     }
 }

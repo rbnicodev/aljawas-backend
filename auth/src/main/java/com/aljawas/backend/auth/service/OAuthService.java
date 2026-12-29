@@ -11,7 +11,6 @@ import com.aljawas.backend.auth.oauth.GoogleTokenResponse;
 import com.aljawas.backend.auth.oauth.GoogleUserInfo;
 import com.aljawas.backend.auth.oauth.GoogleUserInfoClient;
 import com.aljawas.backend.auth.service.CuentasOAuthService.PerfilOAuth;
-import com.aljawas.backend.auth.service.CuentasOAuthService.TokensProveedor;
 import com.aljawas.backend.auth.service.PasswordAuthService.UsuarioAutenticado;
 import com.aljawas.backend.auth.util.JwtParser;
 import com.aljawas.backend.shared.error.ApiException;
@@ -91,8 +90,7 @@ public class OAuthService {
         }
         PerfilOAuth perfil = new PerfilOAuth("google", info.sub, info.email,
             Boolean.TRUE.equals(info.emailVerified), info.name, info.picture);
-        return iniciarSesion(perfil, new TokensProveedor(token.accessToken, token.refreshToken, token.idToken,
-            token.tokenType, token.expiresIn, token.scope), dispositivoId, userAgent, ip);
+        return iniciarSesion(perfil, dispositivoId, userAgent, ip);
     }
 
     public LoginResponse procesarCallbackFacebook(String code, String dispositivoId, String userAgent, String ip) {
@@ -109,8 +107,7 @@ public class OAuthService {
         String foto = info.picture != null && info.picture.data != null ? info.picture.data.url : null;
         // Facebook solo devuelve el email si está confirmado en la cuenta
         PerfilOAuth perfil = new PerfilOAuth("facebook", info.id, info.email, info.email != null, info.name, foto);
-        return iniciarSesion(perfil, new TokensProveedor(token.accessToken, null, null, token.tokenType,
-            token.expiresIn, null), dispositivoId, userAgent, ip);
+        return iniciarSesion(perfil, dispositivoId, userAgent, ip);
     }
 
     public LoginResponse procesarCallbackApple(String code, String dispositivoId, String userAgent, String ip) {
@@ -135,13 +132,11 @@ public class OAuthService {
         // Apple envía email_verified como booleano o como texto "true"
         boolean verificado = "true".equals(String.valueOf(claims.get("email_verified")));
         PerfilOAuth perfil = new PerfilOAuth("apple", sub, (String) claims.get("email"), verificado, null, null);
-        return iniciarSesion(perfil, new TokensProveedor(token.accessToken, token.refreshToken, token.idToken,
-            token.tokenType, token.expiresIn, null), dispositivoId, userAgent, ip);
+        return iniciarSesion(perfil, dispositivoId, userAgent, ip);
     }
 
-    private LoginResponse iniciarSesion(PerfilOAuth perfil, TokensProveedor tokens, String dispositivoId,
-                                        String userAgent, String ip) {
-        UsuarioAutenticado usuario = cuentas.vincular(perfil, tokens);
+    private LoginResponse iniciarSesion(PerfilOAuth perfil, String dispositivoId, String userAgent, String ip) {
+        UsuarioAutenticado usuario = cuentas.vincular(perfil);
         log.infof("Login con %s del usuario %d", perfil.proveedor(), usuario.usuarioId());
         return sesiones.abrirSesion(usuario, dispositivoId, userAgent, ip);
     }

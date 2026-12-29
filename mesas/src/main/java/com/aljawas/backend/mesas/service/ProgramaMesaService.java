@@ -6,6 +6,7 @@ import com.aljawas.backend.mesas.model.PlatoMesa;
 import com.aljawas.backend.mesas.model.ProgramaMesa;
 import com.aljawas.backend.mesas.model.TurnoMesa;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
@@ -26,6 +27,9 @@ public class ProgramaMesaService {
 
     @PersistenceContext
     private EntityManager em;
+
+    @Inject
+    ReservaMesaService reservas;
 
     public List<PlantillaTurnoMesa> plantillas(Integer localId) {
         return em.createQuery(
@@ -119,6 +123,7 @@ public class ProgramaMesaService {
                 t.setAvisoPlazoEn(null);
             });
             programa.setFechaInicio(fechaInicio);
+            turnos.forEach(t -> reservas.recalcular(t, false));
         }
         programa.setNombre(nombre.trim());
         return programa;
@@ -173,6 +178,7 @@ public class ProgramaMesaService {
         turno.setNombre(nombre.trim());
         turno.setFecha(fecha);
         turno.setHoraInicio(horaInicio);
+        reservas.recalcular(turno, false);
         return turno;
     }
 
@@ -204,8 +210,7 @@ public class ProgramaMesaService {
         }
         MenuMesa menuOrigen = menuDeTurno(turnoOrigenId);
         MenuMesa menuDestino = menuDeTurno(turnoDestinoId);
-        menuDestino.setPrecioAdulto(menuOrigen.getPrecioAdulto());
-        menuDestino.setPrecioNino(menuOrigen.getPrecioNino());
+        cambiarPrecios(menuDestino, destino, menuOrigen.getPrecioAdulto(), menuOrigen.getPrecioNino());
         java.util.Set<String> existentes = new java.util.HashSet<>();
         platosDeMenu(menuDestino.getId()).forEach(p -> existentes.add(p.getNombre()));
         for (PlatoMesa p : platosDeMenu(menuOrigen.getId())) {
@@ -267,6 +272,7 @@ public class ProgramaMesaService {
         return turno;
     }
 
+    /** Cambia los precios del menú; las reservas ya hechas pasan a costar lo mismo que las nuevas. */
     @Transactional
     public MenuMesa actualizarPreciosMenu(Integer turnoId, BigDecimal precioAdulto, BigDecimal precioNino) {
         if (precioAdulto == null || precioNino == null || precioAdulto.signum() < 0 || precioNino.signum() < 0) {
@@ -274,9 +280,18 @@ public class ProgramaMesaService {
                 "Indica precio de menú de adulto y de niño (>= 0)");
         }
         MenuMesa menu = menuDeTurno(turnoId);
-        menu.setPrecioAdulto(precioAdulto.setScale(2, RoundingMode.HALF_UP));
-        menu.setPrecioNino(precioNino.setScale(2, RoundingMode.HALF_UP));
+        cambiarPrecios(menu, turno(turnoId), precioAdulto.setScale(2, RoundingMode.HALF_UP),
+            precioNino.setScale(2, RoundingMode.HALF_UP));
         return menu;
+    }
+
+    private void cambiarPrecios(MenuMesa menu, TurnoMesa turno, BigDecimal adulto, BigDecimal nino) {
+        if (menu.getPrecioAdulto().compareTo(adulto) == 0 && menu.getPrecioNino().compareTo(nino) == 0) {
+            return;
+        }
+        menu.setPrecioAdulto(adulto);
+        menu.setPrecioNino(nino);
+        reservas.recalcular(turno, true);
     }
 
     public MenuMesa menuDeTurno(Integer turnoId) {

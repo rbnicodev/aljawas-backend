@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-23 · 281 tests en verde (`mvn verify`) · última migración V51
+**Última revisión**: 2026-12-28 · 277 tests en verde (`mvn verify`) · última migración V52
 
 ---
 
@@ -208,7 +208,7 @@ Plazos (por turno, horas antes del inicio):
 - `GET /api/mesas/turnos/proximos`: turnos que no han empezado con programa, precios, nº de platos, aforo, la reserva
   del usuario (`miReservaId`), su `modo` (LIBRE, SOLO_AUMENTAR, CERRADA) y los límites de borrado y edición.
 
-Cobro de menús: cada reserva con importe genera un **cargo** en la cuenta del socio (tesorería, categoría «Comidas y cenas», `origen = MENU_MESA`). Al cambiar el importe se anula y se crea otro; al borrar la reserva se anula. Una reserva ya pagada se puede modificar: el saldo del socio lo refleja.
+Cobro de menús: cada reserva con importe genera un **cargo** en la cuenta del socio (tesorería, categoría «Comidas y cenas», `origen = MENU_MESA`). Al cambiar el importe se anula y se crea otro; al borrar la reserva se anula. Una reserva ya pagada se puede modificar: el saldo del socio lo refleja. Al cambiar los precios del menú se recalculan las reservas ya hechas, y al mover o renombrar el turno, la fecha y el concepto de sus cargos; si tesorería anuló un cargo, no vuelve a cargarse.
 
 ### 4b. Módulo PARÁMETROS
 Parámetros por local (tabla `parametros`, sembrados al crear el local desde `ParametrosPorDefecto`):
@@ -243,7 +243,8 @@ Modelo:
 - **Saldo del socio** = cargos + pagos al socio − cobros − gastos aprobados (positivo = debe).
 - **Cuotas**: parámetro `tesoreria.cuota_mensual` (0 = sin cuotas) y `usuarios.exento_cuota`. `CuotasProgramadas`
   genera cada día (03:15, `aljawas.tesoreria.cron-cuotas`) las del mes en curso que falten, a los socios activos no
-  exentos dados de alta antes de fin de mes. Una cuota anulada no se regenera.
+  exentos dados de alta antes de fin de mes. Una cuota anulada no se regenera, salvo las
+  que se anularon por poner la cuota a 0: si se rectifica, la próxima generación las vuelve a cargar.
 
 Endpoints (`payments.listar` para leer, `payments.procesar` para apuntar; god con `?localId=`):
 - [x] Socio: `GET /mi-cuenta` (saldo, cuota, exento, gastos pendientes), `GET /mi-cuenta/movimientos`,
@@ -329,6 +330,14 @@ Módulo `mail` (`EmailService` sobre `quarkus-mailer`, SMTP configurable con `AL
 - [x] **Demo pública** (`app/.../demo`, ver DESPLIEGUE.md §12): `socio@demo` / `junta@demo` (contraseña `demo`) crean
   una peña de ejemplo para cada visitante, que se borra a la hora. Solo con `ALJAWAS_DEMO=true`, en una instalación
   aparte (otra BBDD, otras claves JWT, correo simulado).
+- [x] **Auditoría del código** (V52). Aprobar un gasto dos veces a la vez ya no lo reembolsa dos veces; los gastos fijos
+  de fin de mes se repasan los tres primeros días del siguiente; cambiar la contraseña cierra los demás dispositivos;
+  el email no distingue mayúsculas al entrar ni al recuperar la contraseña; ya no se guardan el JWT de cada sesión ni
+  los tokens de Google, Facebook y Apple. Los cargos automáticos (mesas y existencias) van por `CargosAutomaticosService`.
+- [ ] Cambiar la cuota del mes en curso también cambia las cuotas apuntadas a mano a varios socios (`CuotasService.fijarCuota`
+  filtra por `lote`, que también llevan esas): decidir si se respetan.
+- [ ] Borrar en una migración futura las columnas que quedaron vacías en V52 (`sesiones_activas.ultimo_jwt_token` y
+  los tokens de `oauth_tokens`).
 - [ ] El rol Socio no tiene `reservations.cancelar`: decidir si los socios cancelan sus reservas (se activa desde
   Ajustes → Roles).
 
@@ -340,6 +349,6 @@ Módulo `mail` (`EmailService` sobre `quarkus-mailer`, SMTP configurable con `AL
 - 401 sin autenticar, 403 sin permiso, 404 si el recurso no existe **o es de otro local**.
 - **Permisos**: un permiso nuevo se crea en una migración y se concede por nombre de rol (`WHERE r.nombre IN (...)`), así llega al rol global y a sus copias en cada local.
 - Parámetros configurables por local en la tabla `parametros`; los nuevos se añaden a `ParametrosPorDefecto` y su tooltip a `parametros.properties`.
-- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V51).
+- Migraciones Flyway en `app/src/main/resources/db/migration`, numeración correlativa (la última es V52).
 - Tests: los módulos usan H2 en memoria; `app` usa la BBDD PostgreSQL `aljawas_test` (ver README).
 - Git Flow (ver `AGENTS.md`).

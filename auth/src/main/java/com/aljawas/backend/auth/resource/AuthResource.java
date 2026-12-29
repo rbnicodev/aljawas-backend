@@ -294,7 +294,7 @@ public class AuthResource {
 
     /**
      * PUT /api/auth/password
-     * Cambia la contraseña del usuario autenticado. Requiere la contraseña actual.
+     * Cambia la contraseña del usuario autenticado. Requiere la contraseña actual. Cierra sus otras sesiones.
      */
     @PUT
     @Path("/password")
@@ -307,7 +307,8 @@ public class AuthResource {
             throw new ApiException(Response.Status.BAD_REQUEST, "CONTRASENA_CORTA", "La contraseña debe tener al menos " + PasswordHasher.LONGITUD_MINIMA + " caracteres");
         }
         JwtPrincipal principal = (JwtPrincipal) securityContext.getUserPrincipal();
-        if (!passwordAuthService.cambiarContrasena(principal.getUserId(), request.passwordActual, request.passwordNueva)) {
+        if (!passwordAuthService.cambiarContrasena(principal.getUserId(), principal.getPayload().dispositivo_id,
+                request.passwordActual, request.passwordNueva)) {
             throw new ApiException(Response.Status.BAD_REQUEST, "CONTRASENA_INCORRECTA", "La contraseña actual no es correcta");
         }
     }
