@@ -66,15 +66,30 @@ public class CuotasService {
     public CuotaResponse estado(Integer localId) {
         YearMonth mes = YearMonth.now();
         Optional<YearMonth> desde = desde(localId).filter(d -> d.isAfter(mes));
-        long cargadas = ((Number) em.createNativeQuery("SELECT count(*) FROM movimientos WHERE local_id = :l "
+        return new CuotaResponse(cuota(localId),
+            desde.map(d -> parametros.decimal(localId, PARAMETRO).orElse(BigDecimal.ZERO)).orElse(null),
+            desde.map(YearMonth::toString).orElse(null), mes.toString(), cargadas(localId, mes),
+            diaCarga(localId), cargadas(localId, mes.plusMonths(1)));
+    }
+
+    private long cargadas(Integer localId, YearMonth periodo) {
+        return ((Number) em.createNativeQuery("SELECT count(*) FROM movimientos WHERE local_id = :l "
                 + "AND origen = :o AND origen_ref = :p AND NOT anulado")
             .setParameter("l", localId)
             .setParameter("o", Movimiento.ORIGEN_CUOTA)
-            .setParameter("p", mes.toString())
+            .setParameter("p", periodo.toString())
             .getSingleResult()).longValue();
-        return new CuotaResponse(cuota(localId),
-            desde.map(d -> parametros.decimal(localId, PARAMETRO).orElse(BigDecimal.ZERO)).orElse(null),
-            desde.map(YearMonth::toString).orElse(null), mes.toString(), cargadas);
+    }
+
+    private int diaCarga(Integer localId) {
+        return parametros.entero(localId, PARAMETRO_DIA).orElse(0);
+    }
+
+    /** Cambia el día de carga; las cuotas ya cargadas se quedan como están. */
+    @Transactional
+    public CuotaResponse fijarDiaCarga(Integer localId, int dia) {
+        guardar(localId, PARAMETRO_DIA, String.valueOf(dia));
+        return estado(localId);
     }
 
     /**
@@ -130,7 +145,7 @@ public class CuotasService {
     @Transactional
     public int generarPendientes(Integer localId, LocalDate hoy) {
         YearMonth mes = YearMonth.from(hoy);
-        int dia = parametros.entero(localId, PARAMETRO_DIA).orElse(0);
+        int dia = diaCarga(localId);
         int creadas = cargar(localId, mes);
         // En meses más cortos, el último día
         boolean toca = dia > 0 && hoy.getDayOfMonth() >= Math.min(dia, mes.lengthOfMonth());

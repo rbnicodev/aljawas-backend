@@ -297,6 +297,8 @@ class TesoreriaTest {
         como(socio(ana)).get("/api/tesoreria/mi-cuenta/movimientos").then()
             .body("data.fecha", contains(siguiente.atDay(1).toString(), mes.atDay(1).toString()));
 
+        como(tesorero()).get("/api/tesoreria/cuota").then().body("data.cargadas", equalTo(3)).body("data.adelantadas", equalTo(3));
+
         // Un cambio para el mes que viene corrige las que ya se cargaron, y solo esas
         como(tesorero()).body(Map.of("importe", 12)).put("/api/tesoreria/cuota").then().statusCode(200);
         como(socio(ana)).get("/api/tesoreria/mi-cuenta").then().body("data.saldo", equalTo(22.0f));
@@ -319,7 +321,11 @@ class TesoreriaTest {
     @Test
     void conCeroLaCuotaNoSeAdelanta() {
         fijarCuotaDeEsteMes(10);
-        parametros.actualizar(local, CuotasService.PARAMETRO_DIA, new ActualizarParametroDto("0", null, null));
+        como(tesorero()).get("/api/tesoreria/cuota").then().body("data.diaCarga", equalTo(28));
+        como(tesorero()).body(Map.of("dia", 32)).put("/api/tesoreria/cuota/dia-carga").then().statusCode(400);
+        como(socio(ana)).body(Map.of("dia", 1)).put("/api/tesoreria/cuota/dia-carga").then().statusCode(403);
+        como(tesorero()).body(Map.of("dia", 0)).put("/api/tesoreria/cuota/dia-carga").then().statusCode(200)
+            .body("data.diaCarga", equalTo(0)).body("data.adelantadas", equalTo(0));
         assertEquals(3, cuotas.generarPendientes(local, YearMonth.now().atEndOfMonth()), "solo la de este mes");
         assertEquals(3, cuotas.generarPendientes(local, YearMonth.now().plusMonths(1).atDay(1)));
     }

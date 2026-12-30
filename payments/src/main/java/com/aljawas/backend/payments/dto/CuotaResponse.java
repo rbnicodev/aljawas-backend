@@ -10,6 +10,9 @@ import java.math.BigDecimal;
  * @param desde          mes (AAAA-MM) del cambio programado; si no hay, null
  * @param mes            mes en curso (AAAA-MM)
  * @param cargadas       socios con la cuota del mes en curso ya cargada
+ * @param diaCarga       día del mes anterior en que se carga la cuota (0 = el día 1 de su mes; 31 = el último día)
+ * @param adelantadas    socios con la cuota del mes que viene ya cargada
  */
-public record CuotaResponse(BigDecimal importe, BigDecimal proximoImporte, String desde, String mes, long cargadas) {
+public record CuotaResponse(BigDecimal importe, BigDecimal proximoImporte, String desde, String mes, long cargadas,
+                            int diaCarga, long adelantadas) {
 }

@@ -17,6 +17,7 @@ import com.aljawas.backend.payments.dto.CuentaRequest;
 import com.aljawas.backend.payments.dto.CuentaResponse;
 import com.aljawas.backend.payments.dto.CuotaRequest;
 import com.aljawas.backend.payments.dto.CuotaResponse;
+import com.aljawas.backend.payments.dto.DiaCuotaRequest;
 import com.aljawas.backend.payments.dto.ExencionRequest;
 import com.aljawas.backend.payments.dto.GastoFijoRequest;
 import com.aljawas.backend.payments.dto.GastoFijoResponse;
@@ -361,6 +362,14 @@ public class TesoreriaResource {
     public ApiResponse<CuotaResponse> fijarCuota(@Valid CuotaRequest req, @QueryParam("localId") Integer localId) {
         return ApiResponse.success(cuotas.fijarCuota(local(localId), req.importe(), req.desde(), principal().getUserId()),
             "Cuota mensual actualizada");
+    }
+
+    /** Cambia el día del mes anterior en que se carga la cuota (0 = el día 1 de su mes). */
+    @PUT
+    @Path("/cuota/dia-carga")
+    @Secure(permissions = {PAYMENTS_PROCESAR})
+    public ApiResponse<CuotaResponse> fijarDiaCuota(@Valid DiaCuotaRequest req, @QueryParam("localId") Integer localId) {
+        return ApiResponse.success(cuotas.fijarDiaCarga(local(localId), req.dia()), "Día de carga de la cuota actualizado");
     }
 
     // ========== GASTOS FIJOS ==========

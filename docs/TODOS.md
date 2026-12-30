@@ -247,7 +247,8 @@ Modelo:
   que se anularon por poner la cuota a 0: si se rectifica, la próxima generación las vuelve a cargar.
   Desde el día `tesoreria.dia_carga_cuota` (28 por defecto; 0 = no se adelanta; en meses cortos, el último día) carga ya
   la del mes siguiente, con fecha del día 1, para quien la paga a final de mes. El aviso de deudas no la reclama hasta
-  que empieza su mes, y un cambio de cuota corrige también las cargadas por adelantado.
+  que empieza su mes, y un cambio de cuota corrige también las cargadas por adelantado. El día se cambia con
+  `PUT /api/tesoreria/cuota/dia-carga` (`payments.procesar`), en Ajustes de tesorería.
 
 Endpoints (`payments.listar` para leer, `payments.procesar` para apuntar; god con `?localId=`):
 - [x] Socio: `GET /mi-cuenta` (saldo, cuota, exento, gastos pendientes), `GET /mi-cuenta/movimientos`,
