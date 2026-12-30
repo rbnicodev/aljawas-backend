@@ -9,6 +9,7 @@ import com.aljawas.backend.mail.EmailService;
 import com.aljawas.backend.mail.ResultadoEnvio;
 import com.aljawas.backend.parametros.dto.ActualizarParametroDto;
 import com.aljawas.backend.parametros.service.ParametrosService;
+import com.aljawas.backend.payments.model.Movimiento;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -115,7 +116,7 @@ public class AvisosDeuda {
                         || yaEnviado(local, periodo)) {
                     continue;
                 }
-                ResultadoEnvio r = enviarAhora(local);
+                ResultadoEnvio r = enviarAhora(local, hoy);
                 // Si no salió ninguno (correo caído), se reintenta mañana dentro del margen
                 if (r.enviados() > 0 || r.fallidos() == 0) {
                     registrar(local, periodo, r);
@@ -128,14 +129,15 @@ public class AvisosDeuda {
         }
     }
 
-    /** Envía ya el aviso a cada socio activo que debe dinero. */
-    public ResultadoEnvio enviarAhora(Integer localId) {
+    /** Envía ya el aviso a cada socio activo que debe dinero, sin contar cuotas de meses que aún no han empezado. */
+    private ResultadoEnvio enviarAhora(Integer localId, LocalDate hoy) {
         String nombreLocal = QuarkusTransaction.requiringNew().call(() -> (String) em.createNativeQuery(
                 "SELECT nombre FROM locales WHERE id = :l").setParameter("l", localId).getSingleResult());
         List<Deudor> deudores = QuarkusTransaction.requiringNew().call(() -> tesoreria.socios(localId, null).stream()
             .filter(s -> Boolean.TRUE.equals(s.activo()) && s.saldo().signum() > 0)
-            .map(s -> new Deudor(s.usuarioId(), s.nombre(), s.saldo(), emailDe(s.usuarioId())))
-            .filter(d -> d.email().isPresent())
+            .map(s -> new Deudor(s.usuarioId(), s.nombre(),
+                s.saldo().subtract(cuotasAdelantadas(localId, s.usuarioId(), hoy)), emailDe(s.usuarioId())))
+            .filter(d -> d.saldo().signum() > 0 && d.email().isPresent())
             .toList());
         int enviados = 0;
         int fallidos = 0;
@@ -154,7 +156,7 @@ public class AvisosDeuda {
 
     /** Envío a mano: además de enviarlo, cuenta como el aviso de este mes si aún no había salido. */
     public ResultadoEnvio enviarAMano(Integer localId, LocalDate hoy) {
-        ResultadoEnvio r = enviarAhora(localId);
+        ResultadoEnvio r = enviarAhora(localId, hoy);
         String periodo = YearMonth.from(hoy).toString();
         if (r.enviados() > 0 && !yaEnviado(localId, periodo)) {
             registrar(localId, periodo, r);
@@ -168,6 +170,14 @@ public class AvisosDeuda {
     private Optional<String> emailDe(Integer usuarioId) {
         return Optional.ofNullable((String) em.createNativeQuery("SELECT email FROM usuarios WHERE id = :u")
             .setParameter("u", usuarioId).getSingleResult()).filter(e -> !e.isBlank());
+    }
+
+    /** Cuotas ya cargadas de meses posteriores al actual: se ven en su cuenta, pero todavía no se reclaman. */
+    private BigDecimal cuotasAdelantadas(Integer localId, Integer usuarioId, LocalDate hoy) {
+        return (BigDecimal) em.createNativeQuery("SELECT COALESCE(SUM(importe), 0) FROM movimientos WHERE local_id = :l "
+                + "AND usuario_id = :u AND origen = :o AND origen_ref > :mes AND NOT anulado")
+            .setParameter("l", localId).setParameter("u", usuarioId).setParameter("o", Movimiento.ORIGEN_CUOTA)
+            .setParameter("mes", YearMonth.from(hoy).toString()).getSingleResult();
     }
 
     private boolean yaEnviado(Integer localId, String periodo) {

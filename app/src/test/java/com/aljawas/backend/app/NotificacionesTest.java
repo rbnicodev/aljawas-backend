@@ -354,7 +354,7 @@ class NotificacionesTest {
     void laDeudaYLaLimpiezaLleganTambienAlMovil() throws Exception {
         como(junta, JUNTA).body(Map.of("fecha", LocalDate.now().toString(), "concepto", "Derrama", "importe", 25,
             "usuarioIds", List.of(socia))).post("/api/tesoreria/cargos").then().statusCode(201);
-        deudas.enviarAhora(local);
+        deudas.enviarAMano(local, LocalDate.now());
         JsonNode n = movilSocia.espera();
         assertTrue(n.get("titulo").asText().startsWith("Tienes 25,00"));
         assertEquals("/pagos", n.get("ruta").asText());

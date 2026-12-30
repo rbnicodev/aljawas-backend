@@ -11,6 +11,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.time.format.TextStyle;
@@ -22,7 +23,8 @@ import java.util.UUID;
 /**
  * Cuota mensual de socio: la misma para todo el local (parámetro {@value #PARAMETRO}; 0 = sin cuotas).
  * Un cambio vale desde un mes ({@value #PARAMETRO_DESDE}); antes sigue valiendo la anterior ({@value #PARAMETRO_ANTERIOR}).
- * Cada día el servidor carga la del mes en curso a los socios activos no exentos que no la tengan. Un socio que ya tuvo
+ * Cada día el servidor carga la del mes en curso a los socios activos no exentos que no la tengan; la del mes siguiente,
+ * desde un día del anterior ({@value #PARAMETRO_DIA}), para quien la paga por adelantado. Un socio que ya tuvo
  * la cuota de ese mes (aunque se anulase, o apuntada a mano con la categoría Cuotas) no la vuelve a recibir, y la base
  * de datos impide dos cuotas vigentes del mismo socio y mes.
  */
@@ -33,6 +35,8 @@ public class CuotasService {
     public static final String PARAMETRO = "tesoreria.cuota_mensual";
     public static final String PARAMETRO_DESDE = "tesoreria.cuota_desde";
     public static final String PARAMETRO_ANTERIOR = "tesoreria.cuota_anterior";
+    /** Día del mes anterior en que se carga la cuota (0 = no se adelanta: el día 1 de su mes). */
+    public static final String PARAMETRO_DIA = "tesoreria.dia_carga_cuota";
     private static final Locale ES = Locale.of("es", "ES");
 
     @PersistenceContext
@@ -75,8 +79,8 @@ public class CuotasService {
 
     /**
      * Cambia la cuota desde un mes (por defecto, el que viene); los meses anteriores conservan la que valía.
-     * Si el cambio es para el mes en curso, las cuotas automáticas de este mes ya cargadas pasan al importe nuevo
-     * (con 0, se anulan).
+     * Las cuotas automáticas ya cargadas de los meses a los que afecta (el actual o el siguiente, si se cargó por
+     * adelantado) pasan al importe nuevo (con 0, se anulan).
      */
     @Transactional
     public CuotaResponse fijarCuota(Integer localId, BigDecimal importe, String desdeTexto, Integer autorId) {
@@ -86,41 +90,66 @@ public class CuotasService {
             throw TesoreriaException.invalido("La cuota nueva no puede empezar en un mes pasado");
         }
         BigDecimal vigente = cuota(localId);
+        BigDecimal vigenteSiguiente = importeDe(localId, mes.plusMonths(1));
         guardar(localId, PARAMETRO_ANTERIOR, vigente.toPlainString());
         guardar(localId, PARAMETRO, importe.toPlainString());
         guardar(localId, PARAMETRO_DESDE, desde.toString());
-        if (desde.equals(mes) && importe.compareTo(vigente) != 0) {
-            if (importe.signum() > 0) {
-                em.createNativeQuery("UPDATE movimientos SET importe = :i WHERE local_id = :l AND origen = :o "
-                        + "AND origen_ref = :p AND lote IS NOT NULL AND NOT anulado")
-                    .setParameter("i", importe)
-                    .setParameter("l", localId)
-                    .setParameter("o", Movimiento.ORIGEN_CUOTA)
-                    .setParameter("p", mes.toString())
-                    .executeUpdate();
-            } else {
-                em.createNativeQuery("UPDATE movimientos SET anulado = true, anulado_por = :a, "
-                        + "fecha_anulacion = CURRENT_TIMESTAMP, motivo_anulacion = :motivo "
-                        + "WHERE local_id = :l AND origen = :o AND origen_ref = :p AND lote IS NOT NULL AND NOT anulado")
-                    .setParameter("a", autorId)
-                    .setParameter("motivo", MOTIVO_SIN_CUOTA)
-                    .setParameter("l", localId)
-                    .setParameter("o", Movimiento.ORIGEN_CUOTA)
-                    .setParameter("p", mes.toString())
-                    .executeUpdate();
-            }
-        }
+        ajustarCargadas(localId, mes, vigente, autorId);
+        ajustarCargadas(localId, mes.plusMonths(1), vigenteSiguiente, autorId);
         return estado(localId);
+    }
+
+    /** Pone las cuotas automáticas ya cargadas de un mes al importe que vale ahora, si ha cambiado. */
+    private void ajustarCargadas(Integer localId, YearMonth periodo, BigDecimal anterior, Integer autorId) {
+        BigDecimal importe = importeDe(localId, periodo);
+        if (importe.compareTo(anterior) == 0) {
+            return;
+        }
+        if (importe.signum() > 0) {
+            em.createNativeQuery("UPDATE movimientos SET importe = :i WHERE local_id = :l AND origen = :o "
+                    + "AND origen_ref = :p AND lote IS NOT NULL AND NOT anulado")
+                .setParameter("i", importe)
+                .setParameter("l", localId)
+                .setParameter("o", Movimiento.ORIGEN_CUOTA)
+                .setParameter("p", periodo.toString())
+                .executeUpdate();
+        } else {
+            em.createNativeQuery("UPDATE movimientos SET anulado = true, anulado_por = :a, "
+                    + "fecha_anulacion = CURRENT_TIMESTAMP, motivo_anulacion = :motivo "
+                    + "WHERE local_id = :l AND origen = :o AND origen_ref = :p AND lote IS NOT NULL AND NOT anulado")
+                .setParameter("a", autorId)
+                .setParameter("motivo", MOTIVO_SIN_CUOTA)
+                .setParameter("l", localId)
+                .setParameter("o", Movimiento.ORIGEN_CUOTA)
+                .setParameter("p", periodo.toString())
+                .executeUpdate();
+        }
+    }
+
+    /** Lo que toca cargar hoy: la cuota del mes y, si ya ha llegado el día fijado, la del siguiente. */
+    @Transactional
+    public int generarPendientes(Integer localId, LocalDate hoy) {
+        YearMonth mes = YearMonth.from(hoy);
+        int dia = parametros.entero(localId, PARAMETRO_DIA).orElse(0);
+        int creadas = cargar(localId, mes);
+        // En meses más cortos, el último día
+        boolean toca = dia > 0 && hoy.getDayOfMonth() >= Math.min(dia, mes.lengthOfMonth());
+        return toca ? creadas + cargar(localId, mes.plusMonths(1)) : creadas;
+    }
+
+    /** Carga la cuota de un mes ya empezado (ver {@link #cargar}). */
+    @Transactional
+    public int generar(Integer localId, YearMonth periodo) {
+        return periodo.isAfter(YearMonth.now()) ? 0 : cargar(localId, periodo);
     }
 
     /**
      * Carga la cuota del mes a quien no la tenga ni la haya tenido; las que se anularon por poner la cuota a 0 no
      * cuentan, para poder rectificar. Devuelve cuántas se han creado.
      */
-    @Transactional
-    public int generar(Integer localId, YearMonth periodo) {
+    private int cargar(Integer localId, YearMonth periodo) {
         BigDecimal importe = importeDe(localId, periodo);
-        if (importe.signum() <= 0 || periodo.isAfter(YearMonth.now())) {
+        if (importe.signum() <= 0) {
             return 0;
         }
         return em.createNativeQuery("INSERT INTO movimientos (local_id, tipo, fecha, concepto, importe, categoria_id, "

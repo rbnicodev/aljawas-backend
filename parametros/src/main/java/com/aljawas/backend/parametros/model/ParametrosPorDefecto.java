@@ -8,17 +8,18 @@ import java.util.Map;
  */
 public final class ParametrosPorDefecto {
 
-    public static final Map<String, ValorPorDefecto> VALORES = Map.of(
-        "mesas.aforo_adultos_por_turno", new ValorPorDefecto("40", TipoParametro.INTEGER),
-        "mesas.aforo_ninos_por_turno", new ValorPorDefecto("0", TipoParametro.INTEGER),
-        "mesas.horas_limite_edicion", new ValorPorDefecto("24", TipoParametro.INTEGER),
-        "mesas.horas_limite_borrado", new ValorPorDefecto("24", TipoParametro.INTEGER),
-        "usuarios.horas_validez_enlace_contrasena", new ValorPorDefecto("168", TipoParametro.INTEGER),
-        "tesoreria.cuota_mensual", new ValorPorDefecto("0", TipoParametro.DECIMAL),
-        "tesoreria.cuota_desde", new ValorPorDefecto("", TipoParametro.STRING),
-        "tesoreria.cuota_anterior", new ValorPorDefecto("0", TipoParametro.DECIMAL),
-        "reservas.dias_recordatorio_limpieza", new ValorPorDefecto("1", TipoParametro.INTEGER),
-        "tesoreria.dia_aviso_deudas", new ValorPorDefecto("5", TipoParametro.INTEGER)
+    public static final Map<String, ValorPorDefecto> VALORES = Map.ofEntries(
+        Map.entry("mesas.aforo_adultos_por_turno", new ValorPorDefecto("40", TipoParametro.INTEGER)),
+        Map.entry("mesas.aforo_ninos_por_turno", new ValorPorDefecto("0", TipoParametro.INTEGER)),
+        Map.entry("mesas.horas_limite_edicion", new ValorPorDefecto("24", TipoParametro.INTEGER)),
+        Map.entry("mesas.horas_limite_borrado", new ValorPorDefecto("24", TipoParametro.INTEGER)),
+        Map.entry("usuarios.horas_validez_enlace_contrasena", new ValorPorDefecto("168", TipoParametro.INTEGER)),
+        Map.entry("tesoreria.cuota_mensual", new ValorPorDefecto("0", TipoParametro.DECIMAL)),
+        Map.entry("tesoreria.cuota_desde", new ValorPorDefecto("", TipoParametro.STRING)),
+        Map.entry("tesoreria.cuota_anterior", new ValorPorDefecto("0", TipoParametro.DECIMAL)),
+        Map.entry("reservas.dias_recordatorio_limpieza", new ValorPorDefecto("1", TipoParametro.INTEGER)),
+        Map.entry("tesoreria.dia_aviso_deudas", new ValorPorDefecto("5", TipoParametro.INTEGER)),
+        Map.entry("tesoreria.dia_carga_cuota", new ValorPorDefecto("28", TipoParametro.INTEGER))
     );
 
     private ParametrosPorDefecto() {
