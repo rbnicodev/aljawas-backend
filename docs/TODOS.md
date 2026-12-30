@@ -2,7 +2,7 @@
 
 Documento vivo: qué está implementado y qué queda pendiente, por prioridad. Se actualiza en la misma rama que cada cambio.
 
-**Última revisión**: 2026-12-28 · 277 tests en verde (`mvn verify`) · última migración V52
+**Última revisión**: 2026-12-30 · 281 tests en verde (`mvn verify`) · última migración V52
 
 ---
 
@@ -245,6 +245,10 @@ Modelo:
   genera cada día (03:15, `aljawas.tesoreria.cron-cuotas`) las del mes en curso que falten, a los socios activos no
   exentos dados de alta antes de fin de mes. Una cuota anulada no se regenera, salvo las
   que se anularon por poner la cuota a 0: si se rectifica, la próxima generación las vuelve a cargar.
+  Desde el día `tesoreria.dia_carga_cuota` (28 por defecto; 0 = no se adelanta; en meses cortos, el último día) carga ya
+  la del mes siguiente, con fecha del día 1, para quien la paga a final de mes. El aviso de deudas no la reclama hasta
+  que empieza su mes, y un cambio de cuota corrige también las cargadas por adelantado. El día se cambia con
+  `PUT /api/tesoreria/cuota/dia-carga` (`payments.procesar`), en Ajustes de tesorería.
 
 Endpoints (`payments.listar` para leer, `payments.procesar` para apuntar; god con `?localId=`):
 - [x] Socio: `GET /mi-cuenta` (saldo, cuota, exento, gastos pendientes), `GET /mi-cuenta/movimientos`,

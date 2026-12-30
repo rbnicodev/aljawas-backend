@@ -1,6 +1,8 @@
 package com.aljawas.backend.app;
 
 import com.aljawas.backend.auth.service.JwtService;
+import com.aljawas.backend.parametros.dto.ActualizarParametroDto;
+import com.aljawas.backend.parametros.service.ParametrosService;
 import com.aljawas.backend.payments.service.CuotasService;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -47,6 +49,9 @@ class TesoreriaTest {
 
     @Inject
     CuotasService cuotas;
+
+    @Inject
+    ParametrosService parametros;
 
     private Integer local;
     private Integer ana;
@@ -278,6 +283,51 @@ class TesoreriaTest {
         assertEquals(0, cuotas.generar(local, YearMonth.now()));
         como(socio(ana)).get("/api/tesoreria/mi-cuenta").then().body("data.saldo", equalTo(10.0f));
         como(socio(luis)).get("/api/tesoreria/mi-cuenta").then().body("data.saldo", equalTo(0));
+    }
+
+    @Test
+    void laCuotaDelMesSiguienteSeCargaElDia28() {
+        YearMonth mes = YearMonth.now();
+        YearMonth siguiente = mes.plusMonths(1);
+        fijarCuotaDeEsteMes(10);
+        assertEquals(3, cuotas.generarPendientes(local, mes.atDay(27)), "aún no toca: solo este mes");
+        assertEquals(3, cuotas.generarPendientes(local, mes.atDay(28)));
+        assertEquals(0, cuotas.generarPendientes(local, mes.atEndOfMonth()));
+        assertEquals(0, cuotas.generarPendientes(local, siguiente.atDay(1)));
+        como(socio(ana)).get("/api/tesoreria/mi-cuenta/movimientos").then()
+            .body("data.fecha", contains(siguiente.atDay(1).toString(), mes.atDay(1).toString()));
+
+        como(tesorero()).get("/api/tesoreria/cuota").then().body("data.cargadas", equalTo(3)).body("data.adelantadas", equalTo(3));
+
+        // Un cambio para el mes que viene corrige las que ya se cargaron, y solo esas
+        como(tesorero()).body(Map.of("importe", 12)).put("/api/tesoreria/cuota").then().statusCode(200);
+        como(socio(ana)).get("/api/tesoreria/mi-cuenta").then().body("data.saldo", equalTo(22.0f));
+        como(tesorero()).body(Map.of("importe", 0)).put("/api/tesoreria/cuota").then().statusCode(200);
+        como(socio(ana)).get("/api/tesoreria/mi-cuenta").then().body("data.saldo", equalTo(10.0f));
+        como(tesorero()).body(Map.of("importe", 10)).put("/api/tesoreria/cuota").then().statusCode(200);
+        assertEquals(3, cuotas.generarPendientes(local, mes.atEndOfMonth()));
+    }
+
+    @Test
+    void enMesesCortosSeCargaElUltimoDia() {
+        fijarCuotaDeEsteMes(10);
+        parametros.actualizar(local, CuotasService.PARAMETRO_DIA, new ActualizarParametroDto("31", null, null));
+        assertEquals(3, cuotas.generarPendientes(local, LocalDate.of(2091, 2, 27)));
+        assertEquals(3, cuotas.generarPendientes(local, LocalDate.of(2091, 2, 28)));
+        como(tesorero()).get("/api/tesoreria/movimientos?usuarioId=" + ana + "&desde=2091-03-01").then()
+            .body("data.concepto", contains("Cuota de marzo 2091"));
+    }
+
+    @Test
+    void conCeroLaCuotaNoSeAdelanta() {
+        fijarCuotaDeEsteMes(10);
+        como(tesorero()).get("/api/tesoreria/cuota").then().body("data.diaCarga", equalTo(28));
+        como(tesorero()).body(Map.of("dia", 32)).put("/api/tesoreria/cuota/dia-carga").then().statusCode(400);
+        como(socio(ana)).body(Map.of("dia", 1)).put("/api/tesoreria/cuota/dia-carga").then().statusCode(403);
+        como(tesorero()).body(Map.of("dia", 0)).put("/api/tesoreria/cuota/dia-carga").then().statusCode(200)
+            .body("data.diaCarga", equalTo(0)).body("data.adelantadas", equalTo(0));
+        assertEquals(3, cuotas.generarPendientes(local, YearMonth.now().atEndOfMonth()), "solo la de este mes");
+        assertEquals(3, cuotas.generarPendientes(local, YearMonth.now().plusMonths(1).atDay(1)));
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.aljawas.backend.app;
 
 import com.aljawas.backend.auth.service.JwtService;
 import com.aljawas.backend.payments.service.AvisosDeuda;
+import com.aljawas.backend.payments.service.CuotasService;
 import io.quarkus.mailer.Mail;
 import io.quarkus.mailer.MockMailbox;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -38,6 +40,9 @@ class AvisosDeudaTest {
 
     @Inject
     MockMailbox mailbox;
+
+    @Inject
+    CuotasService cuotas;
 
     @Inject
     EntityManager em;
@@ -81,6 +86,21 @@ class AvisosDeudaTest {
         // Un socio sin permisos de tesorería no puede
         String socio = jwtService.generarJwt(luis, email("luis"), local, false, Set.of("payments.listar"), "t");
         como(socio).post("/api/tesoreria/aviso-deudas/enviar").then().statusCode(403);
+    }
+
+    /** Luis solo debe la cuota del mes que viene, cargada por adelantado: no se le reclama hasta que empiece. */
+    @Test
+    void noSeReclamaLaCuotaDeUnMesQueNoHaEmpezado() {
+        YearMonth mes = YearMonth.now();
+        como(tesorero()).body(Map.of("importe", 10)).put("/api/tesoreria/cuota").then().statusCode(200);
+        assertEquals(3, cuotas.generarPendientes(local, mes.atEndOfMonth()));
+        como(tesorero()).post("/api/tesoreria/aviso-deudas/enviar").then().statusCode(200).body("data.enviados", equalTo(1));
+        assertEquals(0, mailbox.getMailsSentTo(email("luis")).size());
+        assertTrue(mailbox.getMailsSentTo(email("ana")).get(0).getSubject().contains("25,00"));
+
+        avisos.enviarSiToca(mes.plusMonths(1).atDay(5));
+        assertTrue(mailbox.getMailsSentTo(email("luis")).get(0).getSubject().contains("10,00"));
+        assertTrue(mailbox.getMailsSentTo(email("ana")).get(1).getSubject().contains("35,00"));
     }
 
     @Test
